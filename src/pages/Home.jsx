@@ -1,6 +1,9 @@
+import Button from "../components/Button"
 function Home() {
   return (
-    <div>Home</div>
+    <div>
+      <Button>Hello</Button>
+      </div>
   )
 }
 
