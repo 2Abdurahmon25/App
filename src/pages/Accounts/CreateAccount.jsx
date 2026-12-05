@@ -322,3 +322,6 @@ export default function Signup() {
     </div>
   );
 }
+export function getEmail() {
+  return form.email;
+}
