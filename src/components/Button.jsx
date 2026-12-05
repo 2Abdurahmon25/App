@@ -1,13 +1,16 @@
-import "./Button.css"
-function Button({ children, onClick, variant = "primary" }) {
+export default function Button({
+  children,
+  variant = "primary",
+  style = {},
+  ...props
+}) {
   return (
     <button
-      className={`button button-${variant}`}
-      onClick={onClick}
+      className={`btn btn-${variant}`}
+      style={style}
+      {...props}
     >
       {children}
     </button>
   );
 }
-
-export default Button;

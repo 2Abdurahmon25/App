@@ -1,0 +1,324 @@
+import { useState } from "react";
+import Button from "../components/Button";
+
+const apiBaseUrl = (import.meta.env.VITE_API_URL || "http://localhost:5000/api")
+  .replace(/\/+$/, "");
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export default function Signup() {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
+
+  const handleChange = (e) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+    setFeedback({ type: "", message: "" });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
+
+    if (!name || !email || !form.password || !form.confirmPassword) {
+      setFeedback({ type: "error", message: "Please complete all fields." });
+      return;
+    }
+
+    if (!emailPattern.test(email)) {
+      setFeedback({ type: "error", message: "Enter a valid email address." });
+      return;
+    }
+
+    if (form.password.length < 8) {
+      setFeedback({
+        type: "error",
+        message: "Password must be at least 8 characters long.",
+      });
+      return;
+    }
+
+    if (form.password !== form.confirmPassword) {
+      setFeedback({ type: "error", message: "Passwords do not match." });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password: form.password }),
+      });
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+          throw error;
+        }
+        setFeedback({
+          type: "error",
+          message: "The server returned an invalid response. Please try again.",
+        });
+        return;
+      }
+
+      if (!response.ok) {
+        setFeedback({
+          type: "error",
+          message: data.message || "Registration failed. Please try again.",
+        });
+        return;
+      }
+
+      setForm({ name: "", email: "", password: "", confirmPassword: "" });
+      setShowPassword(false);
+      setFeedback({
+        type: "success",
+        message: data.message || "Your account was created. Redirecting to sign in...",
+      });
+      setIsRedirecting(true);
+      window.setTimeout(() => window.location.assign("/login"), 1200);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+      setFeedback({
+        type: "error",
+        message: "Unable to connect to the server. Please try again shortly.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const inputStyle = {
+    width: "100%",
+    padding: "13px 15px",
+    border: "1px solid #e2e5eb",
+    borderRadius: "9px",
+    fontSize: "14px",
+    outline: "none",
+    boxSizing: "border-box",
+    backgroundColor: "#fafbfc",
+    color: "#20242c",
+    transition: "border 0.2s, box-shadow 0.2s",
+  };
+
+  const labelStyle = {
+    display: "block",
+    fontSize: "13px",
+    fontWeight: "600",
+    color: "#343a46",
+    marginBottom: "8px",
+  };
+
+  const fieldStyle = {
+    marginBottom: "19px",
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "#f5f7fb",
+        padding: "35px 20px",
+        fontFamily: "Inter, Arial, sans-serif",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "440px",
+          backgroundColor: "#ffffff",
+          padding: "42px",
+          borderRadius: "18px",
+          boxShadow: "0 12px 45px rgba(30, 41, 59, 0.08)",
+          border: "1px solid #eef0f4",
+          boxSizing: "border-box",
+        }}
+      >
+        <h1
+          style={{
+            fontSize: "27px",
+            fontWeight: "750",
+            color: "#171c28",
+            margin: "0 0 9px",
+            letterSpacing: "-0.8px",
+            paddingLeft: "30px",
+          }}
+        >
+          Akkaunt yarating
+        </h1>
+
+        <form onSubmit={handleSubmit} noValidate>
+          <div style={fieldStyle}>
+            <label htmlFor="signup-name" style={labelStyle}>Full name</label>
+            <input
+              style={inputStyle}
+              type="text"
+              id="signup-name"
+              name="name"
+              placeholder="John Doe"
+              value={form.name}
+              onChange={handleChange}
+              required
+              autoComplete="name"
+              disabled={isSubmitting || isRedirecting}
+            />
+          </div>
+
+          <div style={fieldStyle}>
+            <label htmlFor="signup-email" style={labelStyle}>Email address</label>
+            <input
+              style={inputStyle}
+              type="email"
+              id="signup-email"
+              name="email"
+              placeholder="john@example.com"
+              value={form.email}
+              onChange={handleChange}
+              required
+              autoComplete="email"
+              disabled={isSubmitting || isRedirecting}
+            />
+          </div>
+
+          <div style={fieldStyle}>
+            <label htmlFor="signup-password" style={labelStyle}>Password</label>
+            <input
+              style={inputStyle}
+              type={showPassword ? "text" : "password"}
+              id="signup-password"
+              name="password"
+              placeholder="Create a password"
+              value={form.password}
+              onChange={handleChange}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              disabled={isSubmitting || isRedirecting}
+            />
+          </div>
+
+          <div style={fieldStyle}>
+            <label htmlFor="signup-confirm-password" style={labelStyle}>Confirm password</label>
+            <input
+              style={inputStyle}
+              type={showPassword ? "text" : "password"}
+              id="signup-confirm-password"
+              name="confirmPassword"
+              placeholder="Confirm your password"
+              value={form.confirmPassword}
+              onChange={handleChange}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              disabled={isSubmitting || isRedirecting}
+            />
+          </div>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "9px",
+              fontSize: "13px",
+              color: "#626b7a",
+              marginBottom: "23px",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(e) => setShowPassword(e.target.checked)}
+              disabled={isSubmitting || isRedirecting}
+            />
+            Show passwords
+          </label>
+
+          {feedback.message && (
+            <p
+              role={feedback.type === "error" ? "alert" : "status"}
+              aria-live="polite"
+              style={{
+                color: feedback.type === "error" ? "#b42318" : "#18794e",
+                fontSize: "13px",
+                margin: "0 0 16px",
+              }}
+            >
+              {feedback.message}
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isSubmitting || isRedirecting}
+            aria-busy={isSubmitting || isRedirecting}
+            style={{
+              width: "100%",
+              padding: "14px",
+              fontSize: "14px",
+              borderRadius: "9px",
+              opacity: isSubmitting || isRedirecting ? 0.7 : 1,
+              cursor: isSubmitting || isRedirecting ? "wait" : "pointer",
+            }}
+          >
+            {isRedirecting
+              ? "Redirecting to sign in..."
+              : isSubmitting
+                ? "Creating account..."
+                : "Create account →"}
+          </Button>
+        </form>
+
+        <p
+          style={{
+            textAlign: "center",
+            fontSize: "13px",
+            color: "#89909e",
+            marginTop: "27px",
+            marginBottom: 0,
+          }}
+        >
+          Already have an account?{" "}
+          <a
+            href="/login"
+            style={{
+              color: "#2563eb",
+              fontWeight: "650",
+              textDecoration: "none",
+            }}
+          >
+            Sign in
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}

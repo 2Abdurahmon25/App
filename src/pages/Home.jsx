@@ -1,9 +1,14 @@
+import Navbar from "../components/Navbar"
 import Button from "../components/Button"
+
 function Home() {
   return (
-    <div>
+    <>
+      <Navbar />
+      <main>
       <Button>Hello</Button>
-      </div>
+      </main>
+    </>
   )
 }
 
