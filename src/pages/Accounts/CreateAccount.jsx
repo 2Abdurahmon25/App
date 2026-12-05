@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Button from "../components/Button";
+import Button from "../../components/Button";
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL || "http://localhost:5000/api")
   .replace(/\/+$/, "");
@@ -37,25 +37,25 @@ export default function Signup() {
     const email = form.email.trim().toLowerCase();
 
     if (!name || !email || !form.password || !form.confirmPassword) {
-      setFeedback({ type: "error", message: "Please complete all fields." });
+      setFeedback({ type: "error", message: "Iltimos, barcha maydonlarni to'ldiring." });
       return;
     }
 
     if (!emailPattern.test(email)) {
-      setFeedback({ type: "error", message: "Enter a valid email address." });
+      setFeedback({ type: "error", message: "Iltimos, to'g'ri email manzilini kiriting." });
       return;
     }
 
     if (form.password.length < 8) {
       setFeedback({
         type: "error",
-        message: "Password must be at least 8 characters long.",
+        message: "Parol kamida 8 ta belgidan iborat bo'lishi kerak.",
       });
       return;
     }
 
     if (form.password !== form.confirmPassword) {
-      setFeedback({ type: "error", message: "Passwords do not match." });
+      setFeedback({ type: "error", message: "Parollar mos kelmadi." });
       return;
     }
 
@@ -78,7 +78,7 @@ export default function Signup() {
         }
         setFeedback({
           type: "error",
-          message: "The server returned an invalid response. Please try again.",
+          message: "Server noto'g'ri javob qaytardi. Iltimos, qayta urinib ko'ring.",
         });
         return;
       }
@@ -86,7 +86,7 @@ export default function Signup() {
       if (!response.ok) {
         setFeedback({
           type: "error",
-          message: data.message || "Registration failed. Please try again.",
+          message: data.message || "Ro'yxatdan o'tish amalga oshmadi. Iltimos, qayta urinib ko'ring.",
         });
         return;
       }
@@ -95,17 +95,17 @@ export default function Signup() {
       setShowPassword(false);
       setFeedback({
         type: "success",
-        message: data.message || "Your account was created. Redirecting to sign in...",
+        message: data.message || "Akkauntingiz yaratildi. Email tasdiqlash sahifasiga yo'naltirilmoqda...",
       });
       setIsRedirecting(true);
-      window.setTimeout(() => window.location.assign("/login"), 1200);
+      window.setTimeout(() => window.location.assign("/verify-email"), 1200);
     } catch (error) {
       if (!(error instanceof TypeError)) {
         throw error;
       }
       setFeedback({
         type: "error",
-        message: "Unable to connect to the server. Please try again shortly.",
+        message: "Serverga ulanib bo'lmadi. Iltimos, birozdan keyin qayta urinib ko'ring.",
       });
     } finally {
       setIsSubmitting(false);
@@ -168,7 +168,7 @@ export default function Signup() {
             color: "#171c28",
             margin: "0 0 9px",
             letterSpacing: "-0.8px",
-            paddingLeft: "30px",
+            paddingLeft: "50px",
           }}
         >
           Akkaunt yarating
@@ -192,13 +192,13 @@ export default function Signup() {
           </div>
 
           <div style={fieldStyle}>
-            <label htmlFor="signup-email" style={labelStyle}>Email address</label>
+            <label htmlFor="signup-email" style={labelStyle}>Elektron pochta manzili</label>
             <input
               style={inputStyle}
               type="email"
               id="signup-email"
               name="email"
-              placeholder="john@example.com"
+              placeholder="ali@example.com"
               value={form.email}
               onChange={handleChange}
               required
@@ -208,13 +208,13 @@ export default function Signup() {
           </div>
 
           <div style={fieldStyle}>
-            <label htmlFor="signup-password" style={labelStyle}>Password</label>
+            <label htmlFor="signup-password" style={labelStyle}>Parol</label>
             <input
               style={inputStyle}
               type={showPassword ? "text" : "password"}
               id="signup-password"
               name="password"
-              placeholder="Create a password"
+              placeholder="Parol yarating"
               value={form.password}
               onChange={handleChange}
               required
@@ -225,13 +225,13 @@ export default function Signup() {
           </div>
 
           <div style={fieldStyle}>
-            <label htmlFor="signup-confirm-password" style={labelStyle}>Confirm password</label>
+            <label htmlFor="signup-confirm-password" style={labelStyle}>Parolni tasdiqlang</label>
             <input
               style={inputStyle}
               type={showPassword ? "text" : "password"}
               id="signup-confirm-password"
               name="confirmPassword"
-              placeholder="Confirm your password"
+              placeholder="Parolni qayta kiriting"
               value={form.confirmPassword}
               onChange={handleChange}
               required
@@ -258,7 +258,7 @@ export default function Signup() {
               onChange={(e) => setShowPassword(e.target.checked)}
               disabled={isSubmitting || isRedirecting}
             />
-            Show passwords
+            Parollarni ko'rsatish
           </label>
 
           {feedback.message && (
@@ -290,10 +290,10 @@ export default function Signup() {
             }}
           >
             {isRedirecting
-              ? "Redirecting to sign in..."
+              ? "Email tasdiqlash sahifasiga yo'naltirilmoqda..."
               : isSubmitting
-                ? "Creating account..."
-                : "Create account →"}
+                ? "Akkaunt yaratilmoqda..."
+                : "Akkaunt yaratish →"}
           </Button>
         </form>
 
@@ -306,7 +306,7 @@ export default function Signup() {
             marginBottom: 0,
           }}
         >
-          Already have an account?{" "}
+          Akkauntingiz bormi?{" "}
           <a
             href="/login"
             style={{
@@ -315,7 +315,7 @@ export default function Signup() {
               textDecoration: "none",
             }}
           >
-            Sign in
+            Kirish
           </a>
         </p>
       </div>

@@ -1,32 +1,23 @@
-.btn {
-    padding: 12px 24px;
-    border: none;
-    border-radius: 8px;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
 .btn-primary {
-    color: white;
-    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #ffffff;
+    background: #245c45;
 
     box-shadow:
-        0 4px 10px rgba(79, 70, 229, 0.25),
-        0 8px 20px rgba(79, 70, 229, 0.15);
+        0 3px 8px rgba(36, 92, 69, 0.18),
+        0 6px 16px rgba(36, 92, 69, 0.10);
 }
 
 .btn-primary:hover {
     transform: scale(1.04);
-    background: linear-gradient(135deg, #4338ca, #4f46e5);
+    background: #1d4d39;
 
     box-shadow:
-        0 6px 15px rgba(79, 70, 229, 0.35),
-        0 10px 25px rgba(79, 70, 229, 0.2);
+        0 5px 12px rgba(36, 92, 69, 0.25),
+        0 8px 20px rgba(36, 92, 69, 0.15);
 }
 
 .btn-primary:active {
     transform: scale(0.96);
-    box-shadow: 0 2px 5px rgba(79, 70, 229, 0.2);
+    background: #173e2e;
+    box-shadow: 0 2px 5px rgba(36, 92, 69, 0.15);
 }
