@@ -8,10 +8,11 @@
 ## Configure the app
 
 1. Copy `.env.example` to `.env` in this directory.
-2. Copy `backend\.env.example` to `backend\.env`.
-3. Set `MONGO_URI` in `backend\.env` to your MongoDB connection string. Keep this file private; it is ignored by Git.
+2. Copy `backend.env.example` to `backend.env` in this directory.
+3. Set `MONGO_URI` in `backend.env` to your MongoDB connection string. Keep this file private; it is ignored by Git.
 4. Set `VITE_API_URL` in the root `.env` if the API is not at `http://localhost:5000/api`.
-5. Set `FRONTEND_ORIGIN` in `backend\.env` to the frontend's exact origin when it differs from `http://localhost:5173`.
+5. Set `FRONTEND_ORIGIN` in `backend.env` to the frontend's exact origin when it differs from `http://localhost:5173`.
+6. If the system DNS resolver cannot look up MongoDB SRV records, set `MONGO_DNS_SERVER=1.1.1.1` in `backend.env`. This uses Cloudflare DNS for lookups made by the backend process.
 
 ## Install and start
 

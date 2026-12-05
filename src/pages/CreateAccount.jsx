@@ -127,10 +127,10 @@ export default function Signup() {
 
   const labelStyle = {
     display: "block",
-    fontSize: "13px",
+    fontSize: "16px",
     fontWeight: "600",
     color: "#343a46",
-    marginBottom: "8px",
+    marginBottom: "3px",
   };
 
   const fieldStyle = {
@@ -156,7 +156,7 @@ export default function Signup() {
           backgroundColor: "#ffffff",
           padding: "42px",
           borderRadius: "18px",
-          boxShadow: "0 12px 45px rgba(30, 41, 59, 0.08)",
+          boxShadow: "rgba(0, 0, 0, 0.25) 0px 54px 55px, rgba(0, 0, 0, 0.12) 0px -12px 30px, rgba(0, 0, 0, 0.12) 0px 4px 6px, rgba(0, 0, 0, 0.17) 0px 12px 13px, rgba(0, 0, 0, 0.09) 0px -3px 5px",
           border: "1px solid #eef0f4",
           boxSizing: "border-box",
         }}
@@ -176,13 +176,13 @@ export default function Signup() {
 
         <form onSubmit={handleSubmit} noValidate>
           <div style={fieldStyle}>
-            <label htmlFor="signup-name" style={labelStyle}>Full name</label>
+            <label htmlFor="signup-name" style={labelStyle}>To'liq nomingizni kiriting</label>
             <input
               style={inputStyle}
               type="text"
               id="signup-name"
               name="name"
-              placeholder="John Doe"
+              placeholder="Ismingiz"
               value={form.name}
               onChange={handleChange}
               required

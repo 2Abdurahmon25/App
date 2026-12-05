@@ -1,8 +1,19 @@
-import "dotenv/config";
+import { setServers } from "node:dns";
+import dotenv from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express from "express";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
+
+dotenv.config({
+  path: resolve(dirname(fileURLToPath(import.meta.url)), "../../backend.env"),
+});
+
+if (process.env.MONGO_DNS_SERVER) {
+  setServers([process.env.MONGO_DNS_SERVER]);
+}
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
