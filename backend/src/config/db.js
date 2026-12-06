@@ -1,14 +1,22 @@
+
 import mongoose from "mongoose";
 import User from "../models/User.js";
 
 export default async function connectDB() {
-  const { MONGO_URI } = process.env;
+  const mongoUri = process.env.MONGO_URI?.trim();
 
-  if (!MONGO_URI) {
-    throw new Error("MONGO_URI is required to connect to MongoDB.");
+  if (!mongoUri) {
+    throw new Error(
+      "MONGO_URI is required to connect to MongoDB."
+    );
   }
 
-  await mongoose.connect(MONGO_URI);
+  await mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 10000,
+  });
+
+  // Wait for model indexes, including the unique email index.
   await User.init();
+
   console.log("Connected to MongoDB.");
 }

@@ -23,6 +23,10 @@ app.use(cors({ origin: frontendOrigin }));
 app.use(express.json({ limit: "10kb" }));
 app.use("/api/auth", authRoutes);
 
+app.get("/", (req, res) => {
+  res.json({ status: "ok", service: "edu-api" });
+});
+
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found." });
 });

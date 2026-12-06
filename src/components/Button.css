@@ -1,14 +1,52 @@
+.btn {
+    position: relative;
+    display: inline-flex;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px 22px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        transform 180ms ease,
+        background-color 180ms ease,
+        box-shadow 180ms ease,
+        opacity 180ms ease;
+}
+
+.btn:focus-visible {
+    outline: 3px solid rgba(36, 92, 69, 0.3);
+    outline-offset: 3px;
+}
+
+.btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+    box-shadow: none;
+}
+
 .btn-primary {
     color: #ffffff;
     background: #245c45;
-
+    border-radius: 10px;
     box-shadow:
         0 3px 8px rgba(36, 92, 69, 0.18),
         0 6px 16px rgba(36, 92, 69, 0.10);
 }
 
-.btn-primary:hover {
-    transform: scale(1.04);
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.03);
     background: #1d4d39;
 
     box-shadow:
@@ -16,8 +54,19 @@
         0 8px 20px rgba(36, 92, 69, 0.15);
 }
 
-.btn-primary:active {
-    transform: scale(0.96);
+.btn-primary:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
     background: #173e2e;
     box-shadow: 0 2px 5px rgba(36, 92, 69, 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn {
+        transition: none;
+    }
+
+    .btn-primary:hover:not(:disabled),
+    .btn-primary:active:not(:disabled) {
+        transform: none;
+    }
 }

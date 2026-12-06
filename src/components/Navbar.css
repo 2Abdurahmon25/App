@@ -1,13 +1,13 @@
 .navbar {
-    width: 100%;
-    box-sizing: border-box;
-    height: 76px;
-    padding: 0 8%;
-
+    position: relative;
+    z-index: 5;
     display: flex;
+    width: 100%;
+    height: 76px;
     align-items: center;
     justify-content: space-between;
-
+    gap: 30px;
+    padding: 0 8%;
     background: #ffffff;
     border-bottom: 1px solid #f0f0f0;
 }
@@ -21,13 +21,13 @@
 }
 
 .navbar-logo span {
-    color: #2563eb;
+    color: #4f805f;
 }
 
 .navbar-links {
     display: flex;
     align-items: center;
-    gap: 35px;
+    gap: 30px;
 }
 
 .navbar-links a {
@@ -45,7 +45,13 @@
 .navbar-actions {
     display: flex;
     align-items: center;
-    gap: 25px;
+    gap: 22px;
+}
+
+.navbar-cta {
+    min-height: 42px;
+    padding: 10px 17px;
+    font-size: 12px;
 }
 
 .login-link {
@@ -62,6 +68,8 @@
 
 @media (max-width: 768px) {
     .navbar {
+        height: 68px;
+        gap: 12px;
         padding: 0 5%;
     }
 
@@ -70,6 +78,11 @@
     }
 
     .navbar-actions {
-        gap: 15px;
+        gap: 12px;
+    }
+
+    .navbar-cta {
+        min-height: 39px;
+        padding: 9px 13px;
     }
 }

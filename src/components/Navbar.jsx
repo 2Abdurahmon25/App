@@ -1,23 +1,25 @@
 import "./Navbar.css";
-import Button from "./Button";
 
 function Navbar() {
   return (
     <header className="navbar">
+      <a className="navbar-logo" href="/" aria-label="Edu home">
+        edu<span>.</span>
+      </a>
       <nav className="navbar-links">
         <a href="/">Home</a>
-        <a href="/courses">Courses</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
-        <a href="/create-account">Sign up</a>
+        <a href="/#courses">Courses</a>
+        <a href="/#about">About</a>
+        <a href="/#contact">Contact</a>
       </nav>
 
       <div className="navbar-actions">
         <a href="/login" className="login-link">
           Login
         </a>
-
-        <Button variant="primary">Get Started</Button>
+        <a className="btn btn-primary navbar-cta" href="/create-account">
+          Get started
+        </a>
       </div>
     </header>
   );

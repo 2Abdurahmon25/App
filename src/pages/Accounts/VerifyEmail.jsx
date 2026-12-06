@@ -1,195 +1,332 @@
-import nodemailer from "nodemailer";
-import { getEmail } from "./CreateAccount";
+
+import { useState, useEffect } from "react";
+import Button from "../../components/Button";
+import "./VerifyEmail.css";
+
+const apiBaseUrl = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+).replace(/\/+$/, "");
+
 export default function VerifyEmail() {
-  const userEmail = getEmail();
-  function generateVerificationCode() {
-    const randomNumber = Math.floor(Math.random() * 100000); 
+  const [email, setEmail] = useState(
+    () => sessionStorage.getItem("verificationEmail") || ""
+  );
+
+  const [code, setCode] = useState("");
+  const [feedback, setFeedback] = useState({
+    type: "",
+    message: "",
+  });
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+
+    const timer = window.setTimeout(() => {
+      setCooldown((prev) => prev - 1);
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  function handleCodeChange(event) {
+    setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+
+    setFeedback({
+      type: "",
+      message: "",
+    });
   }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (isSubmitting) return;
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setFeedback({
+        type: "error",
+        message: "Iltimos, to'g'ri email manzilini kiriting.",
+      });
+      return;
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      setFeedback({
+        type: "error",
+        message: "6 xonali tasdiqlash kodini kiriting.",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/auth/verify-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          code,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setFeedback({
+          type: "error",
+          message: data.message || "Email tasdiqlanmadi.",
+        });
+        return;
+      }
+
+      setIsVerified(true);
+      sessionStorage.removeItem("verificationEmail");
+
+      setFeedback({
+        type: "success",
+        message: data.message || "Email muvaffaqiyatli tasdiqlandi!",
+      });
+
+    } catch (error) {
+      console.error("Verification error:", error);
+
+      setFeedback({
+        type: "error",
+        message: "Serverga ulanib bo'lmadi. Qayta urinib ko'ring.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (
+      isResending ||
+      isSubmitting ||
+      cooldown > 0 ||
+      !normalizedEmail
+    ) {
+      return;
+    }
+
+    setIsResending(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/auth/resend-verification`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: normalizedEmail,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      setFeedback({
+        type: response.ok ? "success" : "error",
+        message: data.message || "So'rov bajarilmadi.",
+      });
+
+      if (response.ok) {
+        setCooldown(60);
+        setCode("");
+      }
+
+    } catch (error) {
+      console.error("Resend error:", error);
+
+      setFeedback({
+        type: "error",
+        message: "Serverga ulanib bo'lmadi. Qayta urinib ko'ring.",
+      });
+    } finally {
+      setIsResending(false);
+    }
+  }
+
   return (
-    <main>
-      
-          <div
-            style={{
-              minHeight: "100vh",
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: "#f5f7fb",
-              padding: "35px 20px",
-              fontFamily: "Inter, Arial, sans-serif",
-            }}
-          >
-            <div
-              style={{
-                width: "100%",
-                maxWidth: "440px",
-                backgroundColor: "#ffffff",
-                padding: "42px",
-                borderRadius: "18px",
-                boxShadow: "rgba(0, 0, 0, 0.25) 0px 54px 55px, rgba(0, 0, 0, 0.12) 0px -12px 30px, rgba(0, 0, 0, 0.12) 0px 4px 6px, rgba(0, 0, 0, 0.17) 0px 12px 13px, rgba(0, 0, 0, 0.09) 0px -3px 5px",
-                border: "1px solid #eef0f4",
-                boxSizing: "border-box",
-              }}
-            >
-              <h1
-                style={{
-                  fontSize: "27px",
-                  fontWeight: "750",
-                  color: "#171c28",
-                  margin: "0 0 9px",
-                  letterSpacing: "-0.8px",
-                  paddingLeft: "50px",
-                }}
-              >
-                Akkaunt yarating
-              </h1>
-      
-              <form onSubmit={handleSubmit} noValidate>
-                <div style={fieldStyle}>
-                  <label htmlFor="signup-name" style={labelStyle}>To'liq nomingizni kiriting</label>
-                  <input
-                    style={inputStyle}
-                    type="text"
-                    id="signup-name"
-                    name="name"
-                    placeholder="Ismingiz"
-                    value={form.name}
-                    onChange={handleChange}
-                    required
-                    autoComplete="name"
-                    disabled={isSubmitting || isRedirecting}
-                  />
-                </div>
-      
-                <div style={fieldStyle}>
-                  <label htmlFor="signup-email" style={labelStyle}>Elektron pochta manzili</label>
-                  <input
-                    style={inputStyle}
-                    type="email"
-                    id="signup-email"
-                    name="email"
-                    placeholder="ali@example.com"
-                    value={form.email}
-                    onChange={handleChange}
-                    required
-                    autoComplete="email"
-                    disabled={isSubmitting || isRedirecting}
-                  />
-                </div>
-      
-                <div style={fieldStyle}>
-                  <label htmlFor="signup-password" style={labelStyle}>Parol</label>
-                  <input
-                    style={inputStyle}
-                    type={showPassword ? "text" : "password"}
-                    id="signup-password"
-                    name="password"
-                    placeholder="Parol yarating"
-                    value={form.password}
-                    onChange={handleChange}
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    disabled={isSubmitting || isRedirecting}
-                  />
-                </div>
-      
-                <div style={fieldStyle}>
-                  <label htmlFor="signup-confirm-password" style={labelStyle}>Parolni tasdiqlang</label>
-                  <input
-                    style={inputStyle}
-                    type={showPassword ? "text" : "password"}
-                    id="signup-confirm-password"
-                    name="confirmPassword"
-                    placeholder="Parolni qayta kiriting"
-                    value={form.confirmPassword}
-                    onChange={handleChange}
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    disabled={isSubmitting || isRedirecting}
-                  />
-                </div>
-      
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "9px",
-                    fontSize: "13px",
-                    color: "#626b7a",
-                    marginBottom: "23px",
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={showPassword}
-                    onChange={(e) => setShowPassword(e.target.checked)}
-                    disabled={isSubmitting || isRedirecting}
-                  />
-                  Parollarni ko'rsatish
-                </label>
-      
-                {feedback.message && (
-                  <p
-                    role={feedback.type === "error" ? "alert" : "status"}
-                    aria-live="polite"
-                    style={{
-                      color: feedback.type === "error" ? "#b42318" : "#18794e",
-                      fontSize: "13px",
-                      margin: "0 0 16px",
-                    }}
-                  >
-                    {feedback.message}
-                  </p>
-                )}
-      
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={isSubmitting || isRedirecting}
-                  aria-busy={isSubmitting || isRedirecting}
-                  style={{
-                    width: "100%",
-                    padding: "14px",
-                    fontSize: "14px",
-                    borderRadius: "9px",
-                    opacity: isSubmitting || isRedirecting ? 0.7 : 1,
-                    cursor: isSubmitting || isRedirecting ? "wait" : "pointer",
-                  }}
-                >
-                  {isRedirecting
-                    ? "Email tasdiqlash sahifasiga yo'naltirilmoqda..."
-                    : isSubmitting
-                      ? "Akkaunt yaratilmoqda..."
-                      : "Akkaunt yaratish →"}
-                </Button>
-              </form>
-      
-              <p
-                style={{
-                  textAlign: "center",
-                  fontSize: "13px",
-                  color: "#89909e",
-                  marginTop: "27px",
-                  marginBottom: 0,
-                }}
-              >
-                Akkauntingiz bormi?{" "}
-                <a
-                  href="/login"
-                  style={{
-                    color: "#2563eb",
-                    fontWeight: "650",
-                    textDecoration: "none",
-                  }}
-                >
-                  Kirish
-                </a>
-              </p>
-            </div>
+    <main className="verify-page">
+      <section className="verify-card" aria-labelledby="verify-title">
+
+        <div className="verify-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect
+              x="6"
+              y="11"
+              width="36"
+              height="26"
+              rx="6"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            />
+            <path
+              d="m8 15 16 12 16-12"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="37" cy="35" r="8" fill="#fff" />
+            <path
+              d="m33.5 35 2.3 2.3 4.7-5"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        <p className="verify-eyebrow">
+          XAVFSIZLIK VA TASDIQLASH
+        </p>
+
+        <h1 id="verify-title">
+          {isVerified
+            ? "Email tasdiqlandi!"
+            : "Emailingizni tasdiqlang"}
+        </h1>
+
+        <p className="verify-description">
+          {isVerified
+            ? "Akkauntingiz muvaffaqiyatli tasdiqlandi. Endi tizimga kirishingiz mumkin."
+            : "Akkauntingizni himoyalash uchun 6 xonali tasdiqlash kodini kiriting. Kod kelmagan bo'lsa, qayta yuborishingiz mumkin."}
+        </p>
+
+        {isVerified ? (
+          <div className="verify-complete">
+            <p className="verify-feedback verify-success" role="status">
+              {feedback.message}
+            </p>
+
+            <a className="verify-login-link" href="/login">
+              Kirish sahifasiga o'tish
+            </a>
           </div>
+        ) : (
+          <>
+            <form className="verify-form" onSubmit={handleSubmit}>
+              <label htmlFor="verification-email">
+                Elektron pochta manzili
+              </label>
+
+              <input
+                id="verification-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="ali@example.com"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setFeedback({ type: "", message: "" });
+                }}
+                required
+              />
+
+              <label htmlFor="verification-code">
+                Tasdiqlash kodi
+              </label>
+
+              <input
+                id="verification-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                placeholder="000000"
+                value={code}
+                onChange={handleCodeChange}
+                aria-describedby="code-hint"
+                required
+              />
+
+              <span id="code-hint" className="verify-hint">
+                6 xonali kodni kiriting
+              </span>
+
+              {feedback.message && (
+                <p
+                  className={`verify-feedback ${
+                    feedback.type === "success"
+                      ? "verify-success"
+                      : ""
+                  }`}
+                  role={feedback.type === "error" ? "alert" : "status"}
+                >
+                  {feedback.message}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={
+                  code.length !== 6 ||
+                  isSubmitting ||
+                  isResending
+                }
+                aria-busy={isSubmitting}
+              >
+                {isSubmitting
+                  ? "Tasdiqlanmoqda..."
+                  : "Emailni tasdiqlash →"}
+              </Button>
+            </form>
+
+            <button
+              className="verify-resend"
+              type="button"
+              onClick={handleResend}
+              disabled={
+                !email.trim() ||
+                isSubmitting ||
+                isResending ||
+                cooldown > 0
+              }
+            >
+              {isResending
+                ? "Kod yuborilmoqda..."
+                : cooldown > 0
+                  ? `Qayta yuborish (${cooldown}s)`
+                  : "Kodni qayta yuborish"}
+            </button>
+
+            <div className="verify-divider" />
+
+            <p className="verify-footer">
+              Boshqa email bilan ro'yxatdan o'tmoqchimisiz?{" "}
+              <a href="/create-account">Qaytish</a>
+            </p>
+
+            <a className="verify-login-link" href="/login">
+              Kirish sahifasiga o'tish
+            </a>
+          </>
+        )}
+
+      </section>
     </main>
   );
 }
