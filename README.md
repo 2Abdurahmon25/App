@@ -61,7 +61,7 @@ The API connects to MongoDB before it starts listening. You can also use `npm ru
 
 ## Authentication API
 
-All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: application/json`. Request and response schemas are also provided in [`docs/auth.openapi.yaml`](./docs/auth.openapi.yaml).
+All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: application/json`.
 
 | Method and path | Authentication | Purpose |
 | --- | --- | --- |
