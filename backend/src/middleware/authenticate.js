@@ -1,0 +1,53 @@
+import User from "../models/User.js";
+import { verifyAccessToken } from "../config/auth.js";
+
+export default async function authenticate(req, res, next) {
+  const authorization = req.get("authorization") || "";
+  const match = /^Bearer ([^\s]+)$/i.exec(authorization);
+
+  if (!match) {
+    return res.status(401).json({ message: "Authentication is required." });
+  }
+
+  try {
+    const payload = verifyAccessToken(match[1]);
+    if (
+      typeof payload !== "object" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.sid !== "string"
+    ) {
+      return res.status(401).json({ message: "Invalid or expired access token." });
+    }
+
+    const user = await User.findById(payload.sub)
+      .select("name email role emailVerified +refreshTokens");
+    const activeSession = user?.refreshTokens?.some(
+      (session) =>
+        session.familyId === payload.sid &&
+        !session.revokedAt &&
+        session.expiresAt.getTime() > Date.now(),
+    );
+    if (
+      !user ||
+      !user.emailVerified ||
+      !activeSession
+    ) {
+      return res.status(401).json({ message: "Invalid or expired access token." });
+    }
+
+    req.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role === "instructor" ? "teacher" : user.role,
+    };
+
+    return next();
+  } catch (error) {
+    if (error?.name === "JsonWebTokenError" || error?.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Invalid or expired access token." });
+    }
+
+    return next(error);
+  }
+}

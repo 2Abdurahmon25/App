@@ -1,301 +1,176 @@
-
 import bcrypt from "bcryptjs";
-import {
-  createHmac,
-  randomInt,
-  timingSafeEqual,
-} from "node:crypto";
-
-import transporter from "../config/nodemailer.js";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import User from "../models/User.js";
-
-// --------------------------------------------------
-// CONFIGURATION
-// --------------------------------------------------
+import transporter from "../config/nodemailer.js";
+import {
+  getPasswordResetTokenLifetimeMs,
+  getRefreshTokenLifetimeMs,
+  getVerificationTokenLifetimeMs,
+  signAccessToken,
+} from "../config/auth.js";
 
 const saltRounds = 12;
-
-const verificationCodeLifetimeMs = 10 * 60 * 1000;
-const resendCooldownMs = 60 * 1000;
-
-const maximumVerificationAttempts = 5;
 const minimumPasswordLength = 8;
 const maximumPasswordBytes = 72;
-
+const verificationResendCooldownMs = 60 * 1000;
+const refreshCookieName = "eduflow_refresh";
+const refreshCookiePath = "/api/auth";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const invalidCodeMessage =
-  "The verification code is invalid or has expired.";
-
-const resendResponseMessage =
-  "If an unverified account exists for this address, a new code will be sent.";
-
-
-// --------------------------------------------------
-// VALIDATION
-// --------------------------------------------------
+const verificationResponseMessage =
+  "If an unverified account exists for this address, a verification email will be sent.";
+const passwordResetResponseMessage =
+  "If a verified account exists for this address, password reset instructions will be sent.";
+const invalidCredentialsMessage = "Email or password is incorrect.";
 
 function isValidEmail(email) {
   return (
     typeof email === "string" &&
+    email.trim().length <= 254 &&
     emailPattern.test(email.trim())
   );
 }
 
-function isValidVerificationCode(code) {
-  return (
-    typeof code === "string" &&
-    /^\d{6}$/.test(code)
-  );
-}
-
 function isValidPassword(password) {
-  if (typeof password !== "string") {
-    return false;
-  }
-
-  if (password.length < minimumPasswordLength) {
-    return false;
-  }
-
-  // bcrypt only processes up to 72 bytes.
-  if (Buffer.byteLength(password, "utf8") > maximumPasswordBytes) {
-    return false;
-  }
-
-  return true;
+  return (
+    typeof password === "string" &&
+    password.length >= minimumPasswordLength &&
+    Buffer.byteLength(password, "utf8") <= maximumPasswordBytes
+  );
 }
 
 function normalizeEmail(email) {
   return email.trim().toLowerCase();
 }
 
-
-// --------------------------------------------------
-// EMAIL CONFIGURATION
-// --------------------------------------------------
-
-function emailIsConfigured() {
-  const sender = process.env.EMAIL_USER?.trim();
-  const password = process.env.EMAIL_PASS?.replace(/\s+/g, "");
-  const secret = process.env.EMAIL_VERIFICATION_SECRET?.trim();
-
-  return Boolean(
-    sender &&
-    password &&
-    secret &&
-    secret.length >= 32
-  );
+function isRequestObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function emailConfigurationErrorMessage() {
-  return (
-    "Email configuration is incomplete. Check EMAIL_USER, " +
-    "EMAIL_PASS, and EMAIL_VERIFICATION_SECRET in backend.env."
-  );
+function hashToken(token) {
+  return createHash("sha256").update(token).digest("hex");
 }
 
-
-// --------------------------------------------------
-// VERIFICATION CODE GENERATION AND HASHING
-// --------------------------------------------------
-
-function createVerificationCode() {
-  return String(randomInt(100000, 1000000));
+function createToken() {
+  return randomBytes(32).toString("base64url");
 }
 
-function hashVerificationCode(code) {
-  const secret = process.env.EMAIL_VERIFICATION_SECRET;
-
-  if (!secret) {
-    throw new Error("EMAIL_VERIFICATION_SECRET is missing.");
-  }
-
-  return createHmac("sha256", secret)
-    .update(code)
-    .digest("hex");
-}
-
-function verificationHashesMatch(storedHash, submittedCode) {
-  if (
-    typeof storedHash !== "string" ||
-    !/^[a-f0-9]{64}$/i.test(storedHash)
-  ) {
-    return false;
-  }
-
-  const storedBuffer = Buffer.from(storedHash, "hex");
-
-  const submittedBuffer = Buffer.from(
-    hashVerificationCode(submittedCode),
-    "hex"
-  );
-
-  if (storedBuffer.length !== submittedBuffer.length) {
-    return false;
-  }
-
-  return timingSafeEqual(storedBuffer, submittedBuffer);
-}
-
-
-// --------------------------------------------------
-// EMAIL DELIVERY
-// --------------------------------------------------
-
-async function sendVerificationEmail(email, name, code) {
-  const sender = process.env.EMAIL_USER?.trim();
-
-  try {
-    await transporter.sendMail({
-      from: sender,
-      to: email,
-
-      subject: "Verify your Edu LMS account",
-
-      text: `
-Hello ${name},
-
-Your email verification code is:
-
-${code}
-
-This code expires in 10 minutes.
-
-If you did not request this email, you can ignore it.
-      `.trim(),
-    });
-
-    return {
-      sent: true,
-    };
-
-  } catch (error) {
-    let reason = "delivery";
-
-    if (
-      error?.code === "EAUTH" ||
-      [534, 535].includes(error?.responseCode)
-    ) {
-      reason = "authentication";
-    } else if (
-      [
-        "ECONNECTION",
-        "ETIMEDOUT",
-        "ESOCKET",
-        "EDNS",
-        "ECONNREFUSED",
-      ].includes(error?.code)
-    ) {
-      reason = "connection";
-    }
-
-    // Never log the password or verification code.
-    console.error("Verification email failed:", {
-      code: error?.code,
-      responseCode: error?.responseCode,
-      command: error?.command,
-    });
-
-    return {
-      sent: false,
-      reason,
-    };
-  }
-}
-
-function emailDeliveryErrorMessage(reason) {
-  if (reason === "authentication") {
-    return (
-      "Gmail rejected the login. Check EMAIL_PASS and use a Google " +
-      "App Password rather than your normal Gmail password."
-    );
-  }
-
-  if (reason === "connection") {
-    return (
-      "The backend could not connect to Gmail. Check your internet " +
-      "connection and network settings."
-    );
-  }
-
-  return (
-    "The verification email could not be delivered. " +
-    "Check the backend terminal for the SMTP error."
-  );
-}
-
-
-// --------------------------------------------------
-// DATABASE HELPERS
-// --------------------------------------------------
-
-function verificationFieldsToSelect() {
-  return (
-    "+emailVerificationCodeHash " +
-    "+emailVerificationExpiresAt " +
-    "+emailVerificationAttempts " +
-    "+lastVerificationEmailSentAt"
-  );
-}
-
-function getVerificationSnapshot(user) {
-  return {
-    codeHash: user.emailVerificationCodeHash,
-    expiresAt: user.emailVerificationExpiresAt,
-    attempts: user.emailVerificationAttempts ?? 0,
-    lastSentAt: user.lastVerificationEmailSentAt,
-  };
-}
-
-function restoreVerificationSnapshot(user, snapshot) {
-  user.set({
-    emailVerificationCodeHash: snapshot.codeHash,
-    emailVerificationExpiresAt: snapshot.expiresAt,
-    emailVerificationAttempts: snapshot.attempts,
-    lastVerificationEmailSentAt: snapshot.lastSentAt,
-  });
-}
-
-function getAttemptCondition(attempts) {
-  // Also supports older documents that do not have this field yet.
-  if (attempts === 0) {
-    return { $in: [0, null] };
-  }
-
-  return attempts;
+function tokenHasValidFormat(token) {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 
 function getPublicUser(user) {
   return {
-    id: user.id,
+    id: user.id || String(user._id),
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: user.role === "instructor" ? "teacher" : user.role,
   };
 }
 
+function getFrontendOrigin() {
+  const configuredOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+  return new URL(configuredOrigin).origin;
+}
 
-// --------------------------------------------------
-// REGISTER
+function emailIsConfigured() {
+  return Boolean(
+    process.env.EMAIL_USER?.trim() &&
+    process.env.EMAIL_PASS?.replace(/\s+/g, ""),
+  );
+}
+
+function emailConfigurationError() {
+  return new Error("EMAIL_USER and EMAIL_PASS must be configured to send account emails.");
+}
+
+function verificationEmailText(name, token, reason) {
+  const verificationUrl = new URL("/verify-email", getFrontendOrigin());
+  verificationUrl.searchParams.set("token", token);
+  const expiresInHours = getVerificationTokenLifetimeMs() / (60 * 60 * 1000);
+  const requestText = reason === "registration"
+    ? "If you did not create an account, you can ignore this email."
+    : "If you did not request this email, you can ignore it.";
+
+  return {
+    subject: "Verify your EduFlow account",
+    text: `Hello ${name},\n\nVerify your email address using this link:\n${verificationUrl.href}\n\nThis link expires in ${expiresInHours} hour(s). ${requestText}`,
+  };
+}
+
+async function sendAccountEmail({ to, subject, text }) {
+  if (!emailIsConfigured()) {
+    throw emailConfigurationError();
+  }
+
+  try {
+    await transporter.sendMail({
+      from: process.env.EMAIL_USER.trim(),
+      to,
+      subject,
+      text,
+    });
+    return true;
+  } catch (error) {
+    console.error("Account email delivery failed:", {
+      code: error?.code,
+      responseCode: error?.responseCode,
+      command: error?.command,
+    });
+    return false;
+  }
+}
+
+function setRefreshCookie(res, token, expiresAt, rememberMe) {
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: refreshCookiePath,
+  };
+
+  if (rememberMe) {
+    options.maxAge = Math.max(0, expiresAt.getTime() - Date.now());
+  }
+
+  res.cookie(refreshCookieName, token, options);
+}
+
+function clearRefreshCookie(res) {
+  res.clearCookie(refreshCookieName, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: refreshCookiePath,
+  });
+}
+
+async function revokeRefreshFamily(userId, familyId) {
+  await User.updateOne(
+    { _id: userId },
+    { $set: { "refreshTokens.$[session].revokedAt": new Date() } },
+    {
+      arrayFilters: [
+        {
+          "session.familyId": familyId,
+          "session.revokedAt": null,
+        },
+      ],
+    },
+  );
+}
+
+function getVerificationFields() {
+  return "+emailVerificationTokenHash +emailVerificationExpiresAt +lastVerificationEmailSentAt";
+}
+
 // POST /api/auth/register
-// --------------------------------------------------
-
 export async function register(req, res, next) {
   const body = req.body;
-
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body)
-  ) {
-    return res.status(400).json({
-      message: "A JSON object is required.",
-    });
+  if (!isRequestObject(body)) {
+    return res.status(400).json({ message: "A JSON object is required." });
   }
 
   const { name, email, password } = body;
-
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -310,14 +185,13 @@ export async function register(req, res, next) {
 
   if (!isValidPassword(password)) {
     return res.status(400).json({
-      message:
-        "Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.",
+      message: "Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.",
     });
   }
 
   if (!emailIsConfigured()) {
     return res.status(503).json({
-      message: emailConfigurationErrorMessage(),
+      message: "Email delivery is not configured. Please contact support.",
     });
   }
 
@@ -325,382 +199,513 @@ export async function register(req, res, next) {
   const normalizedName = name.trim();
 
   try {
-    // Do not create another pending account with the same email.
-    const existingUser = await User.findOne({
-      email: normalizedEmail,
-    });
-
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      if (existingUser.emailVerified === false) {
+      if (!existingUser.emailVerified) {
         return res.status(409).json({
-          message:
-            "An account is already awaiting verification. " +
-            "Use the resend verification option.",
+          message: "An account is already awaiting verification. Use the resend verification option.",
         });
       }
 
-      return res.status(409).json({
-        message: "An account with this email already exists.",
-      });
+      return res.status(409).json({ message: "An account with this email already exists." });
     }
 
-    const hashedPassword = await bcrypt.hash(
-      password,
-      saltRounds
-    );
-
-    const code = createVerificationCode();
-    const codeHash = hashVerificationCode(code);
-
-    const expiresAt = new Date(
-      Date.now() + verificationCodeLifetimeMs
-    );
-
+    const token = createToken();
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + getVerificationTokenLifetimeMs());
     const user = await User.create({
       name: normalizedName,
       email: normalizedEmail,
-      password: hashedPassword,
+      password: await bcrypt.hash(password, saltRounds),
       role: "student",
-
       emailVerified: false,
-
-      emailVerificationCodeHash: codeHash,
+      emailVerificationTokenHash: tokenHash,
       emailVerificationExpiresAt: expiresAt,
-      emailVerificationAttempts: 0,
       lastVerificationEmailSentAt: new Date(),
     });
 
-    const emailResult = await sendVerificationEmail(
-      normalizedEmail,
-      normalizedName,
-      code
-    );
+    const verificationEmail = verificationEmailText(normalizedName, token, "registration");
+    const sent = await sendAccountEmail({
+      to: normalizedEmail,
+      ...verificationEmail,
+    });
 
-    if (!emailResult.sent) {
-      // Keep the pending account, but remove the undelivered code.
-      // The user can request another code from the verification page.
+    if (!sent) {
       await User.updateOne(
+        { _id: user._id, emailVerificationTokenHash: tokenHash },
         {
-          _id: user._id,
-          emailVerified: false,
-          emailVerificationCodeHash: codeHash,
-        },
-        {
-          $set: {
-            emailVerificationAttempts: 0,
-          },
           $unset: {
-            emailVerificationCodeHash: "",
+            emailVerificationTokenHash: "",
             emailVerificationExpiresAt: "",
             lastVerificationEmailSentAt: "",
           },
-        }
+        },
       );
-
       return res.status(201).json({
-        message:
-          "Your account was created, but the verification email " +
-          "could not be sent. Please request another code.",
+        message: "Your account was created, but the verification email could not be sent. Please request another email.",
         emailSent: false,
         user: getPublicUser(user),
       });
     }
 
     return res.status(201).json({
-      message:
-        "Registration successful. A verification code has been emailed.",
+      message: "Registration successful. A verification link has been emailed.",
       emailSent: true,
       user: getPublicUser(user),
     });
-
   } catch (error) {
     if (error?.code === 11000) {
-      return res.status(409).json({
-        message: "An account with this email already exists.",
-      });
+      return res.status(409).json({ message: "An account with this email already exists." });
     }
-
     return next(error);
   }
 }
 
-
-// --------------------------------------------------
-// VERIFY EMAIL
 // POST /api/auth/verify-email
-// --------------------------------------------------
-
 export async function verifyEmail(req, res, next) {
-  const body = req.body;
-
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body) ||
-    !isValidEmail(body.email) ||
-    !isValidVerificationCode(body.code)
-  ) {
-    return res.status(400).json({
-      message:
-        "A valid email address and 6-digit verification code are required.",
-    });
+  const { token } = req.body || {};
+  if (!tokenHasValidFormat(token)) {
+    return res.status(400).json({ message: "A valid verification token is required." });
   }
 
-  if (!emailIsConfigured()) {
-    return res.status(503).json({
-      message: emailConfigurationErrorMessage(),
-    });
-  }
-
-  const email = normalizeEmail(body.email);
+  const tokenHash = hashToken(token);
 
   try {
-    const user = await User.findOne({
-      email,
-      emailVerified: false,
-    }).select(verificationFieldsToSelect());
+    const user = await User.findOne({ emailVerificationTokenHash: tokenHash })
+      .select(getVerificationFields());
 
     if (!user) {
-      return res.status(400).json({
-        message: invalidCodeMessage,
-      });
+      return res.status(400).json({ message: "The verification link is invalid or has expired." });
     }
 
-    const codeHash = user.emailVerificationCodeHash;
-    const expiresAt = user.emailVerificationExpiresAt;
+    if (user.emailVerified) {
+      return res.status(200).json({ message: "This email address is already verified." });
+    }
 
-    if (
-      !codeHash ||
-      !expiresAt ||
-      expiresAt.getTime() <= Date.now()
-    ) {
-      // Remove an expired code so it cannot be reused.
+    if (!user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() <= Date.now()) {
       await User.updateOne(
-        {
-          _id: user._id,
-          emailVerified: false,
-          emailVerificationCodeHash: codeHash,
-        },
-        {
-          $set: {
-            emailVerificationAttempts: 0,
-          },
-          $unset: {
-            emailVerificationCodeHash: "",
-            emailVerificationExpiresAt: "",
-          },
-        }
+        { _id: user._id, emailVerificationTokenHash: tokenHash, emailVerified: false },
+        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "" } },
       );
-
-      return res.status(400).json({
-        message: invalidCodeMessage,
-      });
+      return res.status(400).json({ message: "The verification link is invalid or has expired." });
     }
 
-    const attempts = user.emailVerificationAttempts ?? 0;
-
-    if (attempts >= maximumVerificationAttempts) {
-      return res.status(429).json({
-        message:
-          "Too many incorrect attempts. Request a new verification code.",
-      });
-    }
-
-    const attemptCondition = getAttemptCondition(attempts);
-
-    const matches = verificationHashesMatch(
-      codeHash,
-      body.code
-    );
-
-    if (!matches) {
-      const nextAttempts = attempts + 1;
-
-      const update = {
-        $inc: {
-          emailVerificationAttempts: 1,
-        },
-      };
-
-      // Invalidate the code after the fifth incorrect attempt.
-      if (nextAttempts >= maximumVerificationAttempts) {
-        update.$unset = {
-          emailVerificationCodeHash: "",
-          emailVerificationExpiresAt: "",
-        };
-      }
-
-      const attemptResult = await User.updateOne(
-        {
-          _id: user._id,
-          emailVerified: false,
-          emailVerificationCodeHash: codeHash,
-          emailVerificationExpiresAt: {
-            $gt: new Date(),
-          },
-          emailVerificationAttempts: attemptCondition,
-        },
-        update
-      );
-
-      if (attemptResult.modifiedCount !== 1) {
-        return res.status(400).json({
-          message: invalidCodeMessage,
-        });
-      }
-
-      if (nextAttempts >= maximumVerificationAttempts) {
-        return res.status(429).json({
-          message:
-            "Too many incorrect attempts. Request a new verification code.",
-        });
-      }
-
-      return res.status(400).json({
-        message: invalidCodeMessage,
-        attemptsRemaining:
-          maximumVerificationAttempts - nextAttempts,
-      });
-    }
-
-    // Atomically mark the account verified.
-    // The code and attempt count must still match the values we checked.
-    const verificationResult = await User.updateOne(
+    const result = await User.updateOne(
       {
         _id: user._id,
         emailVerified: false,
-        emailVerificationCodeHash: codeHash,
-        emailVerificationExpiresAt: {
-          $gt: new Date(),
-        },
-        emailVerificationAttempts: attemptCondition,
+        emailVerificationTokenHash: tokenHash,
+        emailVerificationExpiresAt: { $gt: new Date() },
       },
       {
-        $set: {
-          emailVerified: true,
-        },
+        $set: { emailVerified: true },
         $unset: {
-          emailVerificationCodeHash: "",
           emailVerificationExpiresAt: "",
-          emailVerificationAttempts: "",
           lastVerificationEmailSentAt: "",
+          emailVerificationCodeHash: "",
+          emailVerificationAttempts: "",
         },
-      }
+      },
     );
 
-    if (verificationResult.modifiedCount !== 1) {
-      return res.status(400).json({
-        message: invalidCodeMessage,
+    if (result.modifiedCount !== 1) {
+      const verifiedUser = await User.findOne({
+        _id: user._id,
+        emailVerified: true,
+        emailVerificationTokenHash: tokenHash,
       });
+      if (verifiedUser) {
+        return res.status(200).json({ message: "This email address is already verified." });
+      }
+
+      return res.status(400).json({ message: "The verification link is invalid or has expired." });
     }
 
-    return res.status(200).json({
-      message: "Email verified successfully.",
-    });
-
+    return res.status(200).json({ message: "Email verified successfully." });
   } catch (error) {
     return next(error);
   }
 }
 
-
-// --------------------------------------------------
-// RESEND VERIFICATION EMAIL
 // POST /api/auth/resend-verification
-// --------------------------------------------------
-
 export async function resendVerificationEmail(req, res, next) {
-  const body = req.body;
-
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body) ||
-    !isValidEmail(body.email)
-  ) {
-    return res.status(400).json({
-      message: "A valid email address is required.",
-    });
+  const { email } = req.body || {};
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ message: "A valid email address is required." });
   }
 
   if (!emailIsConfigured()) {
-    return res.status(503).json({
-      message: emailConfigurationErrorMessage(),
-    });
+    return res.status(503).json({ message: "Email delivery is not configured. Please contact support." });
   }
-
-  const email = normalizeEmail(body.email);
 
   try {
     const user = await User.findOne({
-      email,
+      email: normalizeEmail(email),
       emailVerified: false,
-    }).select(verificationFieldsToSelect());
+    }).select(getVerificationFields());
 
-    // Do not reveal whether an account exists.
     if (!user) {
-      return res.status(200).json({
-        message: resendResponseMessage,
+      return res.status(200).json({ message: verificationResponseMessage });
+    }
+
+    const sentAt = user.lastVerificationEmailSentAt;
+    if (sentAt && sentAt.getTime() + verificationResendCooldownMs > Date.now()) {
+      return res.status(200).json({ message: verificationResponseMessage });
+    }
+
+    const token = createToken();
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + getVerificationTokenLifetimeMs());
+    const previousState = {
+      tokenHash: user.emailVerificationTokenHash,
+      expiresAt: user.emailVerificationExpiresAt,
+      sentAt: user.lastVerificationEmailSentAt,
+    };
+
+    const cooldownQuery = sentAt
+      ? { lastVerificationEmailSentAt: { $lte: new Date(Date.now() - verificationResendCooldownMs) } }
+      : {
+          $or: [
+            { lastVerificationEmailSentAt: { $exists: false } },
+            { lastVerificationEmailSentAt: null },
+          ],
+        };
+    const reservedUser = await User.findOneAndUpdate(
+      { _id: user._id, emailVerified: false, ...cooldownQuery },
+      {
+        $set: {
+          emailVerificationTokenHash: tokenHash,
+          emailVerificationExpiresAt: expiresAt,
+          lastVerificationEmailSentAt: new Date(),
+        },
+        $unset: {
+          emailVerificationCodeHash: "",
+          emailVerificationAttempts: "",
+        },
+      },
+      { new: true },
+    );
+
+    if (!reservedUser) {
+      return res.status(200).json({ message: verificationResponseMessage });
+    }
+
+    const verificationEmail = verificationEmailText(user.name, token, "resend");
+    const sent = await sendAccountEmail({
+      to: user.email,
+      ...verificationEmail,
+    });
+
+    if (!sent) {
+      const restore = {
+        $unset: {},
+        $set: {},
+      };
+      if (previousState.tokenHash) {
+        restore.$set.emailVerificationTokenHash = previousState.tokenHash;
+      } else {
+        restore.$unset.emailVerificationTokenHash = "";
+      }
+      if (previousState.expiresAt) {
+        restore.$set.emailVerificationExpiresAt = previousState.expiresAt;
+      } else {
+        restore.$unset.emailVerificationExpiresAt = "";
+      }
+      if (previousState.sentAt) {
+        restore.$set.lastVerificationEmailSentAt = previousState.sentAt;
+      } else {
+        restore.$unset.lastVerificationEmailSentAt = "";
+      }
+      if (!Object.keys(restore.$set).length) delete restore.$set;
+      if (!Object.keys(restore.$unset).length) delete restore.$unset;
+      await User.updateOne(
+        { _id: user._id, emailVerificationTokenHash: tokenHash },
+        restore,
+      );
+      return res.status(503).json({
+        message: "The verification email could not be delivered. Please try again later.",
       });
     }
 
-    // Enforce a cooldown for each account.
-    const lastSentAt = user.lastVerificationEmailSentAt;
+    return res.status(200).json({ message: verificationResponseMessage });
+  } catch (error) {
+    return next(error);
+  }
+}
 
-    if (lastSentAt) {
-      const nextAllowedTime =
-        lastSentAt.getTime() + resendCooldownMs;
+// POST /api/auth/login
+export async function login(req, res, next) {
+  const body = req.body;
+  if (
+    !isRequestObject(body) ||
+    !isValidEmail(body.email) ||
+    typeof body.password !== "string" ||
+    body.password.length === 0 ||
+    Buffer.byteLength(body.password, "utf8") > maximumPasswordBytes
+  ) {
+    return res.status(400).json({ message: "A valid email address and password are required." });
+  }
 
-      const remainingMs = nextAllowedTime - Date.now();
+  try {
+    const user = await User.findOne({ email: normalizeEmail(body.email) })
+      .select("+password +refreshTokens");
+    const passwordMatches = user && await bcrypt.compare(body.password, user.password);
 
-      if (remainingMs > 0) {
-        return res.status(429).json({
-          message:
-            "Please wait before requesting another verification email.",
-          retryAfterSeconds: Math.ceil(remainingMs / 1000),
-        });
+    if (!passwordMatches) {
+      return res.status(401).json({ message: invalidCredentialsMessage });
+    }
+
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        message: "Please verify your email address before logging in.",
+        code: "EMAIL_NOT_VERIFIED",
+      });
+    }
+
+    const now = new Date();
+    const refreshToken = createToken();
+    const refreshExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    const familyId = randomUUID();
+    const stored = await User.updateOne(
+      { _id: user._id },
+      {
+        $push: {
+          refreshTokens: {
+            tokenHash: hashToken(refreshToken),
+            familyId,
+            expiresAt: refreshExpiresAt,
+            rememberMe: body.rememberMe === true,
+            revokedAt: null,
+            createdAt: now,
+          },
+        },
+      },
+    );
+
+    if (stored.modifiedCount !== 1) {
+      return next(new Error("Could not create a refresh session."));
+    }
+
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, body.rememberMe === true);
+    return res.status(200).json({
+      accessToken: signAccessToken(user, familyId),
+      user: getPublicUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// POST /api/auth/refresh
+export async function refresh(req, res, next) {
+  const refreshToken = req.cookies?.[refreshCookieName];
+  if (!tokenHasValidFormat(refreshToken)) {
+    clearRefreshCookie(res);
+    return res.status(401).json({ message: "A valid refresh session is required." });
+  }
+
+  const tokenHash = hashToken(refreshToken);
+
+  try {
+    const user = await User.findOne({ "refreshTokens.tokenHash": tokenHash })
+      .select("+refreshTokens");
+    if (!user) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: "A valid refresh session is required." });
+    }
+
+    const session = user.refreshTokens.find((entry) => entry.tokenHash === tokenHash);
+    if (!session) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: "A valid refresh session is required." });
+    }
+
+    if (session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
+      await revokeRefreshFamily(user._id, session.familyId);
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: "A valid refresh session is required." });
+    }
+
+    if (!user.emailVerified) {
+      await revokeRefreshFamily(user._id, session.familyId);
+      clearRefreshCookie(res);
+      return res.status(403).json({ message: "Please verify your email address before logging in." });
+    }
+
+    const now = new Date();
+    const nextRefreshToken = createToken();
+    const nextExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    const rotated = await User.updateOne(
+      {
+        _id: user._id,
+        refreshTokens: {
+          $elemMatch: {
+            tokenHash,
+            revokedAt: null,
+            expiresAt: { $gt: now },
+          },
+        },
+      },
+      {
+        $set: { "refreshTokens.$.revokedAt": now },
+        $push: {
+          refreshTokens: {
+            tokenHash: hashToken(nextRefreshToken),
+            familyId: session.familyId,
+            expiresAt: nextExpiresAt,
+            rememberMe: session.rememberMe === true,
+            revokedAt: null,
+            createdAt: now,
+          },
+        },
+      },
+    );
+
+    if (rotated.modifiedCount !== 1) {
+      await revokeRefreshFamily(user._id, session.familyId);
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: "A valid refresh session is required." });
+    }
+
+    setRefreshCookie(res, nextRefreshToken, nextExpiresAt, session.rememberMe === true);
+    return res.status(200).json({
+      accessToken: signAccessToken(user, session.familyId),
+      user: getPublicUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// POST /api/auth/logout
+export async function logout(req, res, next) {
+  const refreshToken = req.cookies?.[refreshCookieName];
+  clearRefreshCookie(res);
+
+  if (!tokenHasValidFormat(refreshToken)) {
+    return res.status(200).json({ message: "Logged out successfully." });
+  }
+
+  try {
+    const user = await User.findOne({ "refreshTokens.tokenHash": hashToken(refreshToken) })
+      .select("+refreshTokens");
+    const session = user?.refreshTokens.find(
+      (entry) => entry.tokenHash === hashToken(refreshToken),
+    );
+
+    if (user && session) {
+      await revokeRefreshFamily(user._id, session.familyId);
+    }
+
+    return res.status(200).json({ message: "Logged out successfully." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/auth/me
+export function me(req, res) {
+  return res.status(200).json({ user: req.user });
+}
+
+// POST /api/auth/forgot-password
+export async function forgotPassword(req, res, next) {
+  const { email } = req.body || {};
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ message: "A valid email address is required." });
+  }
+
+  if (!emailIsConfigured()) {
+    return res.status(503).json({ message: "Email delivery is not configured. Please contact support." });
+  }
+
+  try {
+    const user = await User.findOne({
+      email: normalizeEmail(email),
+      emailVerified: true,
+    });
+
+    if (user) {
+      const token = createToken();
+      const tokenHash = hashToken(token);
+      const expiresAt = new Date(Date.now() + getPasswordResetTokenLifetimeMs());
+      await User.updateOne(
+        { _id: user._id, emailVerified: true },
+        {
+          $set: {
+            passwordResetTokenHash: tokenHash,
+            passwordResetExpiresAt: expiresAt,
+          },
+        },
+      );
+
+      const resetUrl = new URL("/reset-password", getFrontendOrigin());
+      resetUrl.searchParams.set("token", token);
+      const expiresInMinutes = getPasswordResetTokenLifetimeMs() / (60 * 1000);
+      const sent = await sendAccountEmail({
+        to: user.email,
+        subject: "Reset your EduFlow password",
+        text: `Hello ${user.name},\n\nReset your password using this link:\n${resetUrl.href}\n\nThis link expires in ${expiresInMinutes} minute(s). If you did not request a reset, you can ignore this email.`,
+      });
+
+      if (!sent) {
+        await User.updateOne(
+          { _id: user._id, passwordResetTokenHash: tokenHash },
+          { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" } },
+        );
       }
     }
 
-    // Keep the previous code in case email delivery fails.
-    const previousState = getVerificationSnapshot(user);
+    return res.status(200).json({ message: passwordResetResponseMessage });
+  } catch (error) {
+    return next(error);
+  }
+}
 
-    const code = createVerificationCode();
-    const codeHash = hashVerificationCode(code);
+// POST /api/auth/reset-password
+export async function resetPassword(req, res, next) {
+  const { token, password } = req.body || {};
+  if (!tokenHasValidFormat(token) || !isValidPassword(password)) {
+    return res.status(400).json({
+      message: "A valid reset token and a password of at least 8 characters are required.",
+    });
+  }
 
-    user.emailVerificationCodeHash = codeHash;
+  const tokenHash = hashToken(token);
 
-    user.emailVerificationExpiresAt = new Date(
-      Date.now() + verificationCodeLifetimeMs
-    );
+  try {
+    const user = await User.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
 
-    user.emailVerificationAttempts = 0;
-    user.lastVerificationEmailSentAt = new Date();
-
-    await user.save();
-
-    const emailResult = await sendVerificationEmail(
-      user.email,
-      user.name,
-      code
-    );
-
-    if (!emailResult.sent) {
-      // Restore the previous valid code instead of leaving
-      // the account with a code that was never delivered.
-      restoreVerificationSnapshot(user, previousState);
-
-      await user.save();
-
-      return res.status(503).json({
-        message: emailDeliveryErrorMessage(emailResult.reason),
-      });
+    if (!user) {
+      return res.status(400).json({ message: "The password reset link is invalid or has expired." });
     }
 
-    return res.status(200).json({
-      message: resendResponseMessage,
-    });
+    const updated = await User.updateOne(
+      {
+        _id: user._id,
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $gt: new Date() },
+      },
+      {
+        $set: {
+          password: await bcrypt.hash(password, saltRounds),
+          "refreshTokens.$[session].revokedAt": new Date(),
+        },
+        $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" },
+      },
+      {
+        arrayFilters: [{ "session.revokedAt": null }],
+      },
+    );
 
+    if (updated.modifiedCount !== 1) {
+      return res.status(400).json({ message: "The password reset link is invalid or has expired." });
+    }
+
+    return res.status(200).json({ message: "Your password has been reset. Please log in with your new password." });
   } catch (error) {
     return next(error);
   }

@@ -28,6 +28,11 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    emailVerificationTokenHash: {
+      type: String,
+      select: false,
+    },
+
     emailVerificationExpiresAt: {
       type: Date,
       select: false,
@@ -44,6 +49,31 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
+    refreshTokens: {
+      type: [
+        {
+          tokenHash: { type: String, required: true },
+          familyId: { type: String, required: true },
+          expiresAt: { type: Date, required: true },
+          rememberMe: { type: Boolean, default: false },
+          revokedAt: { type: Date, default: null },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+      select: false,
+    },
+
     password: {
       type: String,
       required: true,
@@ -52,7 +82,7 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["student", "instructor", "admin"],
+      enum: ["student", "teacher", "admin", "instructor"],
       default: "student",
     },
   },
@@ -60,6 +90,10 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
+userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
+userSchema.index({ "refreshTokens.tokenHash": 1 });
 
 const User = mongoose.model("User", userSchema);
 

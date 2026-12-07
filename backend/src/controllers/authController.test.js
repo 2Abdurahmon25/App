@@ -1,49 +1,466 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { afterEach, beforeEach, test } from "node:test";
-import bcrypt from "bcryptjs";
-import transporter from "../config/nodemailer.js";
-import User from "../models/User.js";
-import {
-  register,
-  resendVerificationEmail,
-  verifyEmail,
-} from "./authController.js";
+import { createHash, randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import jwt from "jsonwebtoken";
 
-const originalFindOne = User.findOne;
-const originalCreate = User.create;
-const originalUpdateOne = User.updateOne;
-const originalSendMail = transporter.sendMail;
-const originalEmailUser = process.env.EMAIL_USER;
-const originalEmailPass = process.env.EMAIL_PASS;
+process.env.JWT_ACCESS_SECRET = "test-only-signing-secret-with-32-bytes-minimum";
+process.env.JWT_ACCESS_EXPIRES_IN = "15m";
+process.env.EMAIL_USER = "sender@example.com";
+process.env.EMAIL_PASS = "test-email-password";
+process.env.FRONTEND_ORIGIN = "http://localhost:5173";
+process.env.NODE_ENV = "test";
 
-beforeEach(() => {
-  process.env.EMAIL_USER = "sender@example.com";
-  process.env.EMAIL_PASS = "test-password";
-  transporter.sendMail = async () => ({ accepted: ["recipient@example.com"] });
+const [{ default: app }, { default: User }, { default: transporter }] =
+  await Promise.all([
+    import("../app.js"),
+    import("../models/User.js"),
+    import("../config/nodemailer.js"),
+  ]);
+
+const users = [];
+const sentEmails = [];
+const originalMethods = {
+  findOne: User.findOne,
+  findOneAndUpdate: User.findOneAndUpdate,
+  findById: User.findById,
+  create: User.create,
+  updateOne: User.updateOne,
+  sendMail: transporter.sendMail,
+};
+let server;
+let baseUrl;
+
+function getPathValue(object, path) {
+  return path.split(".").reduce((value, part) => {
+    if (Array.isArray(value)) {
+      return value.map((entry) => entry?.[part]);
+    }
+    return value?.[part];
+  }, object);
+}
+
+function conditionMatches(value, condition) {
+  if (condition && typeof condition === "object" && !(condition instanceof Date)) {
+    if (Object.hasOwn(condition, "$elemMatch")) {
+      return Array.isArray(value) && value.some((entry) => matches(entry, condition.$elemMatch));
+    }
+    if (Object.hasOwn(condition, "$gt")) {
+      return value instanceof Date && value.getTime() > condition.$gt.getTime();
+    }
+    if (Object.hasOwn(condition, "$lte")) {
+      return value instanceof Date && value.getTime() <= condition.$lte.getTime();
+    }
+    if (Object.hasOwn(condition, "$exists")) {
+      return condition.$exists ? value !== undefined : value === undefined;
+    }
+    if (Object.hasOwn(condition, "$in")) {
+      return condition.$in.includes(value);
+    }
+  }
+
+  if (Array.isArray(value)) {
+    return value.includes(condition);
+  }
+  if (value instanceof Date && condition instanceof Date) {
+    return value.getTime() === condition.getTime();
+  }
+  return value === condition;
+}
+
+function matches(document, query) {
+  return Object.entries(query).every(([key, condition]) => {
+    if (key === "$or") {
+      return condition.some((branch) => matches(document, branch));
+    }
+    return conditionMatches(getPathValue(document, key), condition);
+  });
+}
+
+function setPathValue(object, path, value) {
+  const parts = path.split(".");
+  let current = object;
+  for (const part of parts.slice(0, -1)) {
+    current[part] ??= {};
+    current = current[part];
+  }
+  current[parts[parts.length - 1]] = value;
+}
+
+function applyUpdate(document, query, update, options = {}) {
+  for (const [path, value] of Object.entries(update.$set || {})) {
+    if (path.includes(".$.")) {
+      const elementCondition = query.refreshTokens?.$elemMatch;
+      const session = document.refreshTokens.find((entry) =>
+        elementCondition ? matches(entry, elementCondition) : true,
+      );
+      if (session) setPathValue(session, path.split(".$.")[1], value);
+    } else if (path.includes(".$[session].")) {
+      const suffix = path.split(".$[session].")[1];
+      const filter = options.arrayFilters?.[0] || {};
+      for (const session of document.refreshTokens || []) {
+        const normalizedFilter = Object.fromEntries(
+          Object.entries(filter).map(([key, filterValue]) => [
+            key.replace(/^session\./, ""),
+            filterValue,
+          ]),
+        );
+        if (matches(session, normalizedFilter)) setPathValue(session, suffix, value);
+      }
+    } else {
+      setPathValue(document, path, value);
+    }
+  }
+
+  for (const path of Object.keys(update.$unset || {})) {
+    const parts = path.split(".");
+    const last = parts.pop();
+    const parent = parts.reduce((value, part) => value?.[part], document);
+    if (parent) delete parent[last];
+  }
+
+  for (const [path, value] of Object.entries(update.$push || {})) {
+    const target = getPathValue(document, path);
+    const array = Array.isArray(target) ? target : [];
+    if (!Array.isArray(target)) setPathValue(document, path, array);
+    array.push(value);
+  }
+}
+
+function queryResult(getDocument) {
+  return {
+    select() {
+      return this;
+    },
+    then(resolve, reject) {
+      return Promise.resolve().then(getDocument).then(resolve, reject);
+    },
+  };
+}
+
+User.findOne = (query) => queryResult(() => users.find((user) => matches(user, query)) || null);
+User.findById = (id) => queryResult(() => users.find((user) => user._id === String(id)) || null);
+User.findOneAndUpdate = async (query, update, options) => {
+  const user = users.find((entry) => matches(entry, query));
+  if (!user) return null;
+  applyUpdate(user, query, update, options);
+  return user;
+};
+User.create = async (data) => {
+  const user = {
+    ...data,
+    _id: randomUUID(),
+    id: undefined,
+    refreshTokens: data.refreshTokens || [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  user.id = user._id;
+  users.push(user);
+  return user;
+};
+User.updateOne = async (query, update, options) => {
+  const user = users.find((entry) => matches(entry, query));
+  if (!user) return { modifiedCount: 0 };
+  applyUpdate(user, query, update, options);
+  return { modifiedCount: 1 };
+};
+transporter.sendMail = async (message) => {
+  sentEmails.push(message);
+  return { accepted: [message.to] };
+};
+
+function cookieFrom(response) {
+  const setCookie = response.headers.get("set-cookie");
+  assert.ok(setCookie, "Expected an authentication cookie.");
+  assert.match(setCookie, /HttpOnly/i);
+  assert.match(setCookie, /SameSite=Lax/i);
+  return setCookie.split(";")[0];
+}
+
+async function post(path, body, cookie) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function readJson(response) {
+  return response.json();
+}
+
+function emailToken(message, expectedPath) {
+  const url = message.text.match(/https?:\/\/\S+/)?.[0];
+  assert.ok(url, "Expected a verification/reset URL in the email.");
+  const parsed = new URL(url);
+  assert.equal(parsed.pathname, expectedPath);
+  return parsed.searchParams.get("token");
+}
+
+before(async () => {
+  server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
-afterEach(() => {
-  User.findOne = originalFindOne;
-  User.create = originalCreate;
-  User.updateOne = originalUpdateOne;
-  transporter.sendMail = originalSendMail;
-  if (originalEmailUser === undefined) {
-    delete process.env.EMAIL_USER;
-  } else {
-    process.env.EMAIL_USER = originalEmailUser;
-  }
-  if (originalEmailPass === undefined) {
-    delete process.env.EMAIL_PASS;
-  } else {
-    process.env.EMAIL_PASS = originalEmailPass;
-  }
+after(async () => {
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+  User.findOne = originalMethods.findOne;
+  User.findOneAndUpdate = originalMethods.findOneAndUpdate;
+  User.findById = originalMethods.findById;
+  User.create = originalMethods.create;
+  User.updateOne = originalMethods.updateOne;
+  transporter.sendMail = originalMethods.sendMail;
 });
 
-async function submit(handler, body) {
+test("registration, email verification, and invalid/expired links work through the API", async (t) => {
+  users.length = 0;
+  sentEmails.length = 0;
+
+  const missing = await post("/api/auth/register", { name: "Sam" });
+  assert.equal(missing.status, 400);
+
+  const registration = await post("/api/auth/register", {
+    name: "Sam",
+    email: " SAM@example.com ",
+    password: "examplepassword",
+    role: "admin",
+  });
+  assert.equal(registration.status, 201);
+  const registered = await readJson(registration);
+  assert.equal(registered.emailSent, true);
+  assert.equal(registered.user.role, "student");
+  assert.equal(Object.hasOwn(registered.user, "password"), false);
+  assert.equal(Object.hasOwn(registered.user, "emailVerificationTokenHash"), false);
+  assert.notEqual(users[0].password, "examplepassword");
+  assert.equal(sentEmails.length, 1);
+
+  const invalid = await post("/api/auth/verify-email", { token: "A".repeat(43) });
+  assert.equal(invalid.status, 400);
+
+  const verificationToken = emailToken(sentEmails[0], "/verify-email");
+  users[0].emailVerificationExpiresAt = new Date(Date.now() - 1000);
+  const expired = await post("/api/auth/verify-email", { token: verificationToken });
+  assert.equal(expired.status, 400);
+
+  const secondRegistration = await post("/api/auth/register", {
+    name: "Taylor",
+    email: "taylor@example.com",
+    password: "examplepassword",
+  });
+  assert.equal(secondRegistration.status, 201);
+  const validToken = emailToken(sentEmails[1], "/verify-email");
+  const verified = await post("/api/auth/verify-email", { token: validToken });
+  assert.equal(verified.status, 200);
+  assert.equal(users[1].emailVerified, true);
+
+  const repeated = await post("/api/auth/verify-email", { token: validToken });
+  assert.equal(repeated.status, 200);
+  assert.match((await readJson(repeated)).message, /already verified/i);
+
+  await t.test("resends links with a cooldown and does not reveal account existence", async () => {
+    const resendBeforeCooldown = await post("/api/auth/resend-verification", {
+      email: "sam@example.com",
+    });
+    assert.equal(resendBeforeCooldown.status, 200);
+    assert.equal(sentEmails.length, 2);
+
+    users[0].lastVerificationEmailSentAt = new Date(Date.now() - 61_000);
+    const resend = await post("/api/auth/resend-verification", {
+      email: "sam@example.com",
+    });
+    assert.equal(resend.status, 200);
+    assert.equal(sentEmails.length, 3);
+    assert.ok(emailToken(sentEmails[2], "/verify-email"));
+
+    const unknown = await post("/api/auth/resend-verification", {
+      email: "unknown@example.com",
+    });
+    assert.equal(unknown.status, 200);
+    assert.deepEqual(await readJson(unknown), await readJson(resend));
+  });
+});
+
+test("login, bearer authentication, refresh rotation, and logout are enforced", async () => {
+  users.length = 0;
+  const registration = await post("/api/auth/register", {
+    name: "Verified User",
+    email: "verified@example.com",
+    password: "examplepassword",
+  });
+  assert.equal(registration.status, 201);
+  users[0].emailVerified = true;
+
+  const unverified = await post("/api/auth/register", {
+    name: "Unverified User",
+    email: "pending@example.com",
+    password: "examplepassword",
+  });
+  assert.equal(unverified.status, 201);
+  const unverifiedLogin = await post("/api/auth/login", {
+    email: "pending@example.com",
+    password: "examplepassword",
+  });
+  assert.equal(unverifiedLogin.status, 403);
+
+  const wrongPassword = await post("/api/auth/login", {
+    email: "verified@example.com",
+    password: "incorrect-password",
+  });
+  assert.equal(wrongPassword.status, 401);
+  assert.equal((await readJson(wrongPassword)).message, "Email or password is incorrect.");
+
+  const missingAuth = await fetch(`${baseUrl}/api/auth/me`);
+  assert.equal(missingAuth.status, 401);
+  const invalidAuth = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: "Bearer not-a-jwt" },
+  });
+  assert.equal(invalidAuth.status, 401);
+  const expiredAccessToken = jwt.sign(
+    { tokenVersion: 0 },
+    process.env.JWT_ACCESS_SECRET,
+    {
+      algorithm: "HS256",
+      audience: "eduflow-web",
+      expiresIn: -1,
+      issuer: "eduflow-api",
+      subject: users[0]._id,
+    },
+  );
+  const expiredAuth = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${expiredAccessToken}` },
+  });
+  assert.equal(expiredAuth.status, 401);
+
+  const loginResponse = await post("/api/auth/login", {
+    email: "verified@example.com",
+    password: "examplepassword",
+    rememberMe: true,
+  });
+  assert.equal(loginResponse.status, 200);
+  const loginData = await readJson(loginResponse);
+  assert.ok(loginData.accessToken);
+  assert.equal(Object.hasOwn(loginData, "refreshToken"), false);
+  assert.equal(Object.hasOwn(loginData.user, "password"), false);
+  const originalCookie = cookieFrom(loginResponse);
+  const meResponse = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${loginData.accessToken}` },
+  });
+  assert.equal(meResponse.status, 200);
+  assert.equal((await readJson(meResponse)).user.email, "verified@example.com");
+
+  const rotated = await post("/api/auth/refresh", {}, originalCookie);
+  assert.equal(rotated.status, 200);
+  const rotatedData = await readJson(rotated);
+  const rotatedCookie = cookieFrom(rotated);
+  assert.notEqual(rotatedCookie, originalCookie);
+
+  const replay = await post("/api/auth/refresh", {}, originalCookie);
+  assert.equal(replay.status, 401);
+  const revokedFamily = await post("/api/auth/refresh", {}, rotatedCookie);
+  assert.equal(revokedFamily.status, 401);
+  const revokedAccess = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${rotatedData.accessToken}` },
+  });
+  assert.equal(revokedAccess.status, 401);
+
+  const secondLogin = await post("/api/auth/login", {
+    email: "verified@example.com",
+    password: "examplepassword",
+  });
+  const logoutCookie = cookieFrom(secondLogin);
+  const secondLoginData = await readJson(secondLogin);
+  const loggedOut = await post("/api/auth/logout", {}, logoutCookie);
+  assert.equal(loggedOut.status, 200);
+  const refreshAfterLogout = await post("/api/auth/refresh", {}, logoutCookie);
+  assert.equal(refreshAfterLogout.status, 401);
+  const loggedOutAccess = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${secondLoginData.accessToken}` },
+  });
+  assert.equal(loggedOutAccess.status, 401);
+});
+
+test("password reset emails hashed, expiring, one-time tokens and changes the password", async () => {
+  users.length = 0;
+  sentEmails.length = 0;
+  const registration = await post("/api/auth/register", {
+    name: "Reset User",
+    email: "reset@example.com",
+    password: "oldpassword",
+  });
+  assert.equal(registration.status, 201);
+  users[0].emailVerified = true;
+  const existingSession = await post("/api/auth/login", {
+    email: "reset@example.com",
+    password: "oldpassword",
+  });
+  const existingCookie = cookieFrom(existingSession);
+  const existingSessionData = await readJson(existingSession);
+
+  const unknownAccount = await post("/api/auth/forgot-password", {
+    email: "missing@example.com",
+  });
+  assert.equal(unknownAccount.status, 200);
+  assert.equal(sentEmails.length, 1);
+  const forgot = await post("/api/auth/forgot-password", {
+    email: "reset@example.com",
+  });
+  assert.equal(forgot.status, 200);
+  const resetToken = emailToken(sentEmails[sentEmails.length - 1], "/reset-password");
+  assert.notEqual(users[0].passwordResetTokenHash, resetToken);
+  assert.ok(users[0].passwordResetExpiresAt.getTime() > Date.now());
+
+  const reset = await post("/api/auth/reset-password", {
+    token: resetToken,
+    password: "newpassword",
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(users[0].passwordResetTokenHash, undefined);
+  const oldAccessTokenResponse = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${existingSessionData.accessToken}` },
+  });
+  assert.equal(oldAccessTokenResponse.status, 401);
+  const revokedSession = await post("/api/auth/refresh", {}, existingCookie);
+  assert.equal(revokedSession.status, 401);
+  const reused = await post("/api/auth/reset-password", {
+    token: resetToken,
+    password: "anotherpassword",
+  });
+  assert.equal(reused.status, 400);
+
+  const oldLogin = await post("/api/auth/login", {
+    email: "reset@example.com",
+    password: "oldpassword",
+  });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await post("/api/auth/login", {
+    email: "reset@example.com",
+    password: "newpassword",
+  });
+  assert.equal(newLogin.status, 200);
+
+  const expiredToken = "B".repeat(43);
+  users[0].passwordResetTokenHash = createHash("sha256")
+    .update(expiredToken)
+    .digest("hex");
+  users[0].passwordResetExpiresAt = new Date(Date.now() - 1000);
+  const expired = await post("/api/auth/reset-password", {
+    token: expiredToken,
+    password: "anotherpassword",
+  });
+  assert.equal(expired.status, 400);
+});
+
+test("role middleware allows only explicitly authorized roles", async () => {
+  const { default: authorizeRoles } = await import("../middleware/authorizeRoles.js");
+  let continued = false;
   const response = {
     statusCode: 200,
-    data: undefined,
     status(code) {
       this.statusCode = code;
       return this;
@@ -53,185 +470,23 @@ async function submit(handler, body) {
       return this;
     },
   };
-  let nextError;
 
-  await handler({ body }, response, (error) => {
-    nextError = error;
-  });
-
-  return { ...response, nextError };
-}
-
-test("rejects missing registration fields", async () => {
-  const result = await submit(register, { name: "Sam", email: "sam@example.com" });
-
-  assert.equal(result.statusCode, 400);
-  assert.match(result.data.message, /required/i);
-});
-
-test("rejects invalid email addresses", async () => {
-  const result = await submit(register, {
-    name: "Sam",
-    email: "not-an-email",
-    password: "examplepassword",
-  });
-
-  assert.equal(result.statusCode, 400);
-  assert.match(result.data.message, /email/i);
-});
-
-test("rejects passwords shorter than eight characters", async () => {
-  const result = await submit(register, {
-    name: "Sam",
-    email: "sam@example.com",
-    password: "short",
-  });
-
-  assert.equal(result.statusCode, 400);
-  assert.match(result.data.message, /8 characters/i);
-});
-
-test("returns conflict when the normalized email already exists", async () => {
-  User.findOne = async () => ({ email: "sam@example.com" });
-
-  const result = await submit(register, {
-    name: "Sam",
-    email: " SAM@example.com ",
-    password: "examplepassword",
-  });
-
-  assert.equal(result.statusCode, 409);
-});
-
-test("hashes the password, saves a verification code, and emails it", async () => {
-  let savedUser;
-  let sentMessage;
-  User.findOne = async () => null;
-  User.create = async (user) => {
-    savedUser = user;
-    return { id: "user-id", ...user };
-  };
-  transporter.sendMail = async (message) => {
-    sentMessage = message;
-    return { accepted: ["sam@example.com"] };
-  };
-
-  const result = await submit(register, {
-    name: " Sam ",
-    email: " SAM@example.com ",
-    password: "examplepassword",
-    role: "admin",
-  });
-
-  assert.equal(result.statusCode, 201);
-  assert.equal(result.data.emailSent, true);
-  assert.equal(savedUser.name, "Sam");
-  assert.equal(savedUser.email, "sam@example.com");
-  assert.equal(savedUser.role, "student");
-  assert.equal(savedUser.emailVerified, false);
-  assert.notEqual(savedUser.password, "examplepassword");
-  assert.equal(await bcrypt.compare("examplepassword", savedUser.password), true);
-  assert.equal(Object.hasOwn(result.data.user, "password"), false);
-  assert.match(sentMessage.text, /\b\d{6}\b/);
-  const emailedCode = sentMessage.text.match(/\b\d{6}\b/)[0];
-  assert.equal(
-    savedUser.emailVerificationCodeHash,
-    createHmac("sha256", process.env.EMAIL_PASS).update(emailedCode).digest("hex"),
-  );
-  assert.ok(savedUser.emailVerificationExpiresAt.getTime() > Date.now());
-});
-
-test("handles a duplicate-key race as a conflict", async () => {
-  User.findOne = async () => null;
-  User.create = async () => {
-    throw Object.assign(new Error("duplicate key"), { code: 11000 });
-  };
-
-  const result = await submit(register, {
-    name: "Sam",
-    email: "sam@example.com",
-    password: "examplepassword",
-  });
-
-  assert.equal(result.statusCode, 409);
-});
-
-test("verifies the matching unexpired code and clears it", async () => {
-  const code = "004207";
-  let update;
-  User.findOne = () => ({
-    select: async () => ({
-      _id: "user-id",
-      emailVerificationCodeHash: createHmac("sha256", process.env.EMAIL_PASS).update(code).digest("hex"),
-      emailVerificationExpiresAt: new Date(Date.now() + 60_000),
-    }),
-  });
-  User.updateOne = async (...args) => {
-    update = args;
-    return { modifiedCount: 1 };
-  };
-
-  const result = await submit(verifyEmail, { email: "SAM@example.com", code });
-
-  assert.equal(result.statusCode, 200);
-  assert.equal(update[0]._id, "user-id");
-  assert.equal(update[1].$set.emailVerified, true);
-  assert.equal(Object.hasOwn(update[1].$unset, "emailVerificationCodeHash"), true);
-});
-
-test("rejects an incorrect verification code", async () => {
-  User.findOne = () => ({
-    select: async () => ({
-      _id: "user-id",
-      emailVerificationCodeHash: createHmac("sha256", process.env.EMAIL_PASS)
-        .update("111111")
-        .digest("hex"),
-      emailVerificationExpiresAt: new Date(Date.now() + 60_000),
-    }),
-  });
-
-  const result = await submit(verifyEmail, {
-    email: "sam@example.com",
-    code: "222222",
-  });
-
-  assert.equal(result.statusCode, 400);
-});
-
-test("resends a fresh code to an unverified account", async () => {
-  let saved = false;
-  let sentMessage;
-  User.findOne = async () => ({
-    save: async () => {
-      saved = true;
+  authorizeRoles("teacher")(
+    { user: { role: "student" } },
+    response,
+    () => {
+      continued = true;
     },
-  });
-  transporter.sendMail = async (message) => {
-    sentMessage = message;
-    return { accepted: ["sam@example.com"] };
-  };
+  );
+  assert.equal(response.statusCode, 403);
+  assert.equal(continued, false);
 
-  const result = await submit(resendVerificationEmail, { email: "sam@example.com" });
-
-  assert.equal(result.statusCode, 200);
-  assert.equal(saved, true);
-  assert.match(sentMessage.text, /\b\d{6}\b/);
-});
-
-test("reports Gmail authentication failures when resending a code", async () => {
-  User.findOne = async () => ({
-    save: async () => {},
-  });
-  transporter.sendMail = async () => {
-    throw Object.assign(new Error("authentication rejected"), {
-      code: "EAUTH",
-      responseCode: 535,
-      command: "AUTH PLAIN",
-    });
-  };
-
-  const result = await submit(resendVerificationEmail, { email: "sam@example.com" });
-
-  assert.equal(result.statusCode, 503);
-  assert.match(result.data.message, /Google App Password/i);
+  authorizeRoles("teacher")(
+    { user: { role: "teacher" } },
+    response,
+    () => {
+      continued = true;
+    },
+  );
+  assert.equal(continued, true);
 });
