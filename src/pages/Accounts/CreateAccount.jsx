@@ -1,14 +1,12 @@
 
 import { useState } from "react";
 import Button from "../../components/Button";
-
-const apiBaseUrl = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
-).replace(/\/+$/, "");
+import useAuth from "../../context/useAuth.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Signup() {
+  const { register } = useAuth();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -78,38 +76,16 @@ export default function Signup() {
     setFeedback({ type: "", message: "" });
 
     try {
-      const response = await fetch(`${apiBaseUrl}/auth/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          password: form.password,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setFeedback({
-          type: "error",
-          message: data.message || "Ro'yxatdan o'tish amalga oshmadi.",
-        });
-        return;
-      }
+      await register({ name, email, password: form.password });
 
       sessionStorage.setItem("verificationEmail", email);
 
       window.location.assign("/verify-email");
 
-    } catch (error) {
-      console.error("Registration error:", error);
-
+    } catch (requestError) {
       setFeedback({
         type: "error",
-        message: "Serverga ulanib bo'lmadi. Qayta urinib ko'ring.",
+        message: requestError.message || "Ro'yxatdan o'tish amalga oshmadi.",
       });
     } finally {
       setIsSubmitting(false);

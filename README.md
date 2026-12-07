@@ -33,13 +33,15 @@ Set the following in `backend.env`:
 | `EMAIL_PASS` | Yes for email flows | SMTP/Gmail app password |
 | `MONGO_DNS_SERVER` | No | Optional DNS resolver for MongoDB SRV lookups |
 
+In local development, the frontend calls `/api` on its own origin and Vite proxies those requests to `http://localhost:5000`. If the API uses a different local address, set `VITE_API_PROXY_TARGET` in `.env`. For production, set `VITE_API_URL` to the deployed API base URL including `/api` (for example, `https://api.example.com/api`) before building the frontend, and set `FRONTEND_ORIGIN` in `backend.env` to the exact frontend origin. The production frontend/API must also be configured to allow credentialed requests and the refresh-cookie policy described below.
+
 Generate a signing secret locally instead of reusing an email or database password:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 ```
 
-Copy the output into `JWT_ACCESS_SECRET`. Never put backend secrets in the frontend `.env`; only `VITE_API_URL` is exposed to Vite. Its default is `http://localhost:5000/api`.
+Copy the output into `JWT_ACCESS_SECRET`. Never put backend secrets in the frontend `.env`; only `VITE_API_URL` is exposed to Vite. Its local default is `/api`.
 
 Run the API and frontend together:
 

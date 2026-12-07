@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuthContext from "./authContext.js";
 const apiBaseUrl = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+  import.meta.env.VITE_API_URL || "/api"
 ).replace(/\/+$/, "");
+const apiUnavailableMessage =
+  "Cannot reach the API. Check that the backend is running and VITE_API_URL points to it.";
 
 class ApiError extends Error {
   constructor(message, status, code) {
@@ -29,12 +31,17 @@ async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    method,
-    headers,
-    credentials: "include",
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  let response;
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      method,
+      headers,
+      credentials: "include",
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new ApiError(apiUnavailableMessage, 0, "API_UNAVAILABLE");
+  }
   const data = await readJson(response);
   return { response, data };
 }
@@ -136,6 +143,16 @@ export function AuthProvider({ children }) {
     return data.user;
   }, [request, updateSession]);
 
+  const register = useCallback(
+    ({ name, email, password }) => request("/auth/register", {
+      method: "POST",
+      body: { name, email, password },
+      authenticated: false,
+      retry: false,
+    }),
+    [request],
+  );
+
   const logout = useCallback(async () => {
     try {
       await request("/auth/logout", {
@@ -194,6 +211,7 @@ export function AuthProvider({ children }) {
     isLoading,
     sessionError,
     login,
+    register,
     logout,
     request,
     verifyEmail,
