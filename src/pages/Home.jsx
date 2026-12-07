@@ -1,4 +1,5 @@
 import Navbar from "../components/Navbar";
+import CourseCatalog from "../components/CourseCatalog.jsx";
 import "./Home.css";
 
 function Home() {
@@ -101,64 +102,7 @@ function Home() {
           </div>
         </section>
 
-        <section className="home-section home-courses" id="courses">
-          <div className="home-section-heading">
-            <div>
-              <p className="home-kicker">FIND YOUR NEXT STEP</p>
-              <h2>Explore a learning path</h2>
-            </div>
-            <p>
-              Start with a subject that interests you. There is always more to
-              discover.
-            </p>
-          </div>
-          <div className="home-path-grid">
-            <article className="home-path-card home-path-green">
-              <span className="home-path-number">01 / BUILD</span>
-              <div
-                className="home-path-art home-path-art-code"
-                aria-hidden="true"
-              >
-                <span>&lt;/&gt;</span>
-              </div>
-              <h3>Web development</h3>
-              <p>Explore the building blocks behind the websites you use.</p>
-              <a href="/create-account">
-                Explore this path <span aria-hidden="true">→</span>
-              </a>
-            </article>
-            <article className="home-path-card home-path-peach">
-              <span className="home-path-number">02 / DISCOVER</span>
-              <div
-                className="home-path-art home-path-art-data"
-                aria-hidden="true"
-              >
-                <span />
-                <span />
-                <span />
-              </div>
-              <h3>Data &amp; digital skills</h3>
-              <p>Build confidence with the tools and ideas shaping our world.</p>
-              <a href="/create-account">
-                Explore this path <span aria-hidden="true">→</span>
-              </a>
-            </article>
-            <article className="home-path-card home-path-lilac">
-              <span className="home-path-number">03 / GROW</span>
-              <div
-                className="home-path-art home-path-art-focus"
-                aria-hidden="true"
-              >
-                <span>+</span>
-              </div>
-              <h3>Learning &amp; productivity</h3>
-              <p>Find practical ways to focus, plan, and make progress.</p>
-              <a href="/create-account">
-                Explore this path <span aria-hidden="true">→</span>
-              </a>
-            </article>
-          </div>
-        </section>
+        <CourseCatalog />
 
         <section className="home-about" id="about">
           <div className="home-about-inner">

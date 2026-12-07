@@ -10,6 +10,7 @@ import VerifyEmail from "./pages/Accounts/VerifyEmail.jsx";
 import ForgotPassword from "./pages/Accounts/ForgotPassword.jsx";
 import ResetPassword from "./pages/Accounts/ResetPassword.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import CourseDetail from "./pages/CourseDetail.jsx";
 import RequireAuth from "./routes/RequireAuth.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
@@ -23,6 +24,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/courses/:courseId" element={<CourseDetail />} />
           <Route
             path="/dashboard"
             element={

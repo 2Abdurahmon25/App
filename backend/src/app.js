@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import authRoutes from "./routes/authRoutes.js";
+import courseRoutes from "./routes/courseRoutes.js";
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
@@ -13,12 +14,13 @@ app.use(helmet());
 app.use(cors({
   origin: new URL(frontendOrigin).origin,
   credentials: true,
-  methods: ["GET", "POST", "OPTIONS"],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 app.use("/api/auth", authRoutes);
+app.use("/api/courses", courseRoutes);
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "edu-api" });
@@ -31,6 +33,10 @@ app.use((req, res) => {
 app.use((error, req, res, next) => {
   if (res.headersSent) {
     return next(error);
+  }
+
+  if (error?.name === "ValidationError" || error?.name === "CastError") {
+    return res.status(400).json({ message: "Request data is invalid." });
   }
 
   if (error?.type === "entity.parse.failed") {

@@ -177,6 +177,23 @@ Content-Type: application/json
 }
 ```
 
+## Course API
+
+Courses are stored in MongoDB with a title, description, category, teacher reference, and timestamps. Category is optional and defaults to `General`. Course listing and detail reads are public. Creating, editing, and deleting courses require a bearer access token for a `teacher`; teachers can only edit or delete courses they own. The owner is assigned from the authenticated user and cannot be supplied in the request body.
+
+All endpoints are prefixed with `/api/courses`:
+
+| Method and path | Authentication | Purpose |
+| --- | --- | --- |
+| `GET /` | Public | List courses, newest first |
+| `GET /:courseId` | Public | Read one course |
+| `POST /` | Teacher | Create a course |
+| `PUT /:courseId` | Owning teacher | Replace title and description |
+| `PATCH /:courseId` | Owning teacher | Update title and/or description |
+| `DELETE /:courseId` | Owning teacher | Delete a course |
+
+Course creation and replacement require `{ "title": "...", "description": "..." }`, and may include `"category": "..."`. Titles are limited to 120 characters, descriptions to 5,000, and categories to 60; title and description must be non-empty strings. Partial updates accept at least one of the fields. Invalid input or IDs return `400`; missing courses and courses owned by another teacher return `404`.
+
 ## Testing
 
 Run backend endpoint tests:
