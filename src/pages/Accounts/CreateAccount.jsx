@@ -159,7 +159,7 @@ export default function Signup() {
           backgroundColor: "#fff",
           padding: "42px",
           borderRadius: "18px",
-          boxShadow: "0 20px 45px rgba(0,0,0,0.10)",
+          boxShadow: "var(--card-shadow)",
           border: "1px solid #eef0f4",
           boxSizing: "border-box",
         }}
