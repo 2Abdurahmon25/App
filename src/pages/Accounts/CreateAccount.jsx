@@ -43,7 +43,7 @@ export default function Signup() {
     if (!name || !email || !form.password || !form.confirmPassword) {
       setFeedback({
         type: "error",
-        message: "Iltimos, barcha maydonlarni to'ldiring.",
+        message: "Iltimos, barcha maydonlarni to‘ldiring.",
       });
       return;
     }
@@ -51,7 +51,7 @@ export default function Signup() {
     if (!emailPattern.test(email)) {
       setFeedback({
         type: "error",
-        message: "Iltimos, to'g'ri email manzilini kiriting.",
+        message: "Iltimos, to‘g‘ri elektron pochta manzilini kiriting.",
       });
       return;
     }
@@ -67,7 +67,7 @@ export default function Signup() {
     if (form.password !== form.confirmPassword) {
       setFeedback({
         type: "error",
-        message: "Parollar mos kelmadi.",
+        message: "Parollar bir-biriga mos kelmadi.",
       });
       return;
     }
@@ -85,7 +85,7 @@ export default function Signup() {
     } catch (requestError) {
       setFeedback({
         type: "error",
-        message: requestError.message || "Ro'yxatdan o'tish amalga oshmadi.",
+        message: requestError.message || "Hisob yaratib bo‘lmadi.",
       });
     } finally {
       setIsSubmitting(false);
@@ -149,13 +149,13 @@ export default function Signup() {
             letterSpacing: "-0.8px",
           }}
         >
-          Akkaunt yarating
+          Hisob yarating
         </h1>
 
         <form onSubmit={handleSubmit} noValidate>
           <div style={fieldStyle}>
             <label htmlFor="signup-name" style={labelStyle}>
-              To'liq nomingizni kiriting
+              To‘liq ismingizni kiriting
             </label>
 
             <input
@@ -272,8 +272,8 @@ export default function Signup() {
             }}
           >
             {isSubmitting
-              ? "Akkaunt yaratilmoqda..."
-              : "Akkaunt yaratish →"}
+              ? "Hisob yaratilmoqda..."
+              : "Hisob yaratish →"}
           </Button>
         </form>
 
@@ -285,7 +285,7 @@ export default function Signup() {
             marginTop: "27px",
           }}
         >
-          Akkauntingiz bormi?{" "}
+          Hisobingiz bormi?{" "}
           <a href="/login" style={{ color: "#2563eb" }}>
             Kirish
           </a>

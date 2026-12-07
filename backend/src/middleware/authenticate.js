@@ -6,7 +6,7 @@ export default async function authenticate(req, res, next) {
   const match = /^Bearer ([^\s]+)$/i.exec(authorization);
 
   if (!match) {
-    return res.status(401).json({ message: "Authentication is required." });
+    return res.status(401).json({ message: "Tizimga kirish talab qilinadi." });
   }
 
   try {
@@ -16,7 +16,7 @@ export default async function authenticate(req, res, next) {
       typeof payload.sub !== "string" ||
       typeof payload.sid !== "string"
     ) {
-      return res.status(401).json({ message: "Invalid or expired access token." });
+      return res.status(401).json({ message: "Kirish tokeni noto‘g‘ri yoki muddati tugagan." });
     }
 
     const user = await User.findById(payload.sub)
@@ -32,7 +32,7 @@ export default async function authenticate(req, res, next) {
       !user.emailVerified ||
       !activeSession
     ) {
-      return res.status(401).json({ message: "Invalid or expired access token." });
+      return res.status(401).json({ message: "Kirish tokeni noto‘g‘ri yoki muddati tugagan." });
     }
 
     req.user = {
@@ -45,7 +45,7 @@ export default async function authenticate(req, res, next) {
     return next();
   } catch (error) {
     if (error?.name === "JsonWebTokenError" || error?.name === "TokenExpiredError") {
-      return res.status(401).json({ message: "Invalid or expired access token." });
+      return res.status(401).json({ message: "Kirish tokeni noto‘g‘ri yoki muddati tugagan." });
     }
 
     return next(error);

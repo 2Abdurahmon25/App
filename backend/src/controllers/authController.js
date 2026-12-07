@@ -17,10 +17,10 @@ const refreshCookieName = "eduflow_refresh";
 const refreshCookiePath = "/api/auth";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const verificationResponseMessage =
-  "If an unverified account exists for this address, a verification email will be sent.";
+  "Agar bu manzil uchun tasdiqlanmagan hisob mavjud bo‘lsa, tasdiqlash xati yuboriladi.";
 const passwordResetResponseMessage =
-  "If a verified account exists for this address, password reset instructions will be sent.";
-const invalidCredentialsMessage = "Email or password is incorrect.";
+  "Agar bu manzil uchun tasdiqlangan hisob mavjud bo‘lsa, parolni tiklash ko‘rsatmalari yuboriladi.";
+const invalidCredentialsMessage = "Elektron pochta manzili yoki parol noto‘g‘ri.";
 
 function isValidEmail(email) {
   return (
@@ -80,7 +80,7 @@ function emailIsConfigured() {
 }
 
 function emailConfigurationError() {
-  return new Error("EMAIL_USER and EMAIL_PASS must be configured to send account emails.");
+  return new Error("Hisob xatlarini yuborish uchun EMAIL_USER va EMAIL_PASS sozlanishi kerak.");
 }
 
 function verificationEmailText(name, token, reason) {
@@ -88,12 +88,12 @@ function verificationEmailText(name, token, reason) {
   verificationUrl.searchParams.set("token", token);
   const expiresInHours = getVerificationTokenLifetimeMs() / (60 * 60 * 1000);
   const requestText = reason === "registration"
-    ? "If you did not create an account, you can ignore this email."
-    : "If you did not request this email, you can ignore it.";
+    ? "Agar hisobni siz yaratmagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring."
+    : "Agar bu xatni siz so‘ramagan bo‘lsangiz, uni e’tiborsiz qoldiring.";
 
   return {
-    subject: "Verify your EduFlow account",
-    text: `Hello ${name},\n\nVerify your email address using this link:\n${verificationUrl.href}\n\nThis link expires in ${expiresInHours} hour(s). ${requestText}`,
+    subject: "EduFlow hisobingizni tasdiqlang",
+    text: `Assalomu alaykum, ${name}!\n\nElektron pochta manzilingizni ushbu havola orqali tasdiqlang:\n${verificationUrl.href}\n\nHavola ${expiresInHours} soat ichida eskiradi. ${requestText}`,
   };
 }
 
@@ -167,7 +167,7 @@ function getVerificationFields() {
 export async function register(req, res, next) {
   const body = req.body;
   if (!isRequestObject(body)) {
-    return res.status(400).json({ message: "A JSON object is required." });
+    return res.status(400).json({ message: "JSON obyekti talab qilinadi." });
   }
 
   const { name, email, password } = body;
@@ -179,19 +179,19 @@ export async function register(req, res, next) {
     typeof password !== "string"
   ) {
     return res.status(400).json({
-      message: "Please provide a valid name, email, and password.",
+      message: "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
     });
   }
 
   if (!isValidPassword(password)) {
     return res.status(400).json({
-      message: "Password must contain at least 8 characters and cannot exceed 72 UTF-8 bytes.",
+      message: "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
     });
   }
 
   if (!emailIsConfigured()) {
     return res.status(503).json({
-      message: "Email delivery is not configured. Please contact support.",
+      message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling.",
     });
   }
 
@@ -203,11 +203,11 @@ export async function register(req, res, next) {
     if (existingUser) {
       if (!existingUser.emailVerified) {
         return res.status(409).json({
-          message: "An account is already awaiting verification. Use the resend verification option.",
+          message: "Bu hisob tasdiqlanishini kutmoqda. Tasdiqlash xatini qayta yuboring.",
         });
       }
 
-      return res.status(409).json({ message: "An account with this email already exists." });
+      return res.status(409).json({ message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud." });
     }
 
     const token = createToken();
@@ -242,20 +242,20 @@ export async function register(req, res, next) {
         },
       );
       return res.status(201).json({
-        message: "Your account was created, but the verification email could not be sent. Please request another email.",
+        message: "Hisobingiz yaratildi, ammo tasdiqlash xatini yuborib bo‘lmadi. Yangi xat so‘rang.",
         emailSent: false,
         user: getPublicUser(user),
       });
     }
 
     return res.status(201).json({
-      message: "Registration successful. A verification link has been emailed.",
+      message: "Ro‘yxatdan o‘tish muvaffaqiyatli yakunlandi. Tasdiqlash havolasi elektron pochtangizga yuborildi.",
       emailSent: true,
       user: getPublicUser(user),
     });
   } catch (error) {
     if (error?.code === 11000) {
-      return res.status(409).json({ message: "An account with this email already exists." });
+      return res.status(409).json({ message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud." });
     }
     return next(error);
   }
@@ -265,7 +265,7 @@ export async function register(req, res, next) {
 export async function verifyEmail(req, res, next) {
   const { token } = req.body || {};
   if (!tokenHasValidFormat(token)) {
-    return res.status(400).json({ message: "A valid verification token is required." });
+    return res.status(400).json({ message: "Yaroqli tasdiqlash tokeni talab qilinadi." });
   }
 
   const tokenHash = hashToken(token);
@@ -275,11 +275,11 @@ export async function verifyEmail(req, res, next) {
       .select(getVerificationFields());
 
     if (!user) {
-      return res.status(400).json({ message: "The verification link is invalid or has expired." });
+      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
     if (user.emailVerified) {
-      return res.status(200).json({ message: "This email address is already verified." });
+      return res.status(200).json({ message: "Bu elektron pochta manzili avvaldan tasdiqlangan." });
     }
 
     if (!user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() <= Date.now()) {
@@ -287,7 +287,7 @@ export async function verifyEmail(req, res, next) {
         { _id: user._id, emailVerificationTokenHash: tokenHash, emailVerified: false },
         { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "" } },
       );
-      return res.status(400).json({ message: "The verification link is invalid or has expired." });
+      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
     const result = await User.updateOne(
@@ -315,13 +315,13 @@ export async function verifyEmail(req, res, next) {
         emailVerificationTokenHash: tokenHash,
       });
       if (verifiedUser) {
-        return res.status(200).json({ message: "This email address is already verified." });
+        return res.status(200).json({ message: "Bu elektron pochta manzili avvaldan tasdiqlangan." });
       }
 
-      return res.status(400).json({ message: "The verification link is invalid or has expired." });
+      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
-    return res.status(200).json({ message: "Email verified successfully." });
+    return res.status(200).json({ message: "Elektron pochta manzili muvaffaqiyatli tasdiqlandi." });
   } catch (error) {
     return next(error);
   }
@@ -331,11 +331,11 @@ export async function verifyEmail(req, res, next) {
 export async function resendVerificationEmail(req, res, next) {
   const { email } = req.body || {};
   if (!isValidEmail(email)) {
-    return res.status(400).json({ message: "A valid email address is required." });
+    return res.status(400).json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
   }
 
   if (!emailIsConfigured()) {
-    return res.status(503).json({ message: "Email delivery is not configured. Please contact support." });
+    return res.status(503).json({ message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling." });
   }
 
   try {
@@ -423,7 +423,7 @@ export async function resendVerificationEmail(req, res, next) {
         restore,
       );
       return res.status(503).json({
-        message: "The verification email could not be delivered. Please try again later.",
+        message: "Tasdiqlash xatini yuborib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
       });
     }
 
@@ -443,7 +443,7 @@ export async function login(req, res, next) {
     body.password.length === 0 ||
     Buffer.byteLength(body.password, "utf8") > maximumPasswordBytes
   ) {
-    return res.status(400).json({ message: "A valid email address and password are required." });
+    return res.status(400).json({ message: "Yaroqli elektron pochta manzili va parol talab qilinadi." });
   }
 
   try {
@@ -457,7 +457,7 @@ export async function login(req, res, next) {
 
     if (!user.emailVerified) {
       return res.status(403).json({
-        message: "Please verify your email address before logging in.",
+        message: "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
         code: "EMAIL_NOT_VERIFIED",
       });
     }
@@ -483,7 +483,7 @@ export async function login(req, res, next) {
     );
 
     if (stored.modifiedCount !== 1) {
-      return next(new Error("Could not create a refresh session."));
+      return next(new Error("Seansni yangilash tokenini yaratib bo‘lmadi."));
     }
 
     setRefreshCookie(res, refreshToken, refreshExpiresAt, body.rememberMe === true);
@@ -501,7 +501,7 @@ export async function refresh(req, res, next) {
   const refreshToken = req.cookies?.[refreshCookieName];
   if (!tokenHasValidFormat(refreshToken)) {
     clearRefreshCookie(res);
-    return res.status(401).json({ message: "A valid refresh session is required." });
+    return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
   }
 
   const tokenHash = hashToken(refreshToken);
@@ -511,25 +511,25 @@ export async function refresh(req, res, next) {
       .select("+refreshTokens");
     if (!user) {
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "A valid refresh session is required." });
+      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     const session = user.refreshTokens.find((entry) => entry.tokenHash === tokenHash);
     if (!session) {
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "A valid refresh session is required." });
+      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     if (session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "A valid refresh session is required." });
+      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     if (!user.emailVerified) {
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(403).json({ message: "Please verify your email address before logging in." });
+      return res.status(403).json({ message: "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang." });
     }
 
     const now = new Date();
@@ -564,7 +564,7 @@ export async function refresh(req, res, next) {
     if (rotated.modifiedCount !== 1) {
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "A valid refresh session is required." });
+      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     setRefreshCookie(res, nextRefreshToken, nextExpiresAt, session.rememberMe === true);
@@ -583,7 +583,7 @@ export async function logout(req, res, next) {
   clearRefreshCookie(res);
 
   if (!tokenHasValidFormat(refreshToken)) {
-    return res.status(200).json({ message: "Logged out successfully." });
+    return res.status(200).json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
   }
 
   try {
@@ -597,7 +597,7 @@ export async function logout(req, res, next) {
       await revokeRefreshFamily(user._id, session.familyId);
     }
 
-    return res.status(200).json({ message: "Logged out successfully." });
+    return res.status(200).json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
   } catch (error) {
     return next(error);
   }
@@ -612,11 +612,11 @@ export function me(req, res) {
 export async function forgotPassword(req, res, next) {
   const { email } = req.body || {};
   if (!isValidEmail(email)) {
-    return res.status(400).json({ message: "A valid email address is required." });
+    return res.status(400).json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
   }
 
   if (!emailIsConfigured()) {
-    return res.status(503).json({ message: "Email delivery is not configured. Please contact support." });
+    return res.status(503).json({ message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling." });
   }
 
   try {
@@ -644,8 +644,8 @@ export async function forgotPassword(req, res, next) {
       const expiresInMinutes = getPasswordResetTokenLifetimeMs() / (60 * 1000);
       const sent = await sendAccountEmail({
         to: user.email,
-        subject: "Reset your EduFlow password",
-        text: `Hello ${user.name},\n\nReset your password using this link:\n${resetUrl.href}\n\nThis link expires in ${expiresInMinutes} minute(s). If you did not request a reset, you can ignore this email.`,
+        subject: "EduFlow parolingizni tiklang",
+        text: `Assalomu alaykum, ${user.name}!\n\nParolingizni ushbu havola orqali tiklang:\n${resetUrl.href}\n\nHavola ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
       });
 
       if (!sent) {
@@ -667,7 +667,7 @@ export async function resetPassword(req, res, next) {
   const { token, password } = req.body || {};
   if (!tokenHasValidFormat(token) || !isValidPassword(password)) {
     return res.status(400).json({
-      message: "A valid reset token and a password of at least 8 characters are required.",
+      message: "Yaroqli tiklash tokeni va kamida 8 ta belgidan iborat parol talab qilinadi.",
     });
   }
 
@@ -680,7 +680,7 @@ export async function resetPassword(req, res, next) {
     }).select("+passwordResetTokenHash +passwordResetExpiresAt");
 
     if (!user) {
-      return res.status(400).json({ message: "The password reset link is invalid or has expired." });
+      return res.status(400).json({ message: "Parolni tiklash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
     const updated = await User.updateOne(
@@ -702,10 +702,10 @@ export async function resetPassword(req, res, next) {
     );
 
     if (updated.modifiedCount !== 1) {
-      return res.status(400).json({ message: "The password reset link is invalid or has expired." });
+      return res.status(400).json({ message: "Parolni tiklash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
-    return res.status(200).json({ message: "Your password has been reset. Please log in with your new password." });
+    return res.status(200).json({ message: "Parolingiz tiklandi. Yangi parolingiz bilan tizimga kiring." });
   } catch (error) {
     return next(error);
   }

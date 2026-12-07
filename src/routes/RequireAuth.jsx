@@ -8,7 +8,7 @@ export default function RequireAuth({ children }) {
   if (isLoading) {
     return (
       <main className="auth-page">
-        <p role="status">Restoring your session...</p>
+        <p role="status">Sessiyangiz tiklanmoqda...</p>
       </main>
     );
   }

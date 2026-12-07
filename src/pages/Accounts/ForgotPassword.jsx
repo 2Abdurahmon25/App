@@ -16,7 +16,7 @@ export default function ForgotPassword() {
     event.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailPattern.test(normalizedEmail)) {
-      setFeedback({ type: "error", message: "Enter a valid email address." });
+      setFeedback({ type: "error", message: "To‘g‘ri elektron pochta manzilini kiriting." });
       return;
     }
 
@@ -26,10 +26,10 @@ export default function ForgotPassword() {
       const result = await forgotPassword(normalizedEmail);
       setFeedback({
         type: "success",
-        message: result.message || "If an account exists, password reset instructions will be sent.",
+        message: result.message || "Agar bu manzil hisobga tegishli bo‘lsa, parolni tiklash ko‘rsatmalari yuboriladi.",
       });
     } catch (error) {
-      setFeedback({ type: "error", message: error.message || "The request could not be completed." });
+      setFeedback({ type: "error", message: error.message || "So‘rovni bajarib bo‘lmadi." });
     } finally {
       setIsSubmitting(false);
     }
@@ -38,18 +38,18 @@ export default function ForgotPassword() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-title">
-        <h1 id="forgot-title">Forgot your password?</h1>
+        <h1 id="forgot-title">Parolingizni unutdingizmi?</h1>
         <p className="auth-description">
-          Enter your account email. If it is registered, we will send a secure reset link.
+          Hisobingizga ulangan elektron pochta manzilini kiriting. Agar manzil ro‘yxatdan o‘tgan bo‘lsa, parolni tiklash havolasini yuboramiz.
         </p>
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="forgot-email">Email address</label>
+          <label htmlFor="forgot-email">Elektron pochta manzili</label>
           <input
             id="forgot-email"
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder="siz@example.com"
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
@@ -64,11 +64,11 @@ export default function ForgotPassword() {
             </p>
           )}
           <Button type="submit" variant="primary" disabled={isSubmitting} aria-busy={isSubmitting}>
-            {isSubmitting ? "Sending..." : "Send reset link"}
+            {isSubmitting ? "Yuborilmoqda..." : "Tiklash havolasini yuborish"}
           </Button>
         </form>
         <p className="auth-footer">
-          <Link className="auth-link" to="/login">Back to sign in</Link>
+          <Link className="auth-link" to="/login">Kirish sahifasiga qaytish</Link>
         </p>
       </section>
     </main>

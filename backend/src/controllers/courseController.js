@@ -3,6 +3,11 @@ import Course from "../models/Course.js";
 
 const courseFields = new Set(["title", "description", "category"]);
 const requiredCourseFields = new Set(["title", "description"]);
+const courseFieldLabels = {
+  title: "Sarlavha",
+  description: "Tavsif",
+  category: "Toifa",
+};
 
 function isRequestObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -10,12 +15,12 @@ function isRequestObject(value) {
 
 function validateCourseInput(body, { partial = false } = {}) {
   if (!isRequestObject(body)) {
-    return { error: "A JSON object is required." };
+    return { error: "JSON obyekti talab qilinadi." };
   }
 
   const keys = Object.keys(body);
   if (keys.some((key) => !courseFields.has(key))) {
-    return { error: "Only title and description can be provided." };
+    return { error: "Faqat sarlavha, tavsif va toifani kiritish mumkin." };
   }
 
   const missingRequiredField = [...requiredCourseFields].some(
@@ -24,8 +29,8 @@ function validateCourseInput(body, { partial = false } = {}) {
   if (keys.length === 0 || (!partial && missingRequiredField)) {
     return {
       error: partial
-        ? "Provide at least one course field to update."
-        : "Title and description are required.",
+        ? "Yangilash uchun kamida bitta kurs maydonini kiriting."
+        : "Sarlavha va tavsif kiritilishi shart.",
     };
   }
 
@@ -43,7 +48,7 @@ function validateCourseInput(body, { partial = false } = {}) {
       value.trim().length > maximumLength
     ) {
       return {
-        error: `${field[0].toUpperCase()}${field.slice(1)} must be a non-empty string of at most ${maximumLength} characters.`,
+        error: `${courseFieldLabels[field]} bo‘sh bo‘lmagan matn bo‘lishi va ${maximumLength} belgidan oshmasligi kerak.`,
       };
     }
 
@@ -71,13 +76,13 @@ export async function listCourses(req, res, next) {
 export async function getCourse(req, res, next) {
   const { courseId } = req.params;
   if (!isValidCourseId(courseId)) {
-    return res.status(400).json({ message: "Course ID is invalid." });
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
   try {
     const course = await Course.findById(courseId);
     if (!course) {
-      return res.status(404).json({ message: "Course not found." });
+      return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
     return res.json({ course });
@@ -107,7 +112,7 @@ export async function createCourse(req, res, next) {
 async function updateCourseFields(req, res, next, partial) {
   const { courseId } = req.params;
   if (!isValidCourseId(courseId)) {
-    return res.status(400).json({ message: "Course ID is invalid." });
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
   const { error, courseData } = validateCourseInput(req.body, { partial });
@@ -122,7 +127,7 @@ async function updateCourseFields(req, res, next, partial) {
       { new: true, runValidators: true },
     );
     if (!course) {
-      return res.status(404).json({ message: "Course not found." });
+      return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
     return res.json({ course });
@@ -145,7 +150,7 @@ export async function editCourse(req, res, next) {
 export async function deleteCourse(req, res, next) {
   const { courseId } = req.params;
   if (!isValidCourseId(courseId)) {
-    return res.status(400).json({ message: "Course ID is invalid." });
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
   try {
@@ -154,10 +159,10 @@ export async function deleteCourse(req, res, next) {
       teacher: req.user.id,
     });
     if (!course) {
-      return res.status(404).json({ message: "Course not found." });
+      return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
-    return res.json({ message: "Course deleted." });
+    return res.json({ message: "Kurs o‘chirildi." });
   } catch (error) {
     return next(error);
   }

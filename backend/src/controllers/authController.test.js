@@ -261,7 +261,7 @@ test("registration, email verification, and invalid/expired links work through t
 
   const repeated = await post("/api/auth/verify-email", { token: validToken });
   assert.equal(repeated.status, 200);
-  assert.match((await readJson(repeated)).message, /already verified/i);
+  assert.match((await readJson(repeated)).message, /avvaldan tasdiqlangan/i);
 
   await t.test("resends links with a cooldown and does not reveal account existence", async () => {
     const resendBeforeCooldown = await post("/api/auth/resend-verification", {
@@ -313,7 +313,10 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     password: "incorrect-password",
   });
   assert.equal(wrongPassword.status, 401);
-  assert.equal((await readJson(wrongPassword)).message, "Email or password is incorrect.");
+  assert.equal(
+    (await readJson(wrongPassword)).message,
+    "Elektron pochta manzili yoki parol noto‘g‘ri.",
+  );
 
   const missingAuth = await fetch(`${baseUrl}/api/auth/me`);
   assert.equal(missingAuth.status, 401);

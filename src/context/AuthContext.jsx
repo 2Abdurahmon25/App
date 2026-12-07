@@ -4,7 +4,7 @@ const apiBaseUrl = (
   import.meta.env.VITE_API_URL || "/api"
 ).replace(/\/+$/, "");
 const apiUnavailableMessage =
-  "Cannot reach the API. Check that the backend is running and VITE_API_URL points to it.";
+  "Serverga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.";
 
 class ApiError extends Error {
   constructor(message, status, code) {
@@ -22,7 +22,7 @@ async function readJson(response) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error("The server returned an invalid response.");
+    throw new Error("Server noto‘g‘ri javob qaytardi.");
   }
 }
 
@@ -49,7 +49,7 @@ async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
 function throwForError(response, data) {
   if (!response.ok) {
     throw new ApiError(
-      data.message || "The request could not be completed.",
+      data.message || "So‘rovni bajarib bo‘lmadi.",
       response.status,
       data.code,
     );
@@ -95,7 +95,7 @@ export function AuthProvider({ children }) {
     let active = true;
     refreshSession()
       .catch((error) => {
-        if (active) setSessionError(error.message || "Your session could not be restored.");
+        if (active) setSessionError(error.message || "Sessiyani tiklab bo‘lmadi.");
       })
       .finally(() => {
         if (active) setIsLoading(false);

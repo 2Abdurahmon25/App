@@ -12,16 +12,16 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [error, setError] = useState(token ? "" : "The password reset link is missing.");
+  const [error, setError] = useState(token ? "" : "Parolni tiklash havolasi topilmadi.");
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (password.length < 8) {
-      setError("Password must contain at least 8 characters.");
+      setError("Parol kamida 8 ta belgidan iborat bo‘lishi kerak.");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("Parollar bir-biriga mos kelmadi.");
       return;
     }
 
@@ -31,7 +31,7 @@ export default function ResetPassword() {
       await resetPassword(token, password);
       setIsComplete(true);
     } catch (requestError) {
-      setError(requestError.message || "The password could not be reset.");
+      setError(requestError.message || "Parolni tiklab bo‘lmadi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -40,20 +40,20 @@ export default function ResetPassword() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="reset-title">
-        <h1 id="reset-title">Choose a new password</h1>
+        <h1 id="reset-title">Yangi parol yarating</h1>
         <p className="auth-description">
           {isComplete
-            ? "Your password was changed. Sign in with your new password."
-            : "Create a password with at least 8 characters."}
+            ? "Parolingiz o‘zgartirildi. Yangi parolingiz bilan tizimga kiring."
+            : "Kamida 8 ta belgidan iborat parol yarating."}
         </p>
 
         {isComplete ? (
           <p className="auth-feedback success" role="status">
-            Password reset complete. <Link className="auth-link" to="/login">Sign in</Link>
+            Parol tiklandi. <Link className="auth-link" to="/login">Kirish</Link>
           </p>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <label htmlFor="reset-password">New password</label>
+            <label htmlFor="reset-password">Yangi parol</label>
             <input
               id="reset-password"
               name="password"
@@ -67,7 +67,7 @@ export default function ResetPassword() {
               disabled={isSubmitting || !token}
               required
             />
-            <label htmlFor="reset-confirm-password">Confirm new password</label>
+            <label htmlFor="reset-confirm-password">Yangi parolni tasdiqlang</label>
             <input
               id="reset-confirm-password"
               name="confirmPassword"
@@ -88,13 +88,13 @@ export default function ResetPassword() {
               disabled={isSubmitting || !token}
               aria-busy={isSubmitting}
             >
-              {isSubmitting ? "Updating password..." : "Reset password"}
+              {isSubmitting ? "Parol yangilanmoqda..." : "Parolni tiklash"}
             </Button>
           </form>
         )}
         {!isComplete && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/forgot-password">Request another reset link</Link>
+            <Link className="auth-link" to="/forgot-password">Yangi tiklash havolasini so‘rash</Link>
           </p>
         )}
       </section>

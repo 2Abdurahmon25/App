@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { getCourse } from "../api/courses.js";
+import { getLocalizedCourseCategory } from "../utils/course.js";
 import "./CourseDetail.css";
 
 export default function CourseDetail() {
@@ -25,7 +26,7 @@ export default function CourseDetail() {
           setResult({
             courseId,
             status: requestError.status === 404 ? "notFound" : "error",
-            message: requestError.message || "Course could not be loaded.",
+            message: requestError.message || "Kursni yuklab bo‘lmadi.",
           });
         }
       }
@@ -35,23 +36,21 @@ export default function CourseDetail() {
     return () => controller.abort();
   }, [courseId]);
 
-  const category =
-    typeof currentResult.course?.category === "string" &&
-    currentResult.course.category.trim()
-      ? currentResult.course.category.trim()
-      : "General";
+  const category = currentResult.course
+    ? getLocalizedCourseCategory(currentResult.course)
+    : "";
 
   return (
     <div className="course-detail-page">
       <Navbar />
       <main className="course-detail-main">
         <Link className="course-back-link" to="/#courses">
-          <span aria-hidden="true">←</span> Back to courses
+          <span aria-hidden="true">←</span> Kurslarga qaytish
         </Link>
 
         {currentResult.status === "loading" && (
           <p className="course-detail-message" role="status">
-            Loading course…
+            Kurs yuklanmoqda…
           </p>
         )}
 
@@ -63,22 +62,22 @@ export default function CourseDetail() {
 
         {currentResult.status === "notFound" && (
           <div className="course-detail-message">
-            <h1>Course not found</h1>
-            <p>This course may have been removed or the link may be incorrect.</p>
-            <Link to="/#courses">Browse available courses</Link>
+            <h1>Kurs topilmadi</h1>
+            <p>Kurs o‘chirilgan yoki havola noto‘g‘ri bo‘lishi mumkin.</p>
+            <Link to="/#courses">Mavjud kurslarni ko‘rish</Link>
           </div>
         )}
 
         {currentResult.status === "ready" && (
           <article className="course-detail-card">
             <span className="course-detail-category">{category}</span>
-            <p className="course-detail-eyebrow">COURSE OVERVIEW</p>
+            <p className="course-detail-eyebrow">KURS HAQIDA</p>
             <h1>{currentResult.course.title}</h1>
             <div className="course-detail-description">
               {currentResult.course.description}
             </div>
             <Link className="course-detail-browse-link" to="/#courses">
-              Explore more courses
+              Boshqa kurslarni ko‘rish
             </Link>
           </article>
         )}

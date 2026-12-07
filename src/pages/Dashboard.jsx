@@ -4,6 +4,12 @@ import Button from "../components/Button";
 import useAuth from "../context/useAuth.js";
 import "./Accounts/AuthPages.css";
 
+const roleLabels = {
+  student: "O‘quvchi",
+  teacher: "O‘qituvchi",
+  admin: "Administrator",
+};
+
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -17,7 +23,7 @@ export default function Dashboard() {
       await logout();
       navigate("/login", { replace: true });
     } catch (requestError) {
-      setError(requestError.message || "Logout could not be completed.");
+      setError(requestError.message || "Hisobdan chiqib bo‘lmadi.");
     } finally {
       setIsLoggingOut(false);
     }
@@ -25,13 +31,16 @@ export default function Dashboard() {
 
   return (
     <main className="auth-dashboard">
-      <h1>Your EduFlow account</h1>
-      <p>Signed in as <strong>{user?.name}</strong> ({user?.role}).</p>
+      <h1>EduFlow hisobingiz</h1>
+      <p>
+        <strong>{user?.name}</strong> sifatida kirdingiz
+        {" "}({roleLabels[user?.role] || "Foydalanuvchi"}).
+      </p>
       {error && <p className="auth-feedback" role="alert">{error}</p>}
       <Button type="button" onClick={handleLogout} disabled={isLoggingOut}>
-        {isLoggingOut ? "Signing out..." : "Sign out"}
+        {isLoggingOut ? "Hisobdan chiqilmoqda..." : "Hisobdan chiqish"}
       </Button>
-      <p><Link className="auth-link" to="/">Return to home</Link></p>
+      <p><Link className="auth-link" to="/">Bosh sahifaga qaytish</Link></p>
     </main>
   );
 }

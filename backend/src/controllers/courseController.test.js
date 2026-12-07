@@ -101,7 +101,7 @@ before(async () => {
   Course.create = async (data) => {
     const course = makeCourse({
       ...data,
-      category: data.category || "General",
+      category: data.category || "Umumiy",
       _id: `64b0000000000000000000${courses.length + 11}`,
     });
     courses.push(course);
@@ -151,7 +151,7 @@ test("course schema validates required content and teacher ownership", () => {
     teacher: teacherId,
   });
   assert.equal(valid.validateSync(), undefined);
-  assert.equal(valid.category, "General");
+  assert.equal(valid.category, "Umumiy");
 
   const invalid = new Course({
     title: " ",

@@ -27,7 +27,7 @@ app.get("/", (req, res) => {
 });
 
 app.use((req, res) => {
-  res.status(404).json({ message: "Route not found." });
+  res.status(404).json({ message: "Sahifa yoki yo‘nalish topilmadi." });
 });
 
 app.use((error, req, res, next) => {
@@ -36,19 +36,19 @@ app.use((error, req, res, next) => {
   }
 
   if (error?.name === "ValidationError" || error?.name === "CastError") {
-    return res.status(400).json({ message: "Request data is invalid." });
+    return res.status(400).json({ message: "So‘rov ma’lumotlari noto‘g‘ri." });
   }
 
   if (error?.type === "entity.parse.failed") {
-    return res.status(400).json({ message: "Request body must contain valid JSON." });
+    return res.status(400).json({ message: "So‘rov tanasida yaroqli JSON bo‘lishi kerak." });
   }
 
   if (error?.type === "entity.too.large") {
-    return res.status(413).json({ message: "Request body is too large." });
+    return res.status(413).json({ message: "So‘rov hajmi juda katta." });
   }
 
   console.error("Unhandled request error:", error);
-  return res.status(500).json({ message: "Internal server error." });
+  return res.status(500).json({ message: "Serverda ichki xatolik yuz berdi." });
 });
 
 export default app;

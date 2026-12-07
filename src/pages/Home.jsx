@@ -9,41 +9,41 @@ function Home() {
       <main>
         <section className="home-hero">
           <div className="home-hero-copy">
-            <p className="home-kicker">LEARN SOMETHING NEW EVERY DAY</p>
+            <p className="home-kicker">HAR KUNI YANGI NARSA O‘RGANING</p>
             <h1>
-              Make learning
+              O‘rganishni
               <br />
-              <span>part of your life.</span>
+              <span>hayotingizning bir qismiga aylantiring.</span>
             </h1>
             <p className="home-hero-description">
-              Build useful skills, explore new ideas, and keep moving toward
-              your goals with learning that fits your schedule.
+              Foydali ko‘nikmalarni egallang, yangi g‘oyalarni kashf eting va
+              jadvalingizga mos ta’lim bilan maqsadlaringiz sari intiling.
             </p>
             <div className="home-hero-actions">
               <a className="btn btn-primary" href="/create-account">
-                Start learning
+                O‘rganishni boshlash
               </a>
               <a className="home-text-link" href="#courses">
-                Explore learning paths <span aria-hidden="true">→</span>
+                Ta’lim yo‘nalishlarini ko‘rish <span aria-hidden="true">→</span>
               </a>
             </div>
             <p className="home-note">
-              Your next step starts with one lesson.
+              Keyingi qadamingiz bitta darsdan boshlanadi.
             </p>
           </div>
 
           <div
             className="home-visual"
             role="img"
-            aria-label="A preview of your learning dashboard"
+            aria-label="Ta’lim boshqaruv panelingiz namunasi"
           >
             <div className="home-orbit home-orbit-one" />
             <div className="home-orbit home-orbit-two" />
             <div className="home-learning-card">
               <div className="home-card-heading">
                 <div>
-                  <p className="home-card-label">YOUR LEARNING SPACE</p>
-                  <h2>Progress, at a glance.</h2>
+                  <p className="home-card-label">SIZNING TA’LIM MAKONINGIZ</p>
+                  <h2>Natijalaringiz — bir nigohda.</h2>
                 </div>
                 <span className="home-card-mark" aria-hidden="true">
                   E
@@ -51,8 +51,8 @@ function Home() {
               </div>
               <div className="home-progress">
                 <div className="home-progress-label">
-                  <span>This week</span>
-                  <strong>Keep it going</strong>
+                  <span>Bu hafta</span>
+                  <strong>Shu zaylda davom eting</strong>
                 </div>
                 <div className="home-progress-bars" aria-hidden="true">
                   <span />
@@ -64,13 +64,13 @@ function Home() {
                   <span />
                 </div>
                 <div className="home-weekdays" aria-hidden="true">
-                  <span>M</span>
-                  <span>T</span>
-                  <span>W</span>
-                  <span>T</span>
-                  <span>F</span>
-                  <span>S</span>
-                  <span>S</span>
+                  <span>Du</span>
+                  <span>Se</span>
+                  <span>Cho</span>
+                  <span>Pa</span>
+                  <span>Ju</span>
+                  <span>Sha</span>
+                  <span>Ya</span>
                 </div>
               </div>
               <div className="home-next-lesson">
@@ -78,8 +78,8 @@ function Home() {
                   01
                 </span>
                 <span>
-                  <strong>One step at a time</strong>
-                  <small>Your learning journey starts here</small>
+                  <strong>Har safar bir qadam</strong>
+                  <small>Ta’lim yo‘lingiz shu yerdan boshlanadi</small>
                 </span>
                 <span className="home-lesson-arrow" aria-hidden="true">
                   →
@@ -88,17 +88,17 @@ function Home() {
             </div>
             <div className="home-floating-note">
               <span aria-hidden="true">+</span>
-              Make room to grow
+              Rivojlanish uchun imkon yarating
             </div>
           </div>
         </section>
 
-        <section className="home-benefits" aria-label="Learning benefits">
-          <p>Learning that works for you</p>
+        <section className="home-benefits" aria-label="Ta’limning afzalliklari">
+          <p>Sizga mos ta’lim</p>
           <div>
-            <span>Flexible by design</span>
-            <span>Clear next steps</span>
-            <span>Progress you can see</span>
+            <span>Qulay va moslashuvchan</span>
+            <span>Keyingi qadamlar aniq</span>
+            <span>Natijalaringiz ko‘z oldingizda</span>
           </div>
         </section>
 
@@ -106,35 +106,35 @@ function Home() {
 
         <section className="home-about" id="about">
           <div className="home-about-inner">
-            <p className="home-kicker">A LITTLE PROGRESS ADDS UP</p>
+            <p className="home-kicker">KICHIK QADAMLAR KATTA NATIJA BERADI</p>
             <h2>
-              Your goals.
+              Maqsadlaringiz.
               <br />
-              Your pace.
+              O‘z sur’atingiz.
               <br />
-              <span>Your kind of progress.</span>
+              <span>O‘zingizga mos rivojlanish.</span>
             </h2>
             <p>
-              Edu is a welcoming place to keep curiosity moving. Choose what
-              matters to you, take the next small step, and come back whenever
-              you are ready.
+              Edu — qiziquvchanligingizni rivojlantirish uchun qulay maskan.
+              Siz uchun muhim yo‘nalishni tanlang, kichik qadam tashlang va
+              tayyor bo‘lganingizda yana davom eting.
             </p>
             <a className="btn btn-primary" href="/create-account">
-              Create your account
+              Hisob yarating
             </a>
           </div>
           <div className="home-about-decoration" aria-hidden="true">
-            <span>keep</span>
-            <strong>growing</strong>
+            <span>doimo</span>
+            <strong>rivojlaning</strong>
           </div>
         </section>
 
         <section className="home-final-cta" id="contact">
-          <p className="home-kicker">READY WHEN YOU ARE</p>
-          <h2>Curiosity can take you places.</h2>
-          <p>Choose a path and make today the first day of something new.</p>
+          <p className="home-kicker">QACHON TAYYOR BO‘LSANGIZ, BOSHLAYMIZ</p>
+          <h2>Qiziquvchanlik sizni yuksaklarga olib chiqadi.</h2>
+          <p>Yo‘nalish tanlang va bugunni yangi boshlanishga aylantiring.</p>
           <a className="btn btn-primary" href="/create-account">
-            Get started
+            Boshlash
           </a>
         </section>
       </main>
@@ -142,7 +142,7 @@ function Home() {
         <a className="navbar-logo" href="/">
           edu<span>.</span>
         </a>
-        <p>Make learning part of your life.</p>
+        <p>O‘rganishni hayotingizning bir qismiga aylantiring.</p>
         <span>© {new Date().getFullYear()} Edu</span>
       </footer>
     </div>

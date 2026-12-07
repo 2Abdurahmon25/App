@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getCourses } from "../api/courses.js";
+import { getLocalizedCourseCategory } from "../utils/course.js";
 import "./CourseCatalog.css";
-
-function getCategory(course) {
-  return typeof course.category === "string" && course.category.trim()
-    ? course.category.trim()
-    : "General";
-}
 
 export default function CourseCatalog() {
   const [courses, setCourses] = useState([]);
@@ -30,7 +25,7 @@ export default function CourseCatalog() {
         }
       } catch (requestError) {
         if (!controller.signal.aborted) {
-          setError(requestError.message || "Courses could not be loaded.");
+          setError(requestError.message || "Kurslarni yuklab bo‘lmadi.");
           setIsLoading(false);
         }
       }
@@ -41,7 +36,8 @@ export default function CourseCatalog() {
   }, [retryCount]);
 
   const categories = useMemo(
-    () => [...new Set(courses.map(getCategory))].sort((a, b) => a.localeCompare(b)),
+    () => [...new Set(courses.map(getLocalizedCourseCategory))]
+      .sort((a, b) => a.localeCompare(b)),
     [courses],
   );
 
@@ -49,7 +45,7 @@ export default function CourseCatalog() {
     const normalizedSearch = search.trim().toLocaleLowerCase();
 
     return courses.filter((course) => {
-      const category = getCategory(course);
+      const category = getLocalizedCourseCategory(course);
       const matchesCategory =
         !selectedCategory || category === selectedCategory;
       const searchableText = [
@@ -76,29 +72,29 @@ export default function CourseCatalog() {
     >
       <div className="course-catalog-heading">
         <div>
-          <p className="course-eyebrow">FIND YOUR NEXT STEP</p>
-          <h2 id="course-catalog-title">Explore available courses</h2>
+          <p className="course-eyebrow">KEYINGI QADAMINGIZNI TOPING</p>
+          <h2 id="course-catalog-title">Mavjud kurslarni ko‘rib chiqing</h2>
         </div>
-        <p>Search by subject or browse categories to find a course for you.</p>
+        <p>Kurslarni qidiring yoki o‘zingizga mos yo‘nalishni tanlang.</p>
       </div>
 
       <div className="course-catalog-controls">
         <label className="course-search">
-          <span>Search courses</span>
+          <span>Kurslarni qidirish</span>
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Try “design” or “programming”"
+            placeholder="Masalan, “dizayn” yoki “dasturlash”"
           />
         </label>
         <label className="course-category-filter">
-          <span>Category</span>
+          <span>Yo‘nalish</span>
           <select
             value={selectedCategory}
             onChange={(event) => setSelectedCategory(event.target.value)}
           >
-            <option value="">All categories</option>
+            <option value="">Barcha yo‘nalishlar</option>
             {categories.map((category) => (
               <option value={category} key={category}>
                 {category}
@@ -110,7 +106,7 @@ export default function CourseCatalog() {
 
       {isLoading && (
         <p className="course-feedback" role="status">
-          Loading courses…
+          Kurslar yuklanmoqda…
         </p>
       )}
 
@@ -118,27 +114,26 @@ export default function CourseCatalog() {
         <div className="course-feedback course-feedback-error" role="alert">
           <p>{error}</p>
           <button type="button" onClick={retryLoading}>
-            Try again
+            Qayta urinish
           </button>
         </div>
       )}
 
       {!isLoading && !error && courses.length === 0 && (
         <p className="course-feedback">
-          No courses are available yet. Please check back soon.
+          Hozircha kurslar mavjud emas. Keyinroq yana tekshiring.
         </p>
       )}
 
       {!isLoading && !error && courses.length > 0 && (
         <>
           <p className="course-results-count" aria-live="polite">
-            {filteredCourses.length}{" "}
-            {filteredCourses.length === 1 ? "course" : "courses"}
+            {filteredCourses.length} ta kurs
           </p>
           {filteredCourses.length > 0 ? (
             <div className="course-grid">
               {filteredCourses.map((course) => {
-                const category = getCategory(course);
+                const category = getLocalizedCourseCategory(course);
                 return (
                   <article className="course-card" key={course._id}>
                     <div className="course-card-top">
@@ -153,7 +148,7 @@ export default function CourseCatalog() {
                       className="course-card-link"
                       to={`/courses/${encodeURIComponent(course._id)}`}
                     >
-                      View course <span aria-hidden="true">→</span>
+                      Kursni ko‘rish <span aria-hidden="true">→</span>
                     </Link>
                   </article>
                 );
@@ -161,7 +156,7 @@ export default function CourseCatalog() {
             </div>
           ) : (
             <div className="course-feedback">
-              <p>No courses match those search filters.</p>
+              <p>Qidiruv mezonlariga mos kurs topilmadi.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -169,7 +164,7 @@ export default function CourseCatalog() {
                   setSelectedCategory("");
                 }}
               >
-                Clear filters
+                Filtrlarni tozalash
               </button>
             </div>
           )}

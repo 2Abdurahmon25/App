@@ -15,7 +15,7 @@ export default function VerifyEmail() {
   const { verifyEmail, resendVerification } = useAuth();
   const [state, setState] = useState(token ? "loading" : "failure");
   const [message, setMessage] = useState(
-    token ? "" : "The verification link is missing. Enter your email to request another one."
+    token ? "" : "Tasdiqlash havolasi yo‘q. Yangi havola so‘rash uchun elektron pochta manzilingizni kiriting."
   );
   const [isResending, setIsResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -28,13 +28,13 @@ export default function VerifyEmail() {
       .then((result) => {
         if (!active) return;
         setState("success");
-        setMessage(result.message || "Your email has been verified.");
+        setMessage(result.message || "Elektron pochta manzilingiz tasdiqlandi.");
         sessionStorage.removeItem("verificationEmail");
       })
       .catch((error) => {
         if (!active) return;
         setState("failure");
-        setMessage(error.message || "This verification link is invalid or has expired.");
+        setMessage(error.message || "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan.");
       });
 
     return () => {
@@ -55,7 +55,7 @@ export default function VerifyEmail() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setState("failure");
-      setMessage("Enter a valid email address.");
+      setMessage("To‘g‘ri elektron pochta manzilini kiriting.");
       return;
     }
 
@@ -63,11 +63,11 @@ export default function VerifyEmail() {
     try {
       const result = await resendVerification(normalizedEmail);
       setState("sent");
-      setMessage(result.message || "If an unverified account exists, a verification email will be sent.");
+      setMessage(result.message || "Agar tasdiqlanmagan hisob mavjud bo‘lsa, tasdiqlash xati yuboriladi.");
       setCooldown(60);
     } catch (error) {
       setState("failure");
-      setMessage(error.message || "The verification email could not be requested.");
+      setMessage(error.message || "Tasdiqlash xatini yuborish so‘rovini bajarib bo‘lmadi.");
     } finally {
       setIsResending(false);
     }
@@ -76,16 +76,16 @@ export default function VerifyEmail() {
   return (
     <main className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
-        <p className="verify-eyebrow">SECURITY &amp; VERIFICATION</p>
+        <p className="verify-eyebrow">XAVFSIZLIK VA TASDIQLASH</p>
         <h1 id="verify-title">
-          {state === "success" ? "Email verified" : "Verify your email"}
+          {state === "success" ? "Elektron pochta tasdiqlandi" : "Elektron pochtangizni tasdiqlang"}
         </h1>
         <p className="verify-description">
           {state === "loading"
-            ? "Checking your verification link..."
+            ? "Tasdiqlash havolasi tekshirilmoqda..."
             : state === "success"
-              ? "Your account is ready. Sign in to continue."
-              : "Use the link in your email, or request a new verification email below."}
+              ? "Hisobingiz tayyor. Davom etish uchun tizimga kiring."
+              : "Xatingizdagi havoladan foydalaning yoki quyida yangi tasdiqlash xatini so‘rang."}
         </p>
 
         {message && (
@@ -99,13 +99,13 @@ export default function VerifyEmail() {
 
         {state !== "success" && state !== "loading" && (
           <form className="auth-form" onSubmit={handleResend}>
-            <label htmlFor="verification-email">Email address</label>
+            <label htmlFor="verification-email">Elektron pochta manzili</label>
             <input
               id="verification-email"
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder="siz@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               disabled={isResending || cooldown > 0}
@@ -118,17 +118,17 @@ export default function VerifyEmail() {
               aria-busy={isResending}
             >
               {isResending
-                ? "Requesting email..."
+                ? "Xat so‘ralmoqda..."
                 : cooldown > 0
-                  ? `Try again in ${cooldown}s`
-                  : "Resend verification email"}
+                  ? `${cooldown} soniyadan so‘ng qayta urinib ko‘ring`
+                  : "Tasdiqlash xatini qayta yuborish"}
             </Button>
           </form>
         )}
 
         <p className="auth-footer">
           <Link className="auth-link" to={state === "success" ? "/login" : "/create-account"}>
-            {state === "success" ? "Go to sign in" : "Back to sign up"}
+            {state === "success" ? "Kirish sahifasiga o‘tish" : "Ro‘yxatdan o‘tishga qaytish"}
           </Link>
         </p>
       </section>

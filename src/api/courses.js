@@ -12,7 +12,7 @@ async function requestCourseApi(path, signal) {
     }
 
     throw new Error(
-      "Cannot reach the course API. Check that the backend is running and VITE_API_URL points to it.",
+      "Kurslar serveriga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.",
       { cause: error },
     );
   }
@@ -23,18 +23,18 @@ async function requestCourseApi(path, signal) {
   } catch {
     if (!response.ok) {
       const error = new Error(
-        `The course API returned an unsuccessful response (HTTP ${response.status}).`,
+        `Kurslar serveridan xatolik javobi keldi (HTTP ${response.status}).`,
       );
       error.status = response.status;
       throw error;
     }
 
-    throw new Error("The server returned an invalid course response.");
+    throw new Error("Server kurslar bo‘yicha noto‘g‘ri javob qaytardi.");
   }
 
   if (!response.ok) {
     const error = new Error(
-      data?.message || "The course request could not be completed.",
+      data?.message || "Kurslar bo‘yicha so‘rovni bajarib bo‘lmadi.",
     );
     error.status = response.status;
     throw error;
@@ -46,7 +46,7 @@ async function requestCourseApi(path, signal) {
 export async function getCourses(signal) {
   const data = await requestCourseApi("/courses", signal);
   if (!Array.isArray(data?.courses)) {
-    throw new Error("The server returned an invalid course list.");
+    throw new Error("Server kurslar ro‘yxatini noto‘g‘ri yubordi.");
   }
 
   return data.courses;
@@ -58,7 +58,7 @@ export async function getCourse(courseId, signal) {
     signal,
   );
   if (!data?.course) {
-    throw new Error("The server returned an invalid course.");
+    throw new Error("Server kurs ma’lumotini noto‘g‘ri yubordi.");
   }
 
   return data.course;

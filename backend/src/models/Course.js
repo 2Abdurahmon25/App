@@ -18,7 +18,7 @@ const courseSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 60,
-      default: "General",
+      default: "Umumiy",
     },
     teacher: {
       type: mongoose.Schema.Types.ObjectId,
