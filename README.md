@@ -194,6 +194,86 @@ All endpoints are prefixed with `/api/courses`:
 
 Course creation and replacement require `{ "title": "...", "description": "..." }`, and may include `"category": "..."`. Titles are limited to 120 characters, descriptions to 5,000, and categories to 60; title and description must be non-empty strings. Partial updates accept at least one of the fields. Invalid input or IDs return `400`; missing courses and courses owned by another teacher return `404`.
 
+## Enrollment system
+
+All course enrollments in EduFlow are free and require an authenticated `student` account. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments.
+
+All endpoints are prefixed with `/api/enrollments` and require a valid bearer access token with the `student` role:
+
+| Method and path | Authentication | Purpose |
+| --- | --- | --- |
+| `POST /:courseId` | Student | Enroll the authenticated student in a course for free |
+| `GET /my` | Student | List the authenticated student's enrolled courses |
+| `GET /:courseId/status` | Student | Check whether the authenticated student is enrolled |
+
+Example enrollment request and response:
+
+```http
+POST /api/enrollments/64c000000000000000000010
+Authorization: Bearer <access-token>
+```
+
+```json
+{
+  "message": "Kursga muvaffaqiyatli yozildingiz.",
+  "enrollment": {
+    "_id": "64c000000000000000000101",
+    "student": "64c000000000000000000001",
+    "course": "64c000000000000000000010",
+    "status": "active",
+    "enrolledAt": "2026-12-08T15:00:00.000Z"
+  }
+}
+```
+
+Example status check response:
+
+```http
+GET /api/enrollments/64c000000000000000000010/status
+Authorization: Bearer <access-token>
+```
+
+```json
+{
+  "enrolled": true,
+  "enrollment": {
+    "_id": "64c000000000000000000101",
+    "student": "64c000000000000000000001",
+    "course": "64c000000000000000000010",
+    "status": "active",
+    "enrolledAt": "2026-12-08T15:00:00.000Z"
+  }
+}
+```
+
+Example my-enrollments response:
+
+```http
+GET /api/enrollments/my
+Authorization: Bearer <access-token>
+```
+
+```json
+{
+  "enrollments": [
+    {
+      "_id": "64c000000000000000000101",
+      "student": "64c000000000000000000001",
+      "status": "active",
+      "enrolledAt": "2026-12-08T15:00:00.000Z",
+      "course": {
+        "_id": "64c000000000000000000010",
+        "title": "Web Dasturlash",
+        "description": "HTML, CSS va JavaScript asoslari",
+        "category": "Dasturlash"
+      }
+    }
+  ]
+}
+```
+
+Invalid course IDs return `400`, nonexistent courses return `404`, duplicate enrollment attempts return `409`, unauthenticated requests return `401`, and non-student roles return `403`.
+
 ## Testing
 
 Run backend endpoint tests:
