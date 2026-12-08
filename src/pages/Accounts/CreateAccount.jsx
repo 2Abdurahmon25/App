@@ -290,6 +290,20 @@ export default function Signup() {
             Kirish
           </a>
         </p>
+        <p
+          style={{
+            textAlign: "center",
+            fontSize: "13px",
+            marginTop: "12px",
+          }}
+        >
+          <a
+            href="/skip-account"
+            style={{ color: "#245c45", fontWeight: "650", textDecoration: "none" }}
+          >
+            Hisob yaratishni o‘tkazib yuborish (Test) →
+          </a>
+        </p>
       </div>
     </div>
   );

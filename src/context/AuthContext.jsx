@@ -153,6 +153,21 @@ export function AuthProvider({ children }) {
     [request],
   );
 
+  const quickAccount = useCallback(
+    async ({ name, email, password, role }) => {
+      const data = await request("/auth/quick-account", {
+        method: "POST",
+        body: { name, email, password, role },
+        authenticated: false,
+        retry: false,
+      });
+      updateSession(data);
+      setSessionError("");
+      return data.user;
+    },
+    [request, updateSession],
+  );
+
   const logout = useCallback(async () => {
     try {
       await request("/auth/logout", {
@@ -212,6 +227,7 @@ export function AuthProvider({ children }) {
     sessionError,
     login,
     register,
+    quickAccount,
     logout,
     request,
     verifyEmail,

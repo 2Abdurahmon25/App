@@ -433,6 +433,86 @@ export async function resendVerificationEmail(req, res, next) {
   }
 }
 
+// POST /api/auth/quick-account (development/test helper without email verification)
+export async function quickAccount(req, res, next) {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(404).json({ message: "Sahifa yoki yo‘nalish topilmadi." });
+  }
+
+  const body = req.body;
+  if (!isRequestObject(body)) {
+    return res.status(400).json({ message: "JSON obyekti talab qilinadi." });
+  }
+
+  const { name, email, password, role = "student" } = body;
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    name.trim().length > 80 ||
+    !isValidEmail(email) ||
+    typeof password !== "string"
+  ) {
+    return res.status(400).json({
+      message: "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
+    });
+  }
+
+  if (!isValidPassword(password)) {
+    return res.status(400).json({
+      message: "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
+    });
+  }
+
+  if (role !== "student" && role !== "teacher") {
+    return res.status(400).json({
+      message: "Rol faqat 'student' yoki 'teacher' bo‘lishi mumkin.",
+    });
+  }
+
+  const normalizedEmail = normalizeEmail(email);
+  const normalizedName = name.trim();
+
+  try {
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      return res.status(409).json({
+        message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud. Boshqa manzil kiriting yoki tizimga kiring.",
+      });
+    }
+
+    const now = new Date();
+    const refreshToken = createToken();
+    const refreshExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    const familyId = randomUUID();
+
+    const user = await User.create({
+      name: normalizedName,
+      email: normalizedEmail,
+      password: await bcrypt.hash(password, saltRounds),
+      role,
+      emailVerified: true,
+      refreshTokens: [
+        {
+          tokenHash: hashToken(refreshToken),
+          familyId,
+          expiresAt: refreshExpiresAt,
+          rememberMe: false,
+          revokedAt: null,
+          createdAt: now,
+        },
+      ],
+    });
+
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, false);
+    return res.status(201).json({
+      accessToken: signAccessToken(user, familyId),
+      user: getPublicUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // POST /api/auth/login
 export async function login(req, res, next) {
   const body = req.body;

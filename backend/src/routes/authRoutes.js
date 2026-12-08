@@ -5,6 +5,7 @@ import {
   login,
   logout,
   me,
+  quickAccount,
   refresh,
   register,
   resendVerificationEmail,
@@ -73,6 +74,7 @@ function requireSameOrigin(req, res, next) {
 }
 
 router.post("/register", registrationLimiter, register);
+router.post("/quick-account", registrationLimiter, quickAccount);
 router.post("/verify-email", verificationLimiter, verifyEmail);
 router.post("/resend-verification", resendLimiter, resendVerificationEmail);
 router.post("/login", loginLimiter, login);
