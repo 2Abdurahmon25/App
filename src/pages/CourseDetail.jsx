@@ -143,7 +143,7 @@ export default function CourseDetail() {
       <Navbar />
       <main className="course-detail-main">
         <Link className="course-back-link" to="/#courses">
-          <span aria-hidden="true">←</span> Kurslarga qaytish
+          Kurslarga qaytish
         </Link>
 
         {currentResult.status === "loading" && (
@@ -162,85 +162,101 @@ export default function CourseDetail() {
           <div className="course-detail-message">
             <h1>Kurs topilmadi</h1>
             <p>Kurs o‘chirilgan yoki havola noto‘g‘ri bo‘lishi mumkin.</p>
-            <Link to="/#courses">Mavjud kurslarni ko‘rish</Link>
+            <Link className="btn btn-secondary" to="/#courses">
+              Mavjud kurslarni ko‘rish
+            </Link>
           </div>
         )}
 
         {currentResult.status === "ready" && (
-          <article className="course-detail-card">
-            <span className="course-detail-category">{category}</span>
-            <p className="course-detail-eyebrow">KURS HAQIDA</p>
-            <h1>{currentResult.course.title}</h1>
-            <div className="course-detail-description">
-              {currentResult.course.description}
-            </div>
+          <div className="course-detail-layout">
+            <article className="course-detail-card">
+              <span className="course-detail-category">{category}</span>
+              <h1>{currentResult.course.title}</h1>
+              <div className="course-detail-description">
+                {currentResult.course.description}
+              </div>
+            </article>
 
-            <div className="course-enrollment-box">
-              {isAuthLoading && (
-                <p className="course-enrollment-status" role="status">
-                  Hisob tekshirilmoqda…
-                </p>
-              )}
+            <aside className="course-enrollment-sidebar">
+              <div className="course-enrollment-card">
+                <h2>Kursga yozilish</h2>
 
-              {!isAuthLoading && !user && (
-                <div className="course-enrollment-guest">
-                  <p>Kursga bepul yozilish uchun hisobingizga kiring.</p>
-                  <Link
-                    className="btn btn-primary"
-                    to="/login"
-                    state={{ from: location }}
-                  >
-                    Kirish va yozilish
+                {isAuthLoading && (
+                  <p className="course-enrollment-status" role="status">
+                    Hisob tekshirilmoqda…
+                  </p>
+                )}
+
+                {!isAuthLoading && !user && (
+                  <div className="course-enrollment-guest">
+                    <p>Kursga bepul yozilish uchun hisobingizga kiring.</p>
+                    <Link
+                      className="btn btn-primary course-enroll-btn"
+                      to="/login"
+                      state={{ from: location }}
+                    >
+                      Kirish va yozilish
+                    </Link>
+                  </div>
+                )}
+
+                {!isAuthLoading && user && !isStudent && (
+                  <p className="course-enrollment-note">
+                    Kursga yozilish faqat o‘quvchi hisoblari uchun mavjud.
+                  </p>
+                )}
+
+                {!isAuthLoading && isStudent && (
+                  <>
+                    {currentEnrollment.error && (
+                      <p className="course-enrollment-error" role="alert">
+                        {currentEnrollment.error}
+                      </p>
+                    )}
+
+                    {currentEnrollment.status === "loading" ? (
+                      <p className="course-enrollment-status" role="status">
+                        Yozilish holati tekshirilmoqda…
+                      </p>
+                    ) : currentEnrollment.enrolled ? (
+                      <div className="course-enrolled-state">
+                        <span className="course-enrolled-badge">
+                          Siz ushbu kursga yozilgansiz
+                        </span>
+                        <Link
+                          className="btn btn-secondary course-enroll-btn"
+                          to="/dashboard"
+                        >
+                          Mening kurslarimni ko‘rish
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="course-enroll-actions">
+                        <p className="course-enrollment-note">
+                          Yozilganingizdan so‘ng kurs kabinetingizda saqlanadi.
+                        </p>
+                        <Button
+                          type="button"
+                          onClick={handleEnroll}
+                          disabled={isEnrolling}
+                          style={{ width: "100%" }}
+                        >
+                          {isEnrolling ? "Yozilmoqda…" : "Kursga bepul yozilish"}
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className="course-sidebar-footer">
+                  <Link className="course-detail-browse-link" to="/#courses">
+                    Boshqa kurslarni ko‘rish
                   </Link>
                 </div>
-              )}
-
-              {!isAuthLoading && user && !isStudent && (
-                <p className="course-enrollment-note">
-                  Kursga yozilish faqat o‘quvchi hisoblari uchun mavjud.
-                </p>
-              )}
-
-              {!isAuthLoading && isStudent && (
-                <>
-                  {currentEnrollment.error && (
-                    <p className="course-enrollment-error" role="alert">
-                      {currentEnrollment.error}
-                    </p>
-                  )}
-
-                  {currentEnrollment.status === "loading" ? (
-                    <p className="course-enrollment-status" role="status">
-                      Yozilish holati tekshirilmoqda…
-                    </p>
-                  ) : currentEnrollment.enrolled ? (
-                    <div className="course-enrolled-state">
-                      <span className="course-enrolled-badge">
-                        Siz ushbu kursga yozilgansiz
-                      </span>
-                      <Link className="course-dashboard-link" to="/dashboard">
-                        Mening kurslarimni ko‘rish <span aria-hidden="true">→</span>
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="course-enroll-actions">
-                      <Button
-                        type="button"
-                        onClick={handleEnroll}
-                        disabled={isEnrolling}
-                      >
-                        {isEnrolling ? "Yozilmoqda…" : "Kursga bepul yozilish"}
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <Link className="course-detail-browse-link" to="/#courses">
-              Boshqa kurslarni ko‘rish
-            </Link>
-          </article>
+              </div>
+            </aside>
+          </div>
         )}
       </main>
     </div>

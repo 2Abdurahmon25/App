@@ -72,36 +72,56 @@ export default function CourseCatalog() {
     >
       <div className="course-catalog-heading">
         <div>
-          <p className="course-eyebrow">KEYINGI QADAMINGIZNI TOPING</p>
           <h2 id="course-catalog-title">Mavjud kurslarni ko‘rib chiqing</h2>
+          <p className="course-catalog-subtitle">
+            Kurslarni qidiring yoki o‘zingizga mos yo‘nalishni tanlang.
+          </p>
         </div>
-        <p>Kurslarni qidiring yoki o‘zingizga mos yo‘nalishni tanlang.</p>
+        {!isLoading && !error && courses.length > 0 && (
+          <p className="course-results-count" aria-live="polite">
+            {filteredCourses.length} ta kurs
+          </p>
+        )}
       </div>
 
       <div className="course-catalog-controls">
         <label className="course-search">
-          <span>Kurslarni qidirish</span>
+          <span className="sr-only">Kurslarni qidirish</span>
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Masalan, “dizayn” yoki “dasturlash”"
+            placeholder="Kurs nomi yoki mavzu bo‘yicha qidirish..."
           />
         </label>
-        <label className="course-category-filter">
-          <span>Yo‘nalish</span>
-          <select
-            value={selectedCategory}
-            onChange={(event) => setSelectedCategory(event.target.value)}
+
+        {categories.length > 0 && (
+          <div
+            className="course-category-pills"
+            role="group"
+            aria-label="Yo‘nalish bo‘yicha filtrlash"
           >
-            <option value="">Barcha yo‘nalishlar</option>
+            <button
+              type="button"
+              className={`course-pill ${selectedCategory === "" ? "is-active" : ""}`}
+              onClick={() => setSelectedCategory("")}
+              aria-pressed={selectedCategory === ""}
+            >
+              Barchasi
+            </button>
             {categories.map((category) => (
-              <option value={category} key={category}>
+              <button
+                key={category}
+                type="button"
+                className={`course-pill ${selectedCategory === category ? "is-active" : ""}`}
+                onClick={() => setSelectedCategory(category)}
+                aria-pressed={selectedCategory === category}
+              >
                 {category}
-              </option>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        )}
       </div>
 
       {isLoading && (
@@ -127,9 +147,6 @@ export default function CourseCatalog() {
 
       {!isLoading && !error && courses.length > 0 && (
         <>
-          <p className="course-results-count" aria-live="polite">
-            {filteredCourses.length} ta kurs
-          </p>
           {filteredCourses.length > 0 ? (
             <div className="course-grid">
               {filteredCourses.map((course) => {
@@ -138,9 +155,6 @@ export default function CourseCatalog() {
                   <article className="course-card" key={course._id}>
                     <div className="course-card-top">
                       <span className="course-category-badge">{category}</span>
-                      <span className="course-card-mark" aria-hidden="true">
-                        {category.charAt(0).toUpperCase()}
-                      </span>
                     </div>
                     <h3>{course.title}</h3>
                     <p>{course.description}</p>
@@ -148,7 +162,7 @@ export default function CourseCatalog() {
                       className="course-card-link"
                       to={`/courses/${encodeURIComponent(course._id)}`}
                     >
-                      Kursni ko‘rish <span aria-hidden="true">→</span>
+                      Kursni ko‘rish
                     </Link>
                   </article>
                 );

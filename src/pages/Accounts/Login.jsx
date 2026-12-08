@@ -51,8 +51,13 @@ export default function Login() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
-        <h1 id="login-title">Xush kelibsiz!</h1>
-        <p className="auth-description">Ta’lim yo‘lingizni davom ettirish uchun tizimga kiring.</p>
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        </Link>
+        <h1 id="login-title">Xush kelibsiz</h1>
+        <p className="auth-description">
+          Ta’lim yo‘lingizni davom ettirish uchun tizimga kiring.
+        </p>
         {sessionError && (
           <p className="auth-feedback" role="status">{sessionError}</p>
         )}
@@ -129,16 +134,19 @@ export default function Login() {
         </form>
 
         <p className="auth-footer">
-          EduFlow’da yangimisiz? <Link className="auth-link" to="/create-account">Hisob yarating</Link>
+          Edu’da yangimisiz?{" "}
+          <Link className="auth-link" to="/create-account">Hisob yarating</Link>
         </p>
         <p className="auth-footer">
           <Link className="auth-link" to="/skip-account" state={location.state}>
-            Hisob yaratishni o‘tkazib yuborish (Test) →
+            Hisob yaratishni o‘tkazib yuborish (Test)
           </Link>
         </p>
         {needsVerification && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/verify-email">Tasdiqlash xatini qayta yuborish</Link>
+            <Link className="auth-link" to="/verify-email">
+              Tasdiqlash xatini qayta yuborish
+            </Link>
           </p>
         )}
       </section>

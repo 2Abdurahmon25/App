@@ -38,6 +38,9 @@ export default function ForgotPassword() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-title">
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        </Link>
         <h1 id="forgot-title">Parolingizni unutdingizmi?</h1>
         <p className="auth-description">
           Hisobingizga ulangan elektron pochta manzilini kiriting. Agar manzil ro‘yxatdan o‘tgan bo‘lsa, parolni tiklash havolasini yuboramiz.

@@ -61,6 +61,9 @@ export default function SkipAccount() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="skip-account-title">
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        </Link>
         <h1 id="skip-account-title">Tezkor test hisobi</h1>
         <p className="auth-description">
           Ilovani sinash uchun elektron pochtani tasdiqlamasdan darhol hisob yarating va tizimga kiring.
@@ -131,17 +134,6 @@ export default function SkipAccount() {
               setError("");
             }}
             disabled={isSubmitting}
-            style={{
-              width: "100%",
-              minHeight: "48px",
-              marginBottom: "18px",
-              padding: "12px 14px",
-              border: "1px solid #dce5de",
-              borderRadius: "10px",
-              background: "#fbfdfb",
-              color: "#173e2e",
-              fontSize: "14px",
-            }}
           >
             <option value="student">O‘quvchi (kurslarga yozilish uchun)</option>
             <option value="teacher">O‘qituvchi (kurs yaratish uchun)</option>
@@ -150,10 +142,9 @@ export default function SkipAccount() {
           <div className="auth-inline-options">
             <button
               type="button"
-              className="auth-link"
+              className="auth-link auth-link-button"
               onClick={fillSampleData}
               disabled={isSubmitting}
-              style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer" }}
             >
               Namuna ma’lumotlarni to‘ldirish
             </button>
@@ -167,7 +158,7 @@ export default function SkipAccount() {
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            {isSubmitting ? "Kirilmoqda..." : "Tasdiqlashsiz kirish →"}
+            {isSubmitting ? "Kirilmoqda..." : "Tasdiqlashsiz kirish"}
           </Button>
         </form>
 

@@ -5,7 +5,6 @@ import Navbar from "../components/Navbar";
 import useAuth from "../context/useAuth.js";
 import { getMyEnrollments } from "../api/enrollments.js";
 import { getLocalizedCourseCategory } from "../utils/course.js";
-import "./Accounts/AuthPages.css";
 import "./Dashboard.css";
 
 const roleLabels = {
@@ -74,21 +73,29 @@ export default function Dashboard() {
     <div className="dashboard-page">
       <Navbar />
       <main className="dashboard-main">
-        <section className="auth-dashboard dashboard-account-card">
-          <h1>EduFlow hisobingiz</h1>
-          <p>
-            <strong>{user?.name}</strong> sifatida kirdingiz
-            {" "}({roleLabels[user?.role] || "Foydalanuvchi"}).
-          </p>
-          {error && <p className="auth-feedback" role="alert">{error}</p>}
+        <section className="dashboard-account-card">
+          <div className="dashboard-account-info">
+            <span className="dashboard-role-badge">
+              {roleLabels[user?.role] || "Foydalanuvchi"}
+            </span>
+            <h1>Salom, {user?.name}</h1>
+            <p>Shaxsiy ta’lim kabinetingizga xush kelibsiz.</p>
+          </div>
+
           <div className="dashboard-account-actions">
-            <Button type="button" onClick={handleLogout} disabled={isLoggingOut}>
-              {isLoggingOut ? "Hisobdan chiqilmoqda..." : "Hisobdan chiqish"}
-            </Button>
-            <Link className="auth-link" to="/#courses">
+            <Link className="btn btn-secondary" to="/#courses">
               Barcha kurslarni ko‘rish
             </Link>
+            <Button type="button" onClick={handleLogout} disabled={isLoggingOut}>
+              {isLoggingOut ? "Chiqilmoqda..." : "Hisobdan chiqish"}
+            </Button>
           </div>
+
+          {error && (
+            <p className="dashboard-account-error" role="alert">
+              {error}
+            </p>
+          )}
         </section>
 
         {isStudent && (
@@ -134,7 +141,7 @@ export default function Dashboard() {
             {!enrollmentsLoading && !enrollmentsError && enrollments.length === 0 && (
               <div className="dashboard-state-box">
                 <p>Siz hali birorta kursga yozilmagansiz.</p>
-                <Link className="auth-link" to="/#courses">
+                <Link className="btn btn-primary" to="/#courses">
                   Mavjud kurslarni ko‘rish
                 </Link>
               </div>
@@ -167,7 +174,7 @@ export default function Dashboard() {
                         className="dashboard-course-link"
                         to={`/courses/${encodeURIComponent(course._id)}`}
                       >
-                        Kursni ochish <span aria-hidden="true">→</span>
+                        Kursni ochish
                       </Link>
                     </article>
                   );

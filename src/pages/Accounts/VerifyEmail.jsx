@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
@@ -76,7 +75,9 @@ export default function VerifyEmail() {
   return (
     <main className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
-        <p className="verify-eyebrow">XAVFSIZLIK VA TASDIQLASH</p>
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        </Link>
         <h1 id="verify-title">
           {state === "success" ? "Elektron pochta tasdiqlandi" : "Elektron pochtangizni tasdiqlang"}
         </h1>

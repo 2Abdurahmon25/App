@@ -1,7 +1,8 @@
-
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -59,7 +60,7 @@ export default function Signup() {
     if (form.password.length < 8) {
       setFeedback({
         type: "error",
-        message: "Parol kamida 8 ta belgidan iborat bo'lishi kerak.",
+        message: "Parol kamida 8 ta belgidan iborat bo‘lishi kerak.",
       });
       return;
     }
@@ -77,11 +78,8 @@ export default function Signup() {
 
     try {
       await register({ name, email, password: form.password });
-
       sessionStorage.setItem("verificationEmail", email);
-
       window.location.assign("/verify-email");
-
     } catch (requestError) {
       setFeedback({
         type: "error",
@@ -92,168 +90,80 @@ export default function Signup() {
     }
   }
 
-  const inputStyle = {
-    width: "100%",
-    padding: "13px 15px",
-    border: "1px solid #e2e5eb",
-    borderRadius: "9px",
-    fontSize: "14px",
-    outline: "none",
-    boxSizing: "border-box",
-    backgroundColor: "#fafbfc",
-    color: "#20242c",
-  };
-
-  const labelStyle = {
-    display: "block",
-    fontSize: "15px",
-    fontWeight: "600",
-    color: "#343a46",
-    marginBottom: "6px",
-  };
-
-  const fieldStyle = {
-    marginBottom: "19px",
-  };
-
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        backgroundColor: "#f5f7fb",
-        padding: "35px 20px",
-        fontFamily: "Inter, Arial, sans-serif",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "440px",
-          backgroundColor: "#fff",
-          padding: "42px",
-          borderRadius: "18px",
-          boxShadow: "var(--card-shadow)",
-          border: "1px solid #eef0f4",
-          boxSizing: "border-box",
-        }}
-      >
-        <h1
-          style={{
-            fontSize: "27px",
-            fontWeight: "750",
-            color: "#171c28",
-            margin: "0 0 25px",
-            letterSpacing: "-0.8px",
-          }}
-        >
-          Hisob yarating
-        </h1>
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="signup-title">
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        </Link>
+        <h1 id="signup-title">Hisob yarating</h1>
+        <p className="auth-description">
+          O‘rganishni boshlash uchun ma’lumotlaringizni kiriting.
+        </p>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div style={fieldStyle}>
-            <label htmlFor="signup-name" style={labelStyle}>
-              To‘liq ismingizni kiriting
+        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          <label htmlFor="signup-name">To‘liq ismingiz</label>
+          <input
+            id="signup-name"
+            name="name"
+            type="text"
+            placeholder="Ismingiz"
+            value={form.name}
+            onChange={handleChange}
+            autoComplete="name"
+            disabled={isSubmitting}
+          />
+
+          <label htmlFor="signup-email">Elektron pochta manzili</label>
+          <input
+            id="signup-email"
+            name="email"
+            type="email"
+            placeholder="ali@example.com"
+            value={form.email}
+            onChange={handleChange}
+            autoComplete="email"
+            disabled={isSubmitting}
+          />
+
+          <label htmlFor="signup-password">Parol</label>
+          <input
+            id="signup-password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="Kamida 8 ta belgi"
+            value={form.password}
+            onChange={handleChange}
+            autoComplete="new-password"
+            disabled={isSubmitting}
+          />
+
+          <label htmlFor="signup-confirm">Parolni tasdiqlang</label>
+          <input
+            id="signup-confirm"
+            name="confirmPassword"
+            type={showPassword ? "text" : "password"}
+            placeholder="Parolni qayta kiriting"
+            value={form.confirmPassword}
+            onChange={handleChange}
+            autoComplete="new-password"
+            disabled={isSubmitting}
+          />
+
+          <div className="auth-inline-options">
+            <label className="auth-checkbox">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                disabled={isSubmitting}
+              />
+              Parollarni ko‘rsatish
             </label>
-
-            <input
-              style={inputStyle}
-              id="signup-name"
-              name="name"
-              type="text"
-              placeholder="Ismingiz"
-              value={form.name}
-              onChange={handleChange}
-              autoComplete="name"
-              disabled={isSubmitting}
-            />
           </div>
-
-          <div style={fieldStyle}>
-            <label htmlFor="signup-email" style={labelStyle}>
-              Elektron pochta manzili
-            </label>
-
-            <input
-              style={inputStyle}
-              id="signup-email"
-              name="email"
-              type="email"
-              placeholder="ali@example.com"
-              value={form.email}
-              onChange={handleChange}
-              autoComplete="email"
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div style={fieldStyle}>
-            <label htmlFor="signup-password" style={labelStyle}>
-              Parol
-            </label>
-
-            <input
-              style={inputStyle}
-              id="signup-password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              placeholder="Parol yarating"
-              value={form.password}
-              onChange={handleChange}
-              autoComplete="new-password"
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <div style={fieldStyle}>
-            <label htmlFor="signup-confirm" style={labelStyle}>
-              Parolni tasdiqlang
-            </label>
-
-            <input
-              style={inputStyle}
-              id="signup-confirm"
-              name="confirmPassword"
-              type={showPassword ? "text" : "password"}
-              placeholder="Parolni qayta kiriting"
-              value={form.confirmPassword}
-              onChange={handleChange}
-              autoComplete="new-password"
-              disabled={isSubmitting}
-            />
-          </div>
-
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "9px",
-              fontSize: "13px",
-              color: "#626b7a",
-              marginBottom: "23px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={showPassword}
-              onChange={(e) => setShowPassword(e.target.checked)}
-              disabled={isSubmitting}
-            />
-            Parollarni ko'rsatish
-          </label>
 
           {feedback.message && (
-            <p
-              role="alert"
-              style={{
-                color: "#b42318",
-                fontSize: "13px",
-                marginBottom: "16px",
-              }}
-            >
+            <p className="auth-feedback" role="alert">
               {feedback.message}
             </p>
           )}
@@ -263,48 +173,23 @@ export default function Signup() {
             variant="primary"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            style={{
-              width: "100%",
-              padding: "14px",
-              fontSize: "14px",
-              borderRadius: "9px",
-              opacity: isSubmitting ? 0.7 : 1,
-            }}
           >
-            {isSubmitting
-              ? "Hisob yaratilmoqda..."
-              : "Hisob yaratish →"}
+            {isSubmitting ? "Hisob yaratilmoqda..." : "Hisob yaratish"}
           </Button>
         </form>
 
-        <p
-          style={{
-            textAlign: "center",
-            fontSize: "13px",
-            color: "#89909e",
-            marginTop: "27px",
-          }}
-        >
+        <p className="auth-footer">
           Hisobingiz bormi?{" "}
-          <a href="/login" style={{ color: "#2563eb" }}>
+          <Link className="auth-link" to="/login">
             Kirish
-          </a>
+          </Link>
         </p>
-        <p
-          style={{
-            textAlign: "center",
-            fontSize: "13px",
-            marginTop: "12px",
-          }}
-        >
-          <a
-            href="/skip-account"
-            style={{ color: "#245c45", fontWeight: "650", textDecoration: "none" }}
-          >
-            Hisob yaratishni o‘tkazib yuborish (Test) →
-          </a>
+        <p className="auth-footer">
+          <Link className="auth-link" to="/skip-account">
+            Hisob yaratishni o‘tkazib yuborish (Test)
+          </Link>
         </p>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }
