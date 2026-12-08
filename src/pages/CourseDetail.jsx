@@ -1,13 +1,30 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
+import Button from "../components/Button";
 import Navbar from "../components/Navbar";
+import useAuth from "../context/useAuth.js";
 import { getCourse } from "../api/courses.js";
+import {
+  enrollInCourse,
+  getEnrollmentStatus,
+} from "../api/enrollments.js";
 import { getLocalizedCourseCategory } from "../utils/course.js";
 import "./CourseDetail.css";
 
 export default function CourseDetail() {
   const { courseId } = useParams();
+  const location = useLocation();
+  const { user, isLoading: isAuthLoading, request } = useAuth();
+
   const [result, setResult] = useState({ courseId: null, status: "loading" });
+  const [enrollmentState, setEnrollmentState] = useState({
+    courseId: null,
+    status: "idle",
+    enrolled: false,
+    error: "",
+  });
+  const [isEnrolling, setIsEnrolling] = useState(false);
+
   const currentResult = result.courseId === courseId
     ? result
     : { status: "loading" };
@@ -36,9 +53,90 @@ export default function CourseDetail() {
     return () => controller.abort();
   }, [courseId]);
 
+  useEffect(() => {
+    if (
+      currentResult.status !== "ready" ||
+      isAuthLoading ||
+      !user ||
+      user.role !== "student"
+    ) {
+      return;
+    }
+
+    let active = true;
+    setEnrollmentState({
+      courseId,
+      status: "loading",
+      enrolled: false,
+      error: "",
+    });
+
+    getEnrollmentStatus(request, courseId)
+      .then((data) => {
+        if (active) {
+          setEnrollmentState({
+            courseId,
+            status: "ready",
+            enrolled: data.enrolled,
+            error: "",
+          });
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setEnrollmentState({
+            courseId,
+            status: "error",
+            enrolled: false,
+            error: requestError.message || "Yozilish holatini tekshirib bo‘lmadi.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [courseId, currentResult.status, isAuthLoading, request, user]);
+
+  async function handleEnroll() {
+    setIsEnrolling(true);
+    setEnrollmentState((prev) => ({ ...prev, error: "" }));
+
+    try {
+      await enrollInCourse(request, courseId);
+      setEnrollmentState({
+        courseId,
+        status: "ready",
+        enrolled: true,
+        error: "",
+      });
+    } catch (requestError) {
+      if (requestError.status === 409) {
+        setEnrollmentState({
+          courseId,
+          status: "ready",
+          enrolled: true,
+          error: "",
+        });
+      } else {
+        setEnrollmentState((prev) => ({
+          ...prev,
+          courseId,
+          error: requestError.message || "Kursga yozilib bo‘lmadi.",
+        }));
+      }
+    } finally {
+      setIsEnrolling(false);
+    }
+  }
+
   const category = currentResult.course
     ? getLocalizedCourseCategory(currentResult.course)
     : "";
+  const isStudent = user?.role === "student";
+  const currentEnrollment = enrollmentState.courseId === courseId
+    ? enrollmentState
+    : { status: "loading", enrolled: false, error: "" };
 
   return (
     <div className="course-detail-page">
@@ -76,6 +174,69 @@ export default function CourseDetail() {
             <div className="course-detail-description">
               {currentResult.course.description}
             </div>
+
+            <div className="course-enrollment-box">
+              {isAuthLoading && (
+                <p className="course-enrollment-status" role="status">
+                  Hisob tekshirilmoqda…
+                </p>
+              )}
+
+              {!isAuthLoading && !user && (
+                <div className="course-enrollment-guest">
+                  <p>Kursga bepul yozilish uchun hisobingizga kiring.</p>
+                  <Link
+                    className="btn btn-primary"
+                    to="/login"
+                    state={{ from: location }}
+                  >
+                    Kirish va yozilish
+                  </Link>
+                </div>
+              )}
+
+              {!isAuthLoading && user && !isStudent && (
+                <p className="course-enrollment-note">
+                  Kursga yozilish faqat o‘quvchi hisoblari uchun mavjud.
+                </p>
+              )}
+
+              {!isAuthLoading && isStudent && (
+                <>
+                  {currentEnrollment.error && (
+                    <p className="course-enrollment-error" role="alert">
+                      {currentEnrollment.error}
+                    </p>
+                  )}
+
+                  {currentEnrollment.status === "loading" ? (
+                    <p className="course-enrollment-status" role="status">
+                      Yozilish holati tekshirilmoqda…
+                    </p>
+                  ) : currentEnrollment.enrolled ? (
+                    <div className="course-enrolled-state">
+                      <span className="course-enrolled-badge">
+                        Siz ushbu kursga yozilgansiz
+                      </span>
+                      <Link className="course-dashboard-link" to="/dashboard">
+                        Mening kurslarimni ko‘rish <span aria-hidden="true">→</span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="course-enroll-actions">
+                      <Button
+                        type="button"
+                        onClick={handleEnroll}
+                        disabled={isEnrolling}
+                      >
+                        {isEnrolling ? "Yozilmoqda…" : "Kursga bepul yozilish"}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
             <Link className="course-detail-browse-link" to="/#courses">
               Boshqa kurslarni ko‘rish
             </Link>
