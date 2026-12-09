@@ -9,6 +9,7 @@ function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isDashboard = location.pathname === "/dashboard";
+  const canManageCourses = user?.role === "teacher" || user?.role === "admin";
 
   function closeMenu() {
     setMenuOpen(false);
@@ -30,7 +31,8 @@ function Navbar() {
           <Link to="/" className={location.pathname === "/" ? "is-active" : ""}>
             Bosh sahifa
           </Link>
-          <a href="/#courses">Kurslar</a>
+          <Link to="/courses">Kurslar</Link>
+          {canManageCourses && <Link to="/manage/courses">Kurslarni boshqarish</Link>}
           <a href="/#about">Biz haqimizda</a>
           <a href="/#contact">Aloqa</a>
         </nav>
@@ -79,9 +81,14 @@ function Navbar() {
           <Link to="/" onClick={closeMenu}>
             Bosh sahifa
           </Link>
-          <a href="/#courses" onClick={closeMenu}>
+          <Link to="/courses" onClick={closeMenu}>
             Kurslar
-          </a>
+          </Link>
+          {canManageCourses && (
+            <Link to="/manage/courses" onClick={closeMenu}>
+              Kurslarni boshqarish
+            </Link>
+          )}
           <a href="/#about" onClick={closeMenu}>
             Biz haqimizda
           </a>

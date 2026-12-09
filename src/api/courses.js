@@ -63,3 +63,62 @@ export async function getCourse(courseId, signal) {
 
   return data.course;
 }
+
+export async function getManagedCourses(request) {
+  const data = await request("/courses/manage");
+  if (!Array.isArray(data?.courses)) {
+    throw new Error("Server boshqariladigan kurslar ro‘yxatini noto‘g‘ri yubordi.");
+  }
+  return data.courses;
+}
+
+export async function getCourseInstructors(request) {
+  const data = await request("/courses/manage/instructors");
+  if (!Array.isArray(data?.instructors)) {
+    throw new Error("Server o‘qituvchilar ro‘yxatini noto‘g‘ri yubordi.");
+  }
+  return data.instructors;
+}
+
+function createCourseFormData(courseData) {
+  const formData = new FormData();
+  for (const [field, value] of Object.entries(courseData)) {
+    if (value === undefined || value === null || field === "coverFile") continue;
+    formData.set(
+      field,
+      Array.isArray(value) ? JSON.stringify(value) : String(value),
+    );
+  }
+  if (courseData.coverFile) {
+    formData.set("coverImage", courseData.coverFile);
+  }
+  return formData;
+}
+
+export async function createCourse(request, courseData) {
+  const data = await request("/courses", {
+    method: "POST",
+    body: createCourseFormData(courseData),
+  });
+  if (!data?.course) {
+    throw new Error("Server yaratilgan kurs ma’lumotini noto‘g‘ri qaytardi.");
+  }
+  return data.course;
+}
+
+export async function updateCourse(request, courseId, courseData) {
+  const data = await request(`/courses/${encodeURIComponent(courseId)}`, {
+    method: "PATCH",
+    body: createCourseFormData(courseData),
+  });
+  if (!data?.course) {
+    throw new Error("Server yangilangan kurs ma’lumotini noto‘g‘ri qaytardi.");
+  }
+  return data.course;
+}
+
+export async function deleteCourse(request, courseId) {
+  return request(`/courses/${encodeURIComponent(courseId)}`, {
+    method: "DELETE",
+  });
+}

@@ -1,8 +1,25 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
+import User from "../models/User.js";
+import {
+  CourseCoverValidationError,
+  isStoredCourseCover,
+  removeCourseCover,
+  saveCourseCover,
+} from "../services/courseCoverStorage.js";
 
-const courseFields = new Set(["title", "description", "category"]);
-const requiredCourseFields = new Set(["title", "description"]);
+const courseFields = new Set([
+  "title",
+  "description",
+  "category",
+  "difficulty",
+  "learningObjectives",
+  "curriculum",
+  "status",
+]);
+const instructorRoles = ["teacher", "instructor"];
+const allowedDifficulties = new Set(["beginner", "intermediate", "advanced"]);
+const allowedStatuses = new Set(["draft", "published"]);
 const courseFieldLabels = {
   title: "Sarlavha",
   description: "Tavsif",
@@ -13,19 +30,128 @@ function isRequestObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function validateCourseInput(body, { partial = false } = {}) {
+function parseStructuredField(value, field) {
+  if (typeof value !== "string") return { value };
+
+  try {
+    return { value: JSON.parse(value) };
+  } catch {
+    return { error: `${field} maydoni yaroqli JSON ro‘yxati bo‘lishi kerak.` };
+  }
+}
+
+function validateText(value, label, maximumLength, { optional = false } = {}) {
+  if (optional && (value === undefined || value === "")) return { value: "" };
+  if (
+    typeof value !== "string"
+    || !value.trim()
+    || value.trim().length > maximumLength
+  ) {
+    return {
+      error: `${label} bo‘sh bo‘lmagan matn bo‘lishi va ${maximumLength} belgidan oshmasligi kerak.`,
+    };
+  }
+  return { value: value.trim() };
+}
+
+function validateObjectives(value) {
+  if (!Array.isArray(value) || value.length > 12) {
+    return { error: "O‘quv maqsadlari 12 tagacha bo‘lgan ro‘yxat bo‘lishi kerak." };
+  }
+
+  const objectives = [];
+  for (const objective of value) {
+    const result = validateText(objective, "O‘quv maqsadi", 240);
+    if (result.error) return result;
+    objectives.push(result.value);
+  }
+  return { value: objectives };
+}
+
+function validateCurriculum(value) {
+  if (!Array.isArray(value) || value.length > 20) {
+    return { error: "Kurs dasturi 20 tagacha moduldan iborat ro‘yxat bo‘lishi kerak." };
+  }
+
+  const modules = [];
+  for (const module of value) {
+    if (!isRequestObject(module)) {
+      return { error: "Har bir modul obyekt bo‘lishi kerak." };
+    }
+    if (Object.keys(module).some((key) => !["title", "description", "lessons"].includes(key))) {
+      return { error: "Modulda ruxsat etilmagan maydon bor." };
+    }
+
+    const title = validateText(module.title, "Modul nomi", 120);
+    const description = module.description === undefined
+      ? { value: "" }
+      : validateText(module.description, "Modul tavsifi", 1200, { optional: true });
+    if (title.error || description.error) return title.error ? title : description;
+    if (!Array.isArray(module.lessons) || module.lessons.length > 30) {
+      return { error: "Har bir modul 30 tagacha darsdan iborat ro‘yxat bo‘lishi kerak." };
+    }
+
+    const lessons = [];
+    for (const lesson of module.lessons) {
+      if (!isRequestObject(lesson)) {
+        return { error: "Har bir dars obyekt bo‘lishi kerak." };
+      }
+      if (
+        Object.keys(lesson).some(
+          (key) => !["title", "description", "durationMinutes"].includes(key),
+        )
+      ) {
+        return { error: "Darsda ruxsat etilmagan maydon bor." };
+      }
+
+      const lessonTitle = validateText(lesson.title, "Dars nomi", 160);
+      const lessonDescription = lesson.description === undefined
+        ? { value: "" }
+        : validateText(lesson.description, "Dars tavsifi", 1200, { optional: true });
+      if (lessonTitle.error || lessonDescription.error) {
+        return lessonTitle.error ? lessonTitle : lessonDescription;
+      }
+
+      const normalizedLesson = {
+        title: lessonTitle.value,
+        description: lessonDescription.value,
+      };
+      if (lesson.durationMinutes !== undefined && lesson.durationMinutes !== "") {
+        const duration = Number(lesson.durationMinutes);
+        if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+          return { error: "Dars davomiyligi 1 dan 1440 minutgacha butun son bo‘lishi kerak." };
+        }
+        normalizedLesson.durationMinutes = duration;
+      }
+      lessons.push(normalizedLesson);
+    }
+
+    modules.push({
+      title: title.value,
+      description: description.value,
+      lessons,
+    });
+  }
+  return { value: modules };
+}
+
+function validateCourseInput(body, { partial = false, admin = false } = {}) {
   if (!isRequestObject(body)) {
-    return { error: "JSON obyekti talab qilinadi." };
+    return { error: "Kurs ma’lumotlari obyekt bo‘lishi kerak." };
   }
 
+  const allowedFields = admin
+    ? new Set([...courseFields, "instructorId"])
+    : courseFields;
   const keys = Object.keys(body);
-  if (keys.some((key) => !courseFields.has(key))) {
-    return { error: "Faqat sarlavha, tavsif va toifani kiritish mumkin." };
+  if (keys.some((key) => !allowedFields.has(key))) {
+    return { error: "Kursda ruxsat etilmagan maydon bor." };
   }
 
-  const missingRequiredField = [...requiredCourseFields].some(
-    (field) => !keys.includes(field),
+  const missingRequiredField = ["title", "description"].some(
+    (field) => !partial && !keys.includes(field),
   );
+  const dataKeys = keys.filter((key) => key !== "instructorId");
   if (keys.length === 0 || (!partial && missingRequiredField)) {
     return {
       error: partial
@@ -35,38 +161,115 @@ function validateCourseInput(body, { partial = false } = {}) {
   }
 
   const courseData = {};
-  for (const field of keys) {
+  const textFields = {
+    title: 120,
+    description: 5000,
+    category: 60,
+  };
+  for (const field of dataKeys) {
     const value = body[field];
-    const maximumLength = {
-      title: 120,
-      description: 5000,
-      category: 60,
-    }[field];
-    if (
-      typeof value !== "string" ||
-      !value.trim() ||
-      value.trim().length > maximumLength
-    ) {
-      return {
-        error: `${courseFieldLabels[field]} bo‘sh bo‘lmagan matn bo‘lishi va ${maximumLength} belgidan oshmasligi kerak.`,
-      };
+    if (Object.hasOwn(textFields, field)) {
+      const result = validateText(
+        value,
+        courseFieldLabels[field],
+        textFields[field],
+      );
+      if (result.error) return result;
+      courseData[field] = result.value;
+    } else if (field === "difficulty") {
+      if (!allowedDifficulties.has(value)) {
+        return { error: "Kurs darajasi noto‘g‘ri." };
+      }
+      courseData.difficulty = value;
+    } else if (field === "status") {
+      if (!allowedStatuses.has(value)) {
+        return { error: "Kurs holati draft yoki published bo‘lishi kerak." };
+      }
+      courseData.status = value;
+    } else if (field === "learningObjectives" || field === "curriculum") {
+      const parsed = parseStructuredField(value, field);
+      if (parsed.error) return parsed;
+      const result = field === "learningObjectives"
+        ? validateObjectives(parsed.value)
+        : validateCurriculum(parsed.value);
+      if (result.error) return result;
+      courseData[field] = result.value;
     }
-
-    courseData[field] = value.trim();
   }
 
-  return { courseData };
+  if (admin && Object.hasOwn(body, "instructorId")) {
+    if (!mongoose.isObjectIdOrHexString(body.instructorId)) {
+      return { error: "O‘qituvchi ID raqami noto‘g‘ri." };
+    }
+  }
+
+  return {
+    courseData,
+    ...(Object.hasOwn(body, "instructorId")
+      ? { instructorId: body.instructorId }
+      : {}),
+  };
 }
 
 function isValidCourseId(courseId) {
   return mongoose.isObjectIdOrHexString(courseId);
 }
 
+function ownerFilter(req, courseId) {
+  const filter = { _id: courseId };
+  if (req.user.role !== "admin") filter.teacher = req.user.id;
+  return filter;
+}
+
+async function findInstructor(instructorId) {
+  return User.findOne({
+    _id: instructorId,
+    role: { $in: instructorRoles },
+  }).select("name role");
+}
+
+async function cleanupUnattachedCover(filename) {
+  try {
+    await removeCourseCover(filename);
+  } catch (error) {
+    console.error("Failed to remove unattached course cover:", error);
+  }
+}
+
 // GET /api/courses
 export async function listCourses(req, res, next) {
   try {
-    const courses = await Course.find().sort({ createdAt: -1 });
+    const courses = await Course.find({ status: { $ne: "draft" } })
+      .populate("teacher", "name")
+      .sort({ createdAt: -1 });
     return res.json({ courses });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/courses/manage
+export async function listManagedCourses(req, res, next) {
+  try {
+    const filter = req.user.role === "admin" ? {} : { teacher: req.user.id };
+    const courses = await Course.find(filter)
+      .populate("teacher", "name")
+      .sort({ updatedAt: -1 });
+    return res.json({ courses });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/courses/manage/instructors
+export async function listInstructors(req, res, next) {
+  try {
+    const instructors = await User.find({
+      role: { $in: instructorRoles },
+    })
+      .select("name role")
+      .sort({ name: 1 });
+    return res.json({ instructors });
   } catch (error) {
     return next(error);
   }
@@ -80,8 +283,8 @@ export async function getCourse(req, res, next) {
   }
 
   try {
-    const course = await Course.findById(courseId);
-    if (!course) {
+    const course = await Course.findById(courseId).populate("teacher", "name");
+    if (!course || course.status === "draft") {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
@@ -93,19 +296,37 @@ export async function getCourse(req, res, next) {
 
 // POST /api/courses
 export async function createCourse(req, res, next) {
-  const { error, courseData } = validateCourseInput(req.body);
-  if (error) {
-    return res.status(400).json({ message: error });
+  const isAdmin = req.user.role === "admin";
+  const validated = validateCourseInput(req.body, { admin: isAdmin });
+  if (validated.error) {
+    return res.status(400).json({ message: validated.error });
+  }
+  if (isAdmin && !validated.instructorId) {
+    return res.status(400).json({ message: "Kursga o‘qituvchi biriktirilishi shart." });
   }
 
+  let coverFilename;
   try {
+    const teacherId = isAdmin
+      ? (await findInstructor(validated.instructorId))?.id
+      : req.user.id;
+    if (!teacherId) {
+      return res.status(400).json({ message: "Tanlangan o‘qituvchi topilmadi." });
+    }
+
+    if (req.file) coverFilename = await saveCourseCover(req.file);
     const course = await Course.create({
-      ...courseData,
-      teacher: req.user.id,
+      ...validated.courseData,
+      ...(coverFilename ? { coverImage: coverFilename } : {}),
+      teacher: teacherId,
     });
     return res.status(201).json({ course });
-  } catch (createError) {
-    return next(createError);
+  } catch (error) {
+    if (coverFilename) await cleanupUnattachedCover(coverFilename);
+    if (error instanceof CourseCoverValidationError) {
+      return res.status(400).json({ message: error.message });
+    }
+    return next(error);
   }
 }
 
@@ -115,24 +336,59 @@ async function updateCourseFields(req, res, next, partial) {
     return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
-  const { error, courseData } = validateCourseInput(req.body, { partial });
-  if (error) {
-    return res.status(400).json({ message: error });
+  const isAdmin = req.user.role === "admin";
+  const validated = validateCourseInput(req.body, { partial, admin: isAdmin });
+  if (validated.error) {
+    return res.status(400).json({ message: validated.error });
   }
 
+  const filter = ownerFilter(req, courseId);
+  let coverFilename;
+  let updateCommitted = false;
+  let previousCover;
   try {
+    const existingCourse = await Course.findOne(filter);
+    if (!existingCourse) {
+      return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+    previousCover = existingCourse.coverImage;
+
+    const courseData = { ...validated.courseData };
+    if (validated.instructorId) {
+      const instructor = await findInstructor(validated.instructorId);
+      if (!instructor) {
+        return res.status(400).json({ message: "Tanlangan o‘qituvchi topilmadi." });
+      }
+      courseData.teacher = instructor.id;
+    }
+    if (req.file) {
+      coverFilename = await saveCourseCover(req.file);
+      courseData.coverImage = coverFilename;
+    }
+
     const course = await Course.findOneAndUpdate(
-      { _id: courseId, teacher: req.user.id },
+      filter,
       { $set: courseData },
       { new: true, runValidators: true },
     );
     if (!course) {
+      if (coverFilename) await cleanupUnattachedCover(coverFilename);
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
+    updateCommitted = true;
 
+    if (coverFilename && isStoredCourseCover(previousCover)) {
+      await removeCourseCover(previousCover);
+    }
     return res.json({ course });
-  } catch (updateError) {
-    return next(updateError);
+  } catch (error) {
+    if (coverFilename && !updateCommitted) {
+      await cleanupUnattachedCover(coverFilename);
+    }
+    if (error instanceof CourseCoverValidationError) {
+      return res.status(400).json({ message: error.message });
+    }
+    return next(error);
   }
 }
 
@@ -154,12 +410,12 @@ export async function deleteCourse(req, res, next) {
   }
 
   try {
-    const course = await Course.findOneAndDelete({
-      _id: courseId,
-      teacher: req.user.id,
-    });
+    const course = await Course.findOneAndDelete(ownerFilter(req, courseId));
     if (!course) {
       return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+    if (isStoredCourseCover(course.coverImage)) {
+      await removeCourseCover(course.coverImage);
     }
 
     return res.json({ message: "Kurs o‘chirildi." });

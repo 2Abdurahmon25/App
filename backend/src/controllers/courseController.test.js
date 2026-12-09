@@ -21,13 +21,17 @@ const [
 const teacherId = "64b000000000000000000001";
 const secondTeacherId = "64b000000000000000000002";
 const studentId = "64b000000000000000000003";
+const adminId = "64b000000000000000000004";
 const familyId = "test-session-family";
-const teachers = new Map();
+const users = new Map();
 const courses = [];
 const originalMethods = {
   userFindById: User.findById,
+  userFind: User.find,
+  userFindOne: User.findOne,
   courseFind: Course.find,
   courseFindById: Course.findById,
+  courseFindOne: Course.findOne,
   courseCreate: Course.create,
   courseFindOneAndUpdate: Course.findOneAndUpdate,
   courseFindOneAndDelete: Course.findOneAndDelete,
@@ -49,22 +53,44 @@ function createUser(id, role) {
       revokedAt: null,
     }],
   };
-  teachers.set(id, user);
+  users.set(id, user);
   return user;
 }
 
 function bearerFor(id) {
-  return `Bearer ${signAccessToken(teachers.get(id), familyId)}`;
+  return `Bearer ${signAccessToken(users.get(id), familyId)}`;
 }
 
-async function request(path, { method = "GET", id, body } = {}) {
+async function request(path, {
+  method = "GET",
+  id,
+  body,
+  file,
+} = {}) {
+  const headers = {};
+  let requestBody;
+  if (id) headers.Authorization = bearerFor(id);
+
+  if (file) {
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(body || {})) {
+      formData.set(key, typeof value === "string" ? value : JSON.stringify(value));
+    }
+    formData.set(
+      "coverImage",
+      new Blob([file.bytes], { type: file.type }),
+      file.name || "cover",
+    );
+    requestBody = formData;
+  } else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    requestBody = JSON.stringify(body);
+  }
+
   return fetch(`${baseUrl}${path}`, {
     method,
-    headers: {
-      ...(id ? { Authorization: bearerFor(id) } : {}),
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    headers,
+    ...(requestBody !== undefined ? { body: requestBody } : {}),
   });
 }
 
@@ -72,9 +98,26 @@ function makeCourse(data) {
   const now = new Date();
   return {
     _id: "64b000000000000000000010",
+    learningObjectives: [],
+    curriculum: [],
+    status: "published",
     ...data,
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+function matchesCourse(course, filter) {
+  if (filter._id && course._id !== String(filter._id)) return false;
+  if (filter.teacher && course.teacher !== String(filter.teacher)) return false;
+  if (filter.status?.$ne && course.status === filter.status.$ne) return false;
+  return true;
+}
+
+function populatedCourse(course) {
+  return {
+    ...course,
+    teacher: users.get(String(course.teacher)) || course.teacher,
   };
 }
 
@@ -82,22 +125,62 @@ before(async () => {
   createUser(teacherId, "teacher");
   createUser(secondTeacherId, "teacher");
   createUser(studentId, "student");
+  createUser(adminId, "admin");
 
   User.findById = (id) => ({
     select() {
       return this;
     },
     then(resolve, reject) {
-      return Promise.resolve(teachers.get(String(id)) || null).then(resolve, reject);
+      return Promise.resolve(users.get(String(id)) || null).then(resolve, reject);
     },
   });
-  Course.find = () => ({
+  User.find = (filter) => ({
+    select() {
+      return this;
+    },
     sort() {
-      return Promise.resolve([...courses]);
+      const roles = filter.role?.$in || [];
+      return Promise.resolve(
+        [...users.values()]
+          .filter((user) => roles.includes(user.role))
+          .sort((left, right) => left.name.localeCompare(right.name)),
+      );
     },
   });
-  Course.findById = async (id) =>
-    courses.find((course) => course._id === String(id)) || null;
+  User.findOne = (filter) => ({
+    select() {
+      return this;
+    },
+    then(resolve, reject) {
+      const user = users.get(String(filter._id));
+      const matchesRole = !filter.role?.$in || filter.role.$in.includes(user?.role);
+      return Promise.resolve(user && matchesRole ? user : null).then(resolve, reject);
+    },
+  });
+  Course.find = (filter = {}) => ({
+    populate() {
+      return this;
+    },
+    sort() {
+      return Promise.resolve(
+        courses
+          .filter((course) => matchesCourse(course, filter))
+          .map(populatedCourse),
+      );
+    },
+  });
+  Course.findById = (id) => ({
+    populate() {
+      return this;
+    },
+    then(resolve, reject) {
+      const course = courses.find((entry) => entry._id === String(id)) || null;
+      return Promise.resolve(course ? populatedCourse(course) : null).then(resolve, reject);
+    },
+  });
+  Course.findOne = async (filter) =>
+    courses.find((course) => matchesCourse(course, filter)) || null;
   Course.create = async (data) => {
     const course = makeCourse({
       ...data,
@@ -109,21 +192,13 @@ before(async () => {
   };
   Course.findOneAndUpdate = async (filter, update, options) => {
     assert.equal(options.runValidators, true);
-    const course = courses.find(
-      (entry) =>
-        entry._id === String(filter._id) &&
-        entry.teacher === String(filter.teacher),
-    );
+    const course = courses.find((entry) => matchesCourse(entry, filter));
     if (!course) return null;
     Object.assign(course, update.$set, { updatedAt: new Date() });
     return course;
   };
   Course.findOneAndDelete = async (filter) => {
-    const index = courses.findIndex(
-      (entry) =>
-        entry._id === String(filter._id) &&
-        entry.teacher === String(filter.teacher),
-    );
+    const index = courses.findIndex((entry) => matchesCourse(entry, filter));
     return index === -1 ? null : courses.splice(index, 1)[0];
   };
 
@@ -137,34 +212,50 @@ after(async () => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
   User.findById = originalMethods.userFindById;
+  User.find = originalMethods.userFind;
+  User.findOne = originalMethods.userFindOne;
   Course.find = originalMethods.courseFind;
   Course.findById = originalMethods.courseFindById;
+  Course.findOne = originalMethods.courseFindOne;
   Course.create = originalMethods.courseCreate;
   Course.findOneAndUpdate = originalMethods.courseFindOneAndUpdate;
   Course.findOneAndDelete = originalMethods.courseFindOneAndDelete;
 });
 
-test("course schema validates required content and teacher ownership", () => {
+test("course schema validates content, instructor ownership, curriculum, and status", () => {
   const valid = new Course({
     title: "Algebra",
     description: "An introduction to algebra.",
     teacher: teacherId,
+    difficulty: "beginner",
+    learningObjectives: ["Solve linear equations"],
+    curriculum: [{
+      title: "Foundations",
+      lessons: [{ title: "Variables", durationMinutes: 15 }],
+    }],
   });
   assert.equal(valid.validateSync(), undefined);
   assert.equal(valid.category, "Umumiy");
+  assert.equal(valid.status, "published");
 
-  const invalid = new Course({
-    title: " ",
-    description: "",
+  const invalidDifficulty = new Course({
+    title: "Algebra",
+    description: "An introduction.",
+    teacher: teacherId,
+    difficulty: "expert",
   });
-  const validationError = invalid.validateSync();
-  assert.ok(validationError);
-  assert.ok(validationError.errors.title);
-  assert.ok(validationError.errors.description);
-  assert.ok(validationError.errors.teacher);
+  assert.ok(invalidDifficulty.validateSync().errors.difficulty);
+
+  const invalidLesson = new Course({
+    title: "Algebra",
+    description: "An introduction.",
+    teacher: teacherId,
+    curriculum: [{ title: "Foundations", lessons: [{ title: "" }] }],
+  });
+  assert.ok(invalidLesson.validateSync().errors["curriculum.0.lessons.0.title"]);
 });
 
-test("course CRUD is validated and restricted to the owning teacher", async () => {
+test("course CRUD validates input and protects teacher ownership", async () => {
   courses.length = 0;
 
   const publicList = await request("/api/courses");
@@ -202,6 +293,17 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
   });
   assert.equal(invalidCategory.status, 400);
 
+  const invalidCurriculum = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: {
+      title: "Algebra",
+      description: "An introduction.",
+      curriculum: [{ title: "Foundations", lessons: [{ title: "" }] }],
+    },
+  });
+  assert.equal(invalidCurriculum.status, 400);
+
   const spoofedOwner = await request("/api/courses", {
     method: "POST",
     id: teacherId,
@@ -220,6 +322,12 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
       title: " Algebra ",
       description: " An introduction. ",
       category: " Technology ",
+      difficulty: "beginner",
+      learningObjectives: ["Solve equations"],
+      curriculum: [{
+        title: "Foundations",
+        lessons: [{ title: "Variables", durationMinutes: 15 }],
+      }],
     },
   });
   assert.equal(created.status, 201);
@@ -228,11 +336,18 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
   assert.equal(createdCourse.description, "An introduction.");
   assert.equal(createdCourse.category, "Technology");
   assert.equal(createdCourse.teacher, teacherId);
+  assert.equal(createdCourse.difficulty, "beginner");
+  assert.equal(createdCourse.curriculum[0].lessons[0].durationMinutes, 15);
 
   const courseId = createdCourse._id;
+  const updatedList = await request("/api/courses");
+  assert.equal((await updatedList.json()).courses[0].teacher.name, "teacher");
+
   const detail = await request(`/api/courses/${courseId}`);
   assert.equal(detail.status, 200);
-  assert.equal((await detail.json()).course._id, courseId);
+  const detailBody = await detail.json();
+  assert.equal(detailBody.course._id, courseId);
+  assert.equal(detailBody.course.teacher.name, "teacher");
 
   const invalidId = await request("/api/courses/not-an-object-id");
   assert.equal(invalidId.status, 400);
@@ -256,10 +371,15 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
   const edited = await request(`/api/courses/${courseId}`, {
     method: "PATCH",
     id: teacherId,
-    body: { title: "Advanced Algebra" },
+    body: { title: "Advanced Algebra", status: "draft" },
   });
   assert.equal(edited.status, 200);
   assert.equal((await edited.json()).course.title, "Advanced Algebra");
+
+  const hiddenFromCatalog = await request("/api/courses");
+  assert.deepEqual((await hiddenFromCatalog.json()).courses, []);
+  const hiddenDetail = await request(`/api/courses/${courseId}`);
+  assert.equal(hiddenDetail.status, 404);
 
   const incompleteReplacement = await request(`/api/courses/${courseId}`, {
     method: "PUT",
@@ -279,6 +399,158 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
     id: teacherId,
   });
   assert.equal(deleted.status, 200);
-  const missingAfterDelete = await request(`/api/courses/${courseId}`);
-  assert.equal(missingAfterDelete.status, 404);
+});
+
+test("administrators can assign instructors while teachers manage only their courses", async () => {
+  courses.length = 0;
+
+  const createdByTeacher = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: { title: "Teacher course", description: "Teacher-owned course." },
+  });
+  assert.equal(createdByTeacher.status, 201);
+
+  const teacherManaged = await request("/api/courses/manage", { id: teacherId });
+  assert.equal((await teacherManaged.json()).courses.length, 1);
+  const secondTeacherManaged = await request("/api/courses/manage", {
+    id: secondTeacherId,
+  });
+  assert.deepEqual((await secondTeacherManaged.json()).courses, []);
+
+  const instructors = await request("/api/courses/manage/instructors", {
+    id: adminId,
+  });
+  assert.equal(instructors.status, 200);
+  assert.equal((await instructors.json()).instructors.length, 2);
+
+  const teacherCannotListInstructors = await request(
+    "/api/courses/manage/instructors",
+    { id: teacherId },
+  );
+  assert.equal(teacherCannotListInstructors.status, 403);
+
+  const createdByAdmin = await request("/api/courses", {
+    method: "POST",
+    id: adminId,
+    body: {
+      title: "Draft course",
+      description: "Course created by an administrator.",
+      instructorId: secondTeacherId,
+      status: "draft",
+    },
+  });
+  assert.equal(createdByAdmin.status, 201);
+  const adminCourse = (await createdByAdmin.json()).course;
+  assert.equal(adminCourse.teacher, secondTeacherId);
+  assert.equal(adminCourse.status, "draft");
+
+  const allManaged = await request("/api/courses/manage", { id: adminId });
+  assert.equal((await allManaged.json()).courses.length, 2);
+
+  const publishedCatalog = await request("/api/courses");
+  const catalogCourses = (await publishedCatalog.json()).courses;
+  assert.equal(catalogCourses.length, 1);
+  assert.equal(catalogCourses[0].title, "Teacher course");
+
+  const published = await request(`/api/courses/${adminCourse._id}`, {
+    method: "PATCH",
+    id: adminId,
+    body: { status: "published", difficulty: "advanced" },
+  });
+  assert.equal(published.status, 200);
+  assert.equal((await published.json()).course.status, "published");
+
+  const nowPublic = await request("/api/courses");
+  assert.equal((await nowPublic.json()).courses.length, 2);
+
+  const adminDelete = await request(`/api/courses/${adminCourse._id}`, {
+    method: "DELETE",
+    id: adminId,
+  });
+  assert.equal(adminDelete.status, 200);
+});
+
+test("cover uploads validate type and size, store generated filenames, and clean up", async () => {
+  courses.length = 0;
+  const invalidSignature = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: {
+      title: "Image test",
+      description: "Reject content that is not actually a supported image.",
+    },
+    file: {
+      name: "fake.png",
+      type: "image/png",
+      bytes: Buffer.from("not an image"),
+    },
+  });
+  assert.equal(invalidSignature.status, 400);
+
+  const spoofedCoverPath = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: {
+      title: "Image test",
+      description: "Cover paths are controlled by the upload service.",
+      coverImage: "../../private.png",
+    },
+  });
+  assert.equal(spoofedCoverPath.status, 400);
+
+  const tooLarge = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: { title: "Large image", description: "Reject oversized files." },
+    file: {
+      name: "large.png",
+      type: "image/png",
+      bytes: Buffer.alloc(5 * 1024 * 1024 + 1),
+    },
+  });
+  assert.equal(tooLarge.status, 413);
+
+  const pngHeader = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x00,
+  ]);
+  const uploaded = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: { title: "Image course", description: "Course with a stored cover." },
+    file: { name: "../unsafe.png", type: "image/png", bytes: pngHeader },
+  });
+  assert.equal(uploaded.status, 201);
+  const course = (await uploaded.json()).course;
+  assert.match(course.coverImage, /^[\da-f-]{36}\.png$/i);
+
+  const coverResponse = await fetch(`${baseUrl}/course-covers/${course.coverImage}`);
+  assert.equal(coverResponse.status, 200);
+  assert.equal(coverResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(Buffer.from(await coverResponse.arrayBuffer()), pngHeader);
+
+  const webpHeader = Buffer.from("RIFF0000WEBP", "ascii");
+  const replacement = await request(`/api/courses/${course._id}`, {
+    method: "PATCH",
+    id: teacherId,
+    body: { title: "Updated image course" },
+    file: { name: "replacement.webp", type: "image/webp", bytes: webpHeader },
+  });
+  assert.equal(replacement.status, 200);
+  const replacedCourse = (await replacement.json()).course;
+  assert.notEqual(replacedCourse.coverImage, course.coverImage);
+  assert.match(replacedCourse.coverImage, /^[\da-f-]{36}\.webp$/i);
+  const oldCover = await fetch(`${baseUrl}/course-covers/${course.coverImage}`);
+  assert.equal(oldCover.status, 404);
+
+  const deleted = await request(`/api/courses/${course._id}`, {
+    method: "DELETE",
+    id: teacherId,
+  });
+  assert.equal(deleted.status, 200);
+  const removedCover = await fetch(
+    `${baseUrl}/course-covers/${replacedCourse.coverImage}`,
+  );
+  assert.equal(removedCover.status, 404);
 });

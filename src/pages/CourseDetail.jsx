@@ -1,21 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import Button from "../components/Button";
-import Navbar from "../components/Navbar";
+import Button from "../components/Button.jsx";
+import Navbar from "../components/Navbar.jsx";
 import useAuth from "../context/useAuth.js";
 import { getCourse } from "../api/courses.js";
 import {
   enrollInCourse,
   getEnrollmentStatus,
 } from "../api/enrollments.js";
-import { getLocalizedCourseCategory } from "../utils/course.js";
+import {
+  getCourseCoverImage,
+  getCourseDifficulty,
+  getCourseDuration,
+  getCourseLessonCount,
+  getLocalizedCourseCategory,
+} from "../utils/course.js";
 import "./CourseDetail.css";
+
+function getCourseInstructor(course) {
+  return course.teacher && typeof course.teacher === "object"
+    ? course.teacher.name || ""
+    : "";
+}
+
+function getCourseObjectives(course) {
+  const objectives = course.learningObjectives || course.objectives;
+  return Array.isArray(objectives)
+    ? objectives
+      .map((item) => typeof item === "string" ? item : item?.title)
+      .filter((item) => typeof item === "string" && item.trim())
+    : [];
+}
+
+function getCourseModules(course) {
+  if (Array.isArray(course.curriculum) && course.curriculum.length > 0) {
+    return course.curriculum.map((module) => (
+      typeof module === "string"
+        ? { title: module, description: "", lessons: [] }
+        : {
+            title: module?.title || "Modul",
+            description: module?.description || "",
+            lessons: Array.isArray(module?.lessons) ? module.lessons : [],
+          }
+    ));
+  }
+  if (Array.isArray(course.lessons) && course.lessons.length > 0) {
+    return [{
+      title: "Kurs darslari",
+      description: "",
+      lessons: course.lessons,
+    }];
+  }
+  return [];
+}
 
 export default function CourseDetail() {
   const { courseId } = useParams();
   const location = useLocation();
   const { user, isLoading: isAuthLoading, request } = useAuth();
-
   const [result, setResult] = useState({ courseId: null, status: "loading" });
   const [enrollmentState, setEnrollmentState] = useState({
     courseId: null,
@@ -24,6 +66,7 @@ export default function CourseDetail() {
     error: "",
   });
   const [isEnrolling, setIsEnrolling] = useState(false);
+  const [enrollmentRetry, setEnrollmentRetry] = useState(0);
 
   const currentResult = result.courseId === courseId
     ? result
@@ -55,12 +98,12 @@ export default function CourseDetail() {
 
   useEffect(() => {
     if (
-      currentResult.status !== "ready" ||
-      isAuthLoading ||
-      !user ||
-      user.role !== "student"
+      currentResult.status !== "ready"
+      || isAuthLoading
+      || !user
+      || user.role !== "student"
     ) {
-      return;
+      return undefined;
     }
 
     let active = true;
@@ -96,11 +139,12 @@ export default function CourseDetail() {
     return () => {
       active = false;
     };
-  }, [courseId, currentResult.status, isAuthLoading, request, user]);
+  }, [courseId, currentResult.status, isAuthLoading, request, user, enrollmentRetry]);
 
   async function handleEnroll() {
+    if (isEnrolling) return;
     setIsEnrolling(true);
-    setEnrollmentState((prev) => ({ ...prev, error: "" }));
+    setEnrollmentState((previous) => ({ ...previous, error: "" }));
 
     try {
       await enrollInCourse(request, courseId);
@@ -119,8 +163,8 @@ export default function CourseDetail() {
           error: "",
         });
       } else {
-        setEnrollmentState((prev) => ({
-          ...prev,
+        setEnrollmentState((previous) => ({
+          ...previous,
           courseId,
           error: requestError.message || "Kursga yozilib bo‘lmadi.",
         }));
@@ -130,133 +174,247 @@ export default function CourseDetail() {
     }
   }
 
-  const category = currentResult.course
-    ? getLocalizedCourseCategory(currentResult.course)
-    : "";
+  const course = currentResult.course;
   const isStudent = user?.role === "student";
   const currentEnrollment = enrollmentState.courseId === courseId
     ? enrollmentState
     : { status: "loading", enrolled: false, error: "" };
+  const instructor = course ? getCourseInstructor(course) : "";
+  const objectives = useMemo(
+    () => course ? getCourseObjectives(course) : [],
+    [course],
+  );
+  const modules = useMemo(
+    () => course ? getCourseModules(course) : [],
+    [course],
+  );
+  const lessonCount = course ? getCourseLessonCount(course) : null;
+  const courseFacts = course
+    ? [
+        lessonCount != null ? `${lessonCount} ta dars` : "",
+        getCourseDuration(course),
+        getCourseDifficulty(course),
+        course.studentCount != null ? `${course.studentCount} tinglovchi` : "",
+        course.rating != null ? `★ ${course.rating}` : "",
+      ].filter(Boolean)
+    : [];
 
   return (
     <div className="course-detail-page">
       <Navbar />
       <main className="course-detail-main">
-        <Link className="course-back-link" to="/#courses">
-          Kurslarga qaytish
+        <Link className="course-back-link" to="/courses">
+          <span aria-hidden="true">←</span> Kurslar kutubxonasiga qaytish
         </Link>
 
         {currentResult.status === "loading" && (
-          <p className="course-detail-message" role="status">
-            Kurs yuklanmoqda…
-          </p>
+          <p className="course-detail-message" role="status">Kurs yuklanmoqda…</p>
         )}
 
         {currentResult.status === "error" && (
-          <p className="course-detail-message course-detail-error" role="alert">
-            {currentResult.message}
-          </p>
+          <div className="course-detail-message course-detail-error" role="alert">
+            <h1>Kursni yuklab bo‘lmadi</h1>
+            <p>{currentResult.message}</p>
+            <Link className="course-detail-back-action" to="/courses">Kurslarga qaytish</Link>
+          </div>
         )}
 
         {currentResult.status === "notFound" && (
           <div className="course-detail-message">
             <h1>Kurs topilmadi</h1>
             <p>Kurs o‘chirilgan yoki havola noto‘g‘ri bo‘lishi mumkin.</p>
-            <Link className="btn btn-secondary" to="/#courses">
+            <Link className="course-detail-back-action" to="/courses">
               Mavjud kurslarni ko‘rish
             </Link>
           </div>
         )}
 
         {currentResult.status === "ready" && (
-          <div className="course-detail-layout">
-            <article className="course-detail-card">
-              <span className="course-detail-category">{category}</span>
-              <h1>{currentResult.course.title}</h1>
-              <div className="course-detail-description">
-                {currentResult.course.description}
-              </div>
-            </article>
-
-            <aside className="course-enrollment-sidebar">
-              <div className="course-enrollment-card">
-                <h2>Kursga yozilish</h2>
-
-                {isAuthLoading && (
-                  <p className="course-enrollment-status" role="status">
-                    Hisob tekshirilmoqda…
-                  </p>
-                )}
-
-                {!isAuthLoading && !user && (
-                  <div className="course-enrollment-guest">
-                    <p>Kursga bepul yozilish uchun hisobingizga kiring.</p>
-                    <Link
-                      className="btn btn-primary course-enroll-btn"
-                      to="/login"
-                      state={{ from: location }}
-                    >
-                      Kirish va yozilish
-                    </Link>
+          <>
+            <section className="course-detail-hero">
+              <img src={getCourseCoverImage(course)} alt="" />
+              <div className="course-detail-hero-shade" />
+              <div className="course-detail-hero-content">
+                <div className="course-detail-badges">
+                  <span className="course-detail-category">
+                    {getLocalizedCourseCategory(course)}
+                  </span>
+                  {getCourseDifficulty(course) && (
+                    <span className="course-detail-level">
+                      {getCourseDifficulty(course)}
+                    </span>
+                  )}
+                </div>
+                <h1>{course.title}</h1>
+                {courseFacts.length > 0 && (
+                  <div className="course-detail-facts">
+                    {courseFacts.map((fact) => <span key={fact}>{fact}</span>)}
                   </div>
                 )}
-
-                {!isAuthLoading && user && !isStudent && (
-                  <p className="course-enrollment-note">
-                    Kursga yozilish faqat o‘quvchi hisoblari uchun mavjud.
-                  </p>
-                )}
-
-                {!isAuthLoading && isStudent && (
-                  <>
-                    {currentEnrollment.error && (
-                      <p className="course-enrollment-error" role="alert">
-                        {currentEnrollment.error}
-                      </p>
-                    )}
-
-                    {currentEnrollment.status === "loading" ? (
-                      <p className="course-enrollment-status" role="status">
-                        Yozilish holati tekshirilmoqda…
-                      </p>
-                    ) : currentEnrollment.enrolled ? (
-                      <div className="course-enrolled-state">
-                        <span className="course-enrolled-badge">
-                          Siz ushbu kursga yozilgansiz
-                        </span>
-                        <Link
-                          className="btn btn-secondary course-enroll-btn"
-                          to="/dashboard"
-                        >
-                          Mening kurslarimni ko‘rish
-                        </Link>
-                      </div>
-                    ) : (
-                      <div className="course-enroll-actions">
-                        <p className="course-enrollment-note">
-                          Yozilganingizdan so‘ng kurs kabinetingizda saqlanadi.
-                        </p>
-                        <Button
-                          type="button"
-                          onClick={handleEnroll}
-                          disabled={isEnrolling}
-                          style={{ width: "100%" }}
-                        >
-                          {isEnrolling ? "Yozilmoqda…" : "Kursga bepul yozilish"}
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
-
-                <div className="course-sidebar-footer">
-                  <Link className="course-detail-browse-link" to="/#courses">
-                    Boshqa kurslarni ko‘rish
-                  </Link>
-                </div>
               </div>
-            </aside>
-          </div>
+            </section>
+
+            <div className="course-detail-layout">
+              <article className="course-detail-content">
+                <section className="course-detail-section">
+                  <span className="course-detail-eyebrow">KURS HAQIDA</span>
+                  <h2>O‘rganish yo‘lingiz shu yerdan boshlanadi</h2>
+                  <p className="course-detail-description">{course.description}</p>
+                </section>
+
+                <section className="course-detail-section">
+                  <span className="course-detail-eyebrow">O‘QITUVCHI</span>
+                  <div className="course-detail-instructor">
+                    <span className="course-detail-instructor-avatar" aria-hidden="true">
+                      {instructor ? instructor.trim().charAt(0).toLocaleUpperCase() : "—"}
+                    </span>
+                    <div>
+                      <h2>{instructor || "O‘qituvchi haqida ma’lumot yo‘q"}</h2>
+                      <p>
+                        {instructor
+                          ? "Kurs o‘qituvchisi"
+                          : "O‘qituvchi ma’lumoti tizimga kiritilmagan."}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="course-detail-section">
+                  <span className="course-detail-eyebrow">NATIJALAR</span>
+                  <h2>Kurs yakunida nimalarni o‘rganasiz?</h2>
+                  {objectives.length > 0 ? (
+                    <ul className="course-detail-list">
+                      {objectives.map((objective) => <li key={objective}>{objective}</li>)}
+                    </ul>
+                  ) : (
+                    <p className="course-detail-unavailable">
+                      O‘quv maqsadlari o‘qituvchi tomonidan hali kiritilmagan.
+                    </p>
+                  )}
+                </section>
+
+                <section className="course-detail-section course-curriculum">
+                  <span className="course-detail-eyebrow">DASTUR</span>
+                  <h2>Kurs dasturi</h2>
+                  {modules.length > 0 ? (
+                    <ol className="course-detail-list">
+                      {modules.map((module, index) => (
+                        <li key={`${module.title}-${index}`}>
+                          <strong>{module.title}</strong>
+                          {module.description && <p>{module.description}</p>}
+                          {module.lessons.length > 0 && (
+                            <ol>
+                              {module.lessons.map((lesson, lessonIndex) => {
+                                const title = typeof lesson === "string"
+                                  ? lesson
+                                  : lesson?.title;
+                                if (!title) return null;
+                                return (
+                                  <li key={`${title}-${lessonIndex}`}>
+                                    <span>{title}</span>
+                                    {lesson?.description && <p>{lesson.description}</p>}
+                                    {lesson?.durationMinutes && (
+                                      <small>{lesson.durationMinutes} daqiqa</small>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="course-detail-unavailable">
+                      Darslar rejasi hozircha e’lon qilinmagan.
+                    </p>
+                  )}
+                </section>
+              </article>
+
+              <aside className="course-enrollment-sidebar">
+                <div className="course-enrollment-card">
+                  <span className="course-detail-eyebrow">KEYINGI QADAM</span>
+                  <h2>Kursni boshlang</h2>
+                  <p className="course-enrollment-note">
+                    Yozilish holatingiz hisobingiz orqali tekshiriladi.
+                  </p>
+
+                  {isAuthLoading && (
+                    <p className="course-enrollment-status" role="status">
+                      Hisob tekshirilmoqda…
+                    </p>
+                  )}
+
+                  {!isAuthLoading && !user && (
+                    <div className="course-enrollment-guest">
+                      <p>Kursga yozilish uchun hisobingizga kiring.</p>
+                      <Link
+                        className="btn btn-primary course-enroll-btn"
+                        to="/login"
+                        state={{ from: location }}
+                      >
+                        Kirish va yozilish
+                      </Link>
+                    </div>
+                  )}
+
+                  {!isAuthLoading && user && !isStudent && (
+                    <p className="course-enrollment-note">
+                      Kursga yozilish faqat talaba hisoblari uchun mavjud.
+                    </p>
+                  )}
+
+                  {!isAuthLoading && isStudent && (
+                    <>
+                      {currentEnrollment.error && (
+                        <p className="course-enrollment-error" role="alert">
+                          {currentEnrollment.error}
+                        </p>
+                      )}
+
+                      {currentEnrollment.status === "loading" ? (
+                        <p className="course-enrollment-status" role="status">
+                          Yozilish holati tekshirilmoqda…
+                        </p>
+                      ) : currentEnrollment.enrolled ? (
+                        <div className="course-enrolled-state">
+                          <span className="course-enrolled-badge">
+                            Siz ushbu kursga yozilgansiz
+                          </span>
+                          <Link
+                            className="btn btn-secondary course-enroll-btn"
+                            to="/dashboard#courses"
+                          >
+                            O‘qishni davom ettirish
+                          </Link>
+                        </div>
+                      ) : currentEnrollment.status === "error" ? (
+                        <button
+                          className="course-enrollment-retry"
+                          type="button"
+                          onClick={() => setEnrollmentRetry((count) => count + 1)}
+                        >
+                          Holatni qayta tekshirish
+                        </button>
+                      ) : (
+                        <div className="course-enroll-actions">
+                          <Button
+                            type="button"
+                            className="course-enroll-btn"
+                            onClick={handleEnroll}
+                            disabled={isEnrolling}
+                          >
+                            {isEnrolling ? "Yozilmoqda…" : "Kursga yozilish"}
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </aside>
+            </div>
+          </>
         )}
       </main>
     </div>

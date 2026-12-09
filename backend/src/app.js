@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
+import { courseCoverDirectory } from "./services/courseCoverStorage.js";
 import authRoutes from "./routes/authRoutes.js";
 import courseRoutes from "./routes/courseRoutes.js";
 import enrollmentRoutes from "./routes/enrollmentRoutes.js";
@@ -23,6 +24,15 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+app.use("/course-covers", express.static(courseCoverDirectory, {
+  dotfiles: "deny",
+  index: false,
+  immutable: true,
+  maxAge: "1y",
+  setHeaders(res) {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+  },
+}));
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "edu-api" });
@@ -47,6 +57,10 @@ app.use((error, req, res, next) => {
 
   if (error?.type === "entity.too.large") {
     return res.status(413).json({ message: "So‘rov hajmi juda katta." });
+  }
+
+  if (error?.name === "CourseCoverValidationError") {
+    return res.status(400).json({ message: error.message });
   }
 
   console.error("Unhandled request error:", error);

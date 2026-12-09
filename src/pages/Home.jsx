@@ -1,23 +1,9 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import CourseCatalog from "../components/CourseCatalog.jsx";
 import "./Home.css";
 
-const weeklySchedule = [
-  { day: "Du", label: "Dushanba", minutes: 35, height: 48 },
-  { day: "Se", label: "Seshanba", minutes: 50, height: 68 },
-  { day: "Cho", label: "Chorshanba", minutes: 40, height: 54 },
-  { day: "Pa", label: "Payshanba", minutes: 65, height: 86 },
-  { day: "Ju", label: "Juma", minutes: 55, height: 72 },
-  { day: "Sha", label: "Shanba", minutes: 75, height: 96 },
-  { day: "Ya", label: "Yakshanba", minutes: 30, height: 40 },
-];
-
 function Home() {
-  const [activeDay, setActiveDay] = useState(5);
-  const selectedDay = weeklySchedule[activeDay];
-
   return (
     <div className="home-page">
       <Navbar />
@@ -49,48 +35,25 @@ function Home() {
                 <div className="home-card-heading">
                   <div>
                     <p className="home-card-label">Sizning ta’lim makoningiz</p>
-                    <h2>Natijalaringiz — bir nigohda</h2>
+                    <h2>Har bir maqsad o‘rganishdan boshlanadi</h2>
                   </div>
-                  <span className="home-card-badge">Faol</span>
+                  <span className="home-card-badge">Bepul</span>
                 </div>
 
-                <div className="home-progress">
-                  <div className="home-progress-label">
-                    <span>{selectedDay.label}</span>
-                    <strong>{selectedDay.minutes} daqiqa mashg‘ulot</strong>
-                  </div>
-                  <div
-                    className="home-progress-bars"
-                    role="group"
-                    aria-label="Haftalik o‘qish jadvali"
-                  >
-                    {weeklySchedule.map((item, index) => (
-                      <button
-                        key={item.day}
-                        type="button"
-                        className={`home-bar-btn ${index === activeDay ? "is-selected" : ""}`}
-                        onClick={() => setActiveDay(index)}
-                        aria-label={`${item.label}: ${item.minutes} daqiqa`}
-                        aria-pressed={index === activeDay}
-                      >
-                        <span
-                          className="home-bar-fill"
-                          style={{ height: `${item.height}%` }}
-                        />
-                        <span className="home-bar-day">{item.day}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <img
+                  className="home-learning-image"
+                  src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1000&q=85"
+                  alt=""
+                />
 
                 <div className="home-next-lesson">
                   <div>
-                    <strong>Har safar bir qadam</strong>
-                    <small>Ta’lim yo‘lingiz shu yerdan boshlanadi</small>
+                    <strong>O‘zingizga mos kursni tanlang</strong>
+                    <small>Yo‘nalishlarni ko‘rib, o‘qishni boshlang</small>
                   </div>
-                  <a className="home-lesson-link" href="#courses">
+                  <Link className="home-lesson-link" to="/courses">
                     Tanlash
-                  </a>
+                  </Link>
                 </div>
               </div>
             </div>

@@ -15,7 +15,7 @@ export async function enrollInCourse(req, res, next) {
 
   try {
     const course = await Course.findById(courseId);
-    if (!course) {
+    if (!course || course.status === "draft") {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
@@ -50,7 +50,10 @@ export async function enrollInCourse(req, res, next) {
 export async function getMyEnrollments(req, res, next) {
   try {
     const enrollments = await Enrollment.find({ student: req.user.id })
-      .populate("course", "title description category teacher createdAt updatedAt")
+      .populate(
+        "course",
+        "title description category difficulty coverImage learningObjectives curriculum status teacher createdAt updatedAt",
+      )
       .sort({ enrolledAt: -1 });
 
     const activeEnrollments = enrollments.filter((entry) => Boolean(entry.course));
@@ -69,7 +72,7 @@ export async function getEnrollmentStatus(req, res, next) {
 
   try {
     const course = await Course.findById(courseId);
-    if (!course) {
+    if (!course || course.status === "draft") {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
