@@ -1,22 +1,69 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import CourseCatalog from "../components/CourseCatalog.jsx";
+import useAuth from "../context/useAuth.js";
 import "./Home.css";
 
-const weeklySchedule = [
-  { day: "Du", label: "Dushanba", minutes: 35, height: 48 },
-  { day: "Se", label: "Seshanba", minutes: 50, height: 68 },
-  { day: "Cho", label: "Chorshanba", minutes: 40, height: 54 },
-  { day: "Pa", label: "Payshanba", minutes: 65, height: 86 },
-  { day: "Ju", label: "Juma", minutes: 55, height: 72 },
-  { day: "Sha", label: "Shanba", minutes: 75, height: 96 },
-  { day: "Ya", label: "Yakshanba", minutes: 30, height: 40 },
+const steps = [
+  {
+    number: "01",
+    title: "Kursni tanlang",
+    text: "Katalogdan yo‘nalishni toping, tavsif, daraja va o‘quv reja bilan tanishing.",
+  },
+  {
+    number: "02",
+    title: "Bepul yoziling",
+    text: "Hisob yarating yoki tizimga kiring va kursga bir bosishda yoziling.",
+  },
+  {
+    number: "03",
+    title: "Darsma-dars o‘rganing",
+    text: "Har bir darsni o‘qing, tugatilgan deb belgilang va jarayoningizni kuzatib boring.",
+  },
+];
+
+const benefits = [
+  {
+    title: "Aniq tuzilgan o‘quv reja",
+    text: "Kurslar bo‘lim va darslarga ajratilgan. Har bir qadam oldingisiga tayanadi.",
+  },
+  {
+    title: "Jarayon saqlanadi",
+    text: "Qaysi darsni tugatganingiz va qayerda to‘xtaganingiz hisobingizda saqlanadi.",
+  },
+  {
+    title: "To‘liq bepul ta’lim",
+    text: "EduFlow’da kurslar va yozilishlar bepul. Yashirin to‘lovlar yo‘q.",
+  },
+];
+
+const faqs = [
+  {
+    question: "EduFlow’dan foydalanish pullikmi?",
+    answer:
+      "Yo‘q. Barcha kurslar va kursga yozilish bepul. Platformada to‘lov tizimi mavjud emas.",
+  },
+  {
+    question: "Kursni qanday boshlayman?",
+    answer:
+      "Kurs sahifasini ochib, “Kursga bepul yozilish” tugmasini bosing. So‘ngra o‘quv rejadan birinchi darsni tanlang.",
+  },
+  {
+    question: "O‘qish jarayonim saqlanadimi?",
+    answer:
+      "Ha. Tugatgan darslaringiz va oxirgi ochgan darsingiz hisobingizga bog‘lanadi. Kabinetdan davom ettirishingiz mumkin.",
+  },
+  {
+    question: "O‘qituvchi bo‘lib kurs qo‘sha olamanmi?",
+    answer:
+      "Ha. O‘qituvchi hisobi bilan tizimga kirib, kurs yaratishingiz, tavsif va o‘quv rejani boshqarishingiz mumkin.",
+  },
 ];
 
 function Home() {
-  const [activeDay, setActiveDay] = useState(5);
-  const selectedDay = weeklySchedule[activeDay];
+  const { user, isLoading } = useAuth();
+  const primaryHref = user ? "/dashboard" : "/create-account";
+  const primaryLabel = user ? "Kabinetga o‘tish" : "Bepul boshlash";
 
   return (
     <div className="home-page">
@@ -25,92 +72,117 @@ function Home() {
         <section className="home-hero">
           <div className="home-hero-inner">
             <div className="home-hero-copy">
-              <h1>O‘rganishni hayotingizning bir qismiga aylantiring.</h1>
+              <p className="eyebrow">Bepul ta’lim platformasi</p>
+              <h1>
+                Bilimni kichik qadamlar bilan <em>egallang.</em>
+              </h1>
               <p className="home-hero-description">
-                Foydali ko‘nikmalarni egallang, yangi g‘oyalarni kashf eting va
-                o‘z jadvalingizga mos ta’lim bilan maqsadlaringiz sari intiling.
+                EduFlow — tuzilgan kurslar, aniq o‘quv reja va saqlanadigan
+                jarayon. O‘zingizga mos yo‘nalishni tanlang va bitta darsdan
+                boshlang.
               </p>
               <div className="home-hero-actions">
-                <Link className="btn btn-primary" to="/create-account">
-                  O‘rganishni boshlash
-                </Link>
-                <a className="btn btn-secondary" href="#courses">
+                <a className="btn btn-primary" href="#courses">
                   Kurslarni ko‘rish
                 </a>
+                <Link className="btn btn-secondary" to={primaryHref}>
+                  {isLoading ? "Hisob tekshirilmoqda…" : primaryLabel}
+                </Link>
               </div>
               <p className="home-note">
-                Keyingi qadamingiz bitta darsdan boshlanadi.
+                Barcha kurslar bepul · Elektron pochta bilan tasdiqlangan hisob
               </p>
             </div>
 
-            <div className="home-visual">
+            <div className="home-visual" aria-label="Dars interfeysi namunasi">
               <div className="home-learning-card">
-                <div className="home-card-top-bar" aria-hidden="true" />
-                <div className="home-card-heading">
+                <div className="home-preview-head">
                   <div>
-                    <p className="home-card-label">Sizning ta’lim makoningiz</p>
-                    <h2>Natijalaringiz — bir nigohda</h2>
+                    <p className="home-card-label">Interfeys namunasi</p>
+                    <h2>Dars ko‘rinishi</h2>
                   </div>
-                  <span className="home-card-badge">Faol</span>
+                  <span className="badge badge-warm">Bepul</span>
                 </div>
 
-                <div className="home-progress">
-                  <div className="home-progress-label">
-                    <span>{selectedDay.label}</span>
-                    <strong>{selectedDay.minutes} daqiqa mashg‘ulot</strong>
+                <div className="home-preview">
+                  <div className="home-preview-sidebar" aria-hidden="true">
+                    <span className="home-preview-sidebar-title">O‘quv reja</span>
+                    <div className="home-preview-module">1-modul · Kirish</div>
+                    <div className="home-preview-lesson is-active">
+                      <span className="home-preview-dot" />
+                      01 · Kurs bilan tanishuv
+                    </div>
+                    <div className="home-preview-lesson">
+                      <span className="home-preview-dot" />
+                      02 · Muhitni sozlash
+                    </div>
+                    <div className="home-preview-module">2-modul · Amaliyot</div>
+                    <div className="home-preview-lesson">
+                      <span className="home-preview-dot" />
+                      03 · Birinchi mashq
+                    </div>
                   </div>
-                  <div
-                    className="home-progress-bars"
-                    role="group"
-                    aria-label="Haftalik o‘qish jadvali"
-                  >
-                    {weeklySchedule.map((item, index) => (
-                      <button
-                        key={item.day}
-                        type="button"
-                        className={`home-bar-btn ${index === activeDay ? "is-selected" : ""}`}
-                        onClick={() => setActiveDay(index)}
-                        aria-label={`${item.label}: ${item.minutes} daqiqa`}
-                        aria-pressed={index === activeDay}
-                      >
-                        <span
-                          className="home-bar-fill"
-                          style={{ height: `${item.height}%` }}
-                        />
-                        <span className="home-bar-day">{item.day}</span>
-                      </button>
-                    ))}
+
+                  <div className="home-preview-content" aria-hidden="true">
+                    <span className="home-preview-kicker">01-dars</span>
+                    <strong>Kurs bilan tanishuv</strong>
+                    <div className="home-preview-line" />
+                    <div className="home-preview-line" />
+                    <div className="home-preview-line short" />
+                    <div className="home-preview-player">
+                      <span className="home-preview-play" />
+                      <span>Dars matni va amaliy topshiriq</span>
+                    </div>
+                    <span className="home-preview-complete">
+                      Darsni tugatilgan deb belgilash
+                    </span>
                   </div>
                 </div>
 
-                <div className="home-next-lesson">
+                <div className="home-preview-footer">
                   <div>
-                    <strong>Har safar bir qadam</strong>
-                    <small>Ta’lim yo‘lingiz shu yerdan boshlanadi</small>
+                    <strong>Tugatilgan darslar saqlanadi</strong>
+                    <small>Keyingi safar qayerda to‘xtaganingizdan davom etasiz.</small>
                   </div>
-                  <a className="home-lesson-link" href="#courses">
-                    Tanlash
-                  </a>
+                  <span className="home-preview-progress" aria-hidden="true">
+                    <span />
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="home-benefits" aria-label="Ta’limning afzalliklari">
+        <section className="home-benefits" aria-label="Platforma afzalliklari">
           <div className="home-benefits-inner">
-            <div className="home-benefit-item">
-              <h3>Qulay va moslashuvchan</h3>
-              <p>O‘zingizga ma’qul vaqt va sur’atda o‘rganing.</p>
+            {benefits.map((benefit) => (
+              <div className="home-benefit-item" key={benefit.title}>
+                <h3>{benefit.title}</h3>
+                <p>{benefit.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="home-how" id="how-it-works" aria-labelledby="how-title">
+          <div className="home-how-inner">
+            <div className="home-section-copy">
+              <p className="eyebrow">Qanday ishlaydi</p>
+              <h2 id="how-title">Uch qadamda o‘qishni boshlang</h2>
+              <p>
+                Ro‘yxatdan o‘tishdan birinchi tugatilgan darsgacha — ortiqcha
+                bosqichlarsiz.
+              </p>
             </div>
-            <div className="home-benefit-item">
-              <h3>Keyingi qadamlar aniq</h3>
-              <p>Har bir kursda tartibli va tushunarli yo‘nalish.</p>
-            </div>
-            <div className="home-benefit-item">
-              <h3>Natijalaringiz ko‘z oldingizda</h3>
-              <p>Yozilgan kurslaringiz shaxsiy kabinetingizda jamlanadi.</p>
-            </div>
+            <ol className="home-steps">
+              {steps.map((step) => (
+                <li className="home-step" key={step.number}>
+                  <span className="home-step-number">{step.number}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -119,52 +191,108 @@ function Home() {
         <section className="home-about" id="about">
           <div className="home-about-inner">
             <div className="home-about-copy">
-              <h2>Maqsadlaringiz. O‘z sur’atingiz. O‘zingizga mos rivojlanish.</h2>
+              <p className="eyebrow home-eyebrow-light">Platforma haqida</p>
+              <h2>O‘rganish uchun sokin va tartibli muhit.</h2>
               <p>
-                Edu — qiziquvchanligingizni rivojlantirish uchun sokin va tartibli
-                maskan. Siz uchun muhim yo‘nalishni tanlang, kichik qadam
-                tashlang va tayyor bo‘lganingizda yana davom eting.
+                EduFlow ortiqcha shovqinsiz ta’lim tajribasini yaratadi. Har bir
+                kurs aniq maqsad, tushunarli tuzilma va o‘z sur’atingizda
+                o‘rganish imkoniyatiga ega.
               </p>
-              <Link className="btn home-about-btn" to="/create-account">
-                Hisob yarating
+              <Link className="btn home-about-btn" to={primaryHref}>
+                {primaryLabel}
               </Link>
             </div>
 
             <div className="home-about-pillars">
               <div className="home-pillar">
-                <strong>Amaliy ko‘nikmalar</strong>
-                <span>Kundalik ish va ijodda qo‘llash mumkin bo‘lgan bilimlar.</span>
+                <strong>Amaliy yo‘naltirilgan</strong>
+                <span>Nazariya bilan birga bajariladigan mashqlar.</span>
               </div>
               <div className="home-pillar">
                 <strong>O‘zbek tilida</strong>
                 <span>Tushunarli atamalar va ravon o‘quv materiallari.</span>
               </div>
               <div className="home-pillar">
-                <strong>Bepul boshlash</strong>
-                <span>Kurslarga yozilib, o‘qishni darhol boshlang.</span>
+                <strong>O‘z sur’atingizda</strong>
+                <span>Darslarni istalgan vaqtda davom ettiring.</span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-faq" aria-labelledby="faq-title">
+          <div className="home-faq-inner">
+            <div className="home-section-copy">
+              <p className="eyebrow">Savollar</p>
+              <h2 id="faq-title">Ko‘p so‘raladigan savollar</h2>
+              <p>
+                Javobini topa olmadingizmi?{" "}
+                <Link className="inline-link" to="/login">
+                  Hisobingizga kiring
+                </Link>{" "}
+                va kurs sahifasida o‘qituvchi ma’lumotlarini ko‘ring.
+              </p>
+            </div>
+            <div className="home-faq-list">
+              {faqs.map((faq) => (
+                <details className="home-faq-item" key={faq.question}>
+                  <summary>{faq.question}</summary>
+                  <p>{faq.answer}</p>
+                </details>
+              ))}
             </div>
           </div>
         </section>
 
         <section className="home-final-cta" id="contact">
           <div className="home-final-cta-inner">
-            <h2>Qiziquvchanlik sizni yuksaklarga olib chiqadi.</h2>
-            <p>Yo‘nalish tanlang va bugunni yangi boshlanishga aylantiring.</p>
-            <Link className="btn btn-primary" to="/create-account">
-              Boshlash
-            </Link>
+            <p className="eyebrow">Boshlash vaqti</p>
+            <h2>Bugungi bitta dars — ertangi yangi ko‘nikma.</h2>
+            <p>Kursni tanlang, bepul yoziling va o‘z sur’atingizda davom eting.</p>
+            <div className="home-final-actions">
+              <a className="btn btn-primary" href="#courses">
+                Kurslarni ko‘rish
+              </a>
+              <Link className="btn btn-secondary" to={primaryHref}>
+                {primaryLabel}
+              </Link>
+            </div>
           </div>
         </section>
       </main>
 
       <footer className="home-footer">
         <div className="home-footer-inner">
-          <Link className="navbar-logo" to="/">
-            edu<span className="navbar-logo-dot" aria-hidden="true">.</span>
-          </Link>
-          <p>O‘rganishni hayotingizning bir qismiga aylantiring.</p>
-          <span>© {new Date().getFullYear()} Edu</span>
+          <div className="home-footer-brand">
+            <Link className="navbar-logo" to="/">
+              eduflow<span className="navbar-logo-dot" aria-hidden="true">.</span>
+            </Link>
+            <p>
+              Tuzilgan kurslar va saqlanadigan jarayon bilan o‘rganish.
+            </p>
+          </div>
+
+          <nav className="home-footer-column" aria-label="Platforma">
+            <h3>Platforma</h3>
+            <a href="#courses">Kurslar</a>
+            <a href="#how-it-works">Qanday ishlaydi</a>
+            <a href="#about">Biz haqimizda</a>
+            <a href="#faq-title">Savollar</a>
+          </nav>
+
+          <nav className="home-footer-column" aria-label="Hisob">
+            <h3>Hisob</h3>
+            <Link to="/login">Kirish</Link>
+            <Link to="/create-account">Ro‘yxatdan o‘tish</Link>
+            <Link to="/forgot-password">Parolni tiklash</Link>
+            <Link to="/dashboard">Kabinet</Link>
+          </nav>
+
+          <div className="home-footer-column">
+            <h3>EduFlow</h3>
+            <p>Bepul o‘quv platformasi.</p>
+            <span>© {new Date().getFullYear()} EduFlow</span>
+          </div>
         </div>
       </footer>
     </div>

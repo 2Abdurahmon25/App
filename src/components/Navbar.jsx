@@ -20,10 +20,10 @@ function Navbar() {
         <Link
           className="navbar-logo"
           to="/"
-          aria-label="Edu bosh sahifasi"
+          aria-label="EduFlow bosh sahifasi"
           onClick={closeMenu}
         >
-          edu<span className="navbar-logo-dot" aria-hidden="true">.</span>
+          eduflow<span className="navbar-logo-dot" aria-hidden="true">.</span>
         </Link>
 
         <nav className="navbar-links" aria-label="Asosiy navigatsiya">
