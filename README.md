@@ -179,24 +179,52 @@ Content-Type: application/json
 
 ## Course API
 
-Courses are stored in MongoDB with a title, description, category, teacher reference, and timestamps. Category is optional and defaults to `General`. Course listing and detail reads are public. Creating, editing, and deleting courses require a bearer access token for a `teacher`; teachers can only edit or delete courses they own. The owner is assigned from the authenticated user and cannot be supplied in the request body.
+Courses are stored in MongoDB with a title, description, category, teacher reference, and timestamps. Optional learning metadata includes `thumbnail`, `difficulty` (`beginner`, `intermediate`, `advanced`), `estimatedDuration` (minutes), `learningOutcomes`, `requirements`, and an embedded `curriculum` of sections and lessons. Category is optional and defaults to `Umumiy`. Course listing and detail reads are public. Creating, editing, and deleting courses require a bearer access token for a `teacher`; teachers can only edit or delete courses they own. The owner is assigned from the authenticated user and cannot be supplied in the request body. The API also stores the teacher’s display name on the course for public instructor display.
 
 All endpoints are prefixed with `/api/courses`:
 
 | Method and path | Authentication | Purpose |
 | --- | --- | --- |
 | `GET /` | Public | List courses, newest first |
-| `GET /:courseId` | Public | Read one course |
+| `GET /mine` | Teacher | List courses owned by the authenticated teacher |
+| `GET /:courseId` | Public | Read one course, including curriculum |
 | `POST /` | Teacher | Create a course |
-| `PUT /:courseId` | Owning teacher | Replace title and description |
-| `PATCH /:courseId` | Owning teacher | Update title and/or description |
+| `PUT /:courseId` | Owning teacher | Replace title and description (plus optional metadata) |
+| `PATCH /:courseId` | Owning teacher | Update any course field |
 | `DELETE /:courseId` | Owning teacher | Delete a course |
 
-Course creation and replacement require `{ "title": "...", "description": "..." }`, and may include `"category": "..."`. Titles are limited to 120 characters, descriptions to 5,000, and categories to 60; title and description must be non-empty strings. Partial updates accept at least one of the fields. Invalid input or IDs return `400`; missing courses and courses owned by another teacher return `404`.
+Course creation and replacement require `{ "title": "...", "description": "..." }`, and may include `category`, `thumbnail`, `difficulty`, `estimatedDuration`, `learningOutcomes`, `requirements`, and `curriculum`. Titles are limited to 120 characters, descriptions to 5,000, categories to 60, thumbnails to 500, and outcome/requirement lists to 20 non-empty items. Partial updates accept at least one of the fields. Invalid input or IDs return `400`; missing courses and courses owned by another teacher return `404`.
+
+A curriculum is an array of sections, each with a title and an ordered `lessons` array. Each lesson has a title, optional description, optional content, and optional duration in minutes. Existing section and lesson `_id` values can be sent back during an update so student progress remains attached to the same lessons.
+
+```json
+{
+  "title": "Frontend asoslari",
+  "description": "HTML, CSS va JavaScript asoslari.",
+  "category": "Dasturlash",
+  "difficulty": "beginner",
+  "estimatedDuration": 320,
+  "learningOutcomes": ["HTML tuzilmasini yozish"],
+  "requirements": ["Kompyuter va internet"],
+  "curriculum": [
+    {
+      "title": "Kirish",
+      "lessons": [
+        {
+          "title": "Kurs bilan tanishuv",
+          "description": "Kurs maqsadi",
+          "content": "Ushbu darsda kurs tuzilmasi bilan tanishamiz.",
+          "duration": 12
+        }
+      ]
+    }
+  ]
+}
+```
 
 ## Enrollment system
 
-All course enrollments in EduFlow are free and require an authenticated `student` account. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments.
+All course enrollments in EduFlow are free and require an authenticated `student` account. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, a `status` (`"active"`), and learning progress: `completedLessons` (lesson `_id` references), `lastLessonId`, and `lastAccessedAt`. A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments.
 
 All endpoints are prefixed with `/api/enrollments` and require a valid bearer access token with the `student` role:
 
@@ -204,7 +232,8 @@ All endpoints are prefixed with `/api/enrollments` and require a valid bearer ac
 | --- | --- | --- |
 | `POST /:courseId` | Student | Enroll the authenticated student in a course for free |
 | `GET /my` | Student | List the authenticated student's enrolled courses |
-| `GET /:courseId/status` | Student | Check whether the authenticated student is enrolled |
+| `GET /:courseId/status` | Student | Check enrollment and return progress fields |
+| `PATCH /:courseId/progress` | Enrolled student | Record lesson access and/or completion |
 
 Example enrollment request and response:
 
@@ -274,6 +303,18 @@ Authorization: Bearer <access-token>
 
 Invalid course IDs return `400`, nonexistent courses return `404`, duplicate enrollment attempts return `409`, unauthenticated requests return `401`, and non-student roles return `403`.
 
+Record lesson access or completion:
+
+```http
+PATCH /api/enrollments/64c000000000000000000010/progress
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{ "lessonId": "64c000000000000000000021", "completed": true }
+```
+
+Omit `completed` to only update the last-accessed lesson. The response returns the updated `enrollment` and a computed `progress` summary (`totalLessons`, `completedLessons`, `percent`, `lastLessonId`). Lessons must exist in the course curriculum and the student must be enrolled; otherwise the API returns `404` or `403`.
+
 ## Testing
 
 Run backend endpoint tests:
@@ -282,7 +323,20 @@ Run backend endpoint tests:
 npm --prefix backend test
 ```
 
-The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation and replay revocation, logout, forgot password, successful password reset, and expired/reused reset tokens. They do not send real emails or modify the configured MongoDB database.
+The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation and replay revocation, logout, forgot password, successful password reset, expired/reused reset tokens, course metadata and curriculum validation, owner-only teacher listing, enrollment isolation, and lesson progress access/completion. They do not send real emails or modify the configured MongoDB database.
+
+## Frontend routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Homepage with platform overview, catalog, FAQ |
+| `/courses/:courseId` | Full course overview and free enrollment |
+| `/learn/:courseId/:lessonId` | Lesson player with curriculum sidebar and progress |
+| `/dashboard` | Student progress dashboard or teacher course workspace |
+| `/login`, `/create-account` | Authentication |
+| `/verify-email`, `/forgot-password`, `/reset-password` | Account recovery and verification |
+
+Students can browse courses, enroll for free, open the curriculum, study lessons, mark lessons complete, and resume their last accessed lesson. Teachers get a separate workspace to create, edit, and delete their own courses and manage sections and lessons. All writes go through the existing authenticated API; role and ownership checks remain server-side.
 
 Run frontend validation:
 
