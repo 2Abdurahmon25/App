@@ -51,8 +51,8 @@ export default function Login() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
-        <Link className="auth-brand" to="/" aria-label="EduFlow bosh sahifasi">
-          eduflow<span className="auth-brand-dot" aria-hidden="true">.</span>
+        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="login-title">Xush kelibsiz</h1>
         <p className="auth-description">
@@ -137,17 +137,11 @@ export default function Login() {
           Edu’da yangimisiz?{" "}
           <Link className="auth-link" to="/create-account">Hisob yarating</Link>
         </p>
-        {import.meta.env.DEV && (
-          <p className="auth-footer auth-dev-note">
-            <Link
-              className="auth-link"
-              to="/skip-account"
-              state={location.state}
-            >
-              Tezkor test hisobiga o‘tish (faqat ishlab chiqish uchun)
-            </Link>
-          </p>
-        )}
+        <p className="auth-footer">
+          <Link className="auth-link" to="/skip-account" state={location.state}>
+            Hisob yaratishni o‘tkazib yuborish (Test)
+          </Link>
+        </p>
         {needsVerification && (
           <p className="auth-footer">
             <Link className="auth-link" to="/verify-email">

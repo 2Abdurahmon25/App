@@ -8,15 +8,7 @@ import {
   enrollInCourse,
   getEnrollmentStatus,
 } from "../api/enrollments.js";
-import {
-  formatCourseDuration,
-  getCourseDifficulty,
-  getCourseDuration,
-  getCourseInitials,
-  getCourseLessonCount,
-  getEnrollmentProgress,
-  getLocalizedCourseCategory,
-} from "../utils/course.js";
+import { getLocalizedCourseCategory } from "../utils/course.js";
 import "./CourseDetail.css";
 
 export default function CourseDetail() {
@@ -29,13 +21,13 @@ export default function CourseDetail() {
     courseId: null,
     status: "idle",
     enrolled: false,
-    enrollment: null,
     error: "",
   });
   const [isEnrolling, setIsEnrolling] = useState(false);
 
-  const currentResult =
-    result.courseId === courseId ? result : { status: "loading" };
+  const currentResult = result.courseId === courseId
+    ? result
+    : { status: "loading" };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +68,6 @@ export default function CourseDetail() {
       courseId,
       status: "loading",
       enrolled: false,
-      enrollment: null,
       error: "",
     });
 
@@ -87,7 +78,6 @@ export default function CourseDetail() {
             courseId,
             status: "ready",
             enrolled: data.enrolled,
-            enrollment: data.enrollment,
             error: "",
           });
         }
@@ -98,9 +88,7 @@ export default function CourseDetail() {
             courseId,
             status: "error",
             enrolled: false,
-            enrollment: null,
-            error:
-              requestError.message || "Yozilish holatini tekshirib bo‘lmadi.",
+            error: requestError.message || "Yozilish holatini tekshirib bo‘lmadi.",
           });
         }
       });
@@ -115,23 +103,21 @@ export default function CourseDetail() {
     setEnrollmentState((prev) => ({ ...prev, error: "" }));
 
     try {
-      const enrollment = await enrollInCourse(request, courseId);
+      await enrollInCourse(request, courseId);
       setEnrollmentState({
         courseId,
         status: "ready",
         enrolled: true,
-        enrollment,
         error: "",
       });
     } catch (requestError) {
       if (requestError.status === 409) {
-        setEnrollmentState((prev) => ({
-          ...prev,
+        setEnrollmentState({
           courseId,
           status: "ready",
           enrolled: true,
           error: "",
-        }));
+        });
       } else {
         setEnrollmentState((prev) => ({
           ...prev,
@@ -144,42 +130,36 @@ export default function CourseDetail() {
     }
   }
 
-  const course = currentResult.course;
+  const category = currentResult.course
+    ? getLocalizedCourseCategory(currentResult.course)
+    : "";
   const isStudent = user?.role === "student";
-  const currentEnrollment =
-    enrollmentState.courseId === courseId
-      ? enrollmentState
-      : { status: "loading", enrolled: false, enrollment: null, error: "" };
+  const currentEnrollment = enrollmentState.courseId === courseId
+    ? enrollmentState
+    : { status: "loading", enrolled: false, error: "" };
 
   return (
     <div className="course-detail-page">
       <Navbar />
       <main className="course-detail-main">
         <Link className="course-back-link" to="/#courses">
-          <span aria-hidden="true">←</span> Kurslarga qaytish
+          Kurslarga qaytish
         </Link>
 
         {currentResult.status === "loading" && (
-          <div className="course-detail-skeleton" role="status">
-            <div className="skeleton skeleton-title" />
-            <div className="skeleton skeleton-text" />
-            <div className="skeleton skeleton-text short" />
-            <span className="sr-only">Kurs yuklanmoqda…</span>
-          </div>
+          <p className="course-detail-message" role="status">
+            Kurs yuklanmoqda…
+          </p>
         )}
 
         {currentResult.status === "error" && (
-          <div className="state-box state-box-error" role="alert">
-            <h1>Kursni yuklab bo‘lmadi</h1>
-            <p>{currentResult.message}</p>
-            <Link className="btn btn-secondary" to="/#courses">
-              Kurslarga qaytish
-            </Link>
-          </div>
+          <p className="course-detail-message course-detail-error" role="alert">
+            {currentResult.message}
+          </p>
         )}
 
         {currentResult.status === "notFound" && (
-          <div className="state-box">
+          <div className="course-detail-message">
             <h1>Kurs topilmadi</h1>
             <p>Kurs o‘chirilgan yoki havola noto‘g‘ri bo‘lishi mumkin.</p>
             <Link className="btn btn-secondary" to="/#courses">
@@ -190,151 +170,17 @@ export default function CourseDetail() {
 
         {currentResult.status === "ready" && (
           <div className="course-detail-layout">
-            <div className="course-detail-content">
-              <header className="course-detail-hero">
-                <div className="course-detail-badges">
-                  <span className="badge">{getLocalizedCourseCategory(course)}</span>
-                  <span className="badge badge-outline">
-                    {getCourseDifficulty(course)}
-                  </span>
-                  <span className="badge badge-warm">Bepul</span>
-                </div>
-                <h1>{course.title}</h1>
-                <p className="course-detail-summary">{course.description}</p>
-                <div className="course-detail-meta">
-                  <span>{getCourseLessonCount(course)} ta dars</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatCourseDuration(getCourseDuration(course))}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{course.teacherName || "EduFlow o‘qituvchisi"}</span>
-                </div>
-              </header>
-
-              <section className="course-detail-section" aria-labelledby="outcomes-title">
-                <h2 id="outcomes-title">Nimalarni o‘rganasiz</h2>
-                {Array.isArray(course.learningOutcomes) &&
-                course.learningOutcomes.length > 0 ? (
-                  <ul className="course-detail-checklist">
-                    {course.learningOutcomes.map((outcome) => (
-                      <li key={outcome}>
-                        <span className="course-detail-check" aria-hidden="true">✓</span>
-                        {outcome}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="course-detail-muted">
-                    O‘qituvchi hali o‘rganish natijalarini qo‘shmagan. Kurs
-                    tavsifi orqali mazmun bilan tanishing.
-                  </p>
-                )}
-              </section>
-
-              <section className="course-detail-section" aria-labelledby="requirements-title">
-                <h2 id="requirements-title">Talablar</h2>
-                {Array.isArray(course.requirements) &&
-                course.requirements.length > 0 ? (
-                  <ul className="course-detail-list">
-                    {course.requirements.map((requirement) => (
-                      <li key={requirement}>{requirement}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="course-detail-muted">
-                    Maxsus talablar yo‘q. Boshlash uchun qiziquvchanlik yetarli.
-                  </p>
-                )}
-              </section>
-
-              <section className="course-detail-section" aria-labelledby="curriculum-title">
-                <div className="course-detail-section-head">
-                  <h2 id="curriculum-title">O‘quv reja</h2>
-                  {Array.isArray(course.curriculum) && course.curriculum.length > 0 && (
-                    <span className="course-detail-curriculum-count">
-                      {course.curriculum.length} ta bo‘lim ·{" "}
-                      {getCourseLessonCount(course)} ta dars
-                    </span>
-                  )}
-                </div>
-
-                {Array.isArray(course.curriculum) && course.curriculum.length > 0 ? (
-                  <div className="course-curriculum">
-                    {course.curriculum.map((section, index) => (
-                      <details
-                        className="course-curriculum-section"
-                        key={section._id || `${section.title}-${index}`}
-                        open={index === 0}
-                      >
-                        <summary>
-                          <span className="course-curriculum-index">
-                            {String(index + 1).padStart(2, "0")}
-                          </span>
-                          <span className="course-curriculum-section-title">
-                            {section.title}
-                          </span>
-                          <span className="course-curriculum-section-count">
-                            {(section.lessons || []).length} ta dars
-                          </span>
-                        </summary>
-                        <ul className="course-curriculum-lessons">
-                          {(section.lessons || []).length > 0 ? (
-                            section.lessons.map((lesson) => (
-                              <li key={lesson._id}>
-                                <span className="course-curriculum-lesson-title">
-                                  {lesson.title}
-                                </span>
-                                {lesson.duration > 0 && (
-                                  <span className="course-curriculum-lesson-time">
-                                    {lesson.duration} daqiqa
-                                  </span>
-                                )}
-                              </li>
-                            ))
-                          ) : (
-                            <li className="course-curriculum-empty">
-                              Bu bo‘limga hali dars qo‘shilmagan.
-                            </li>
-                          )}
-                        </ul>
-                      </details>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="course-detail-muted">
-                    O‘qituvchi hali o‘quv rejani qo‘shmagan. Kursga yozilgach,
-                    mavjud darslar shu yerda ko‘rinadi.
-                  </p>
-                )}
-              </section>
-
-              <section className="course-detail-section" aria-labelledby="instructor-title">
-                <h2 id="instructor-title">O‘qituvchi</h2>
-                <div className="course-instructor">
-                  <span className="course-instructor-avatar" aria-hidden="true">
-                    {(course.teacherName || "E").charAt(0).toUpperCase()}
-                  </span>
-                  <div>
-                    <strong>{course.teacherName || "EduFlow o‘qituvchisi"}</strong>
-                    <p>EduFlow platformasidagi kurs muallifi.</p>
-                  </div>
-                </div>
-              </section>
-            </div>
+            <article className="course-detail-card">
+              <span className="course-detail-category">{category}</span>
+              <h1>{currentResult.course.title}</h1>
+              <div className="course-detail-description">
+                {currentResult.course.description}
+              </div>
+            </article>
 
             <aside className="course-enrollment-sidebar">
               <div className="course-enrollment-card">
-                <div className="course-enrollment-cover" aria-hidden="true">
-                  {course.thumbnail ? (
-                    <img src={course.thumbnail} alt="" />
-                  ) : (
-                    <span>{getCourseInitials(course)}</span>
-                  )}
-                </div>
-
-                <div className="course-enrollment-price">
-                  <strong>Bepul</strong>
-                  <span>To‘lov talab qilinmaydi</span>
-                </div>
+                <h2>Kursga yozilish</h2>
 
                 {isAuthLoading && (
                   <p className="course-enrollment-status" role="status">
@@ -351,9 +197,6 @@ export default function CourseDetail() {
                       state={{ from: location }}
                     >
                       Kirish va yozilish
-                    </Link>
-                    <Link className="course-enrollment-secondary" to="/create-account">
-                      Hisobingiz yo‘qmi? Ro‘yxatdan o‘ting
                     </Link>
                   </div>
                 )}
@@ -381,50 +224,17 @@ export default function CourseDetail() {
                         <span className="course-enrolled-badge">
                           Siz ushbu kursga yozilgansiz
                         </span>
-                        {(() => {
-                          const progress = getEnrollmentProgress(
-                            currentEnrollment.enrollment,
-                            course,
-                          );
-                          return (
-                            <>
-                              <div className="course-enrollment-progress">
-                                <div className="course-enrollment-progress-label">
-                                  <span>Jarayon</span>
-                                  <strong>{progress.percent}%</strong>
-                                </div>
-                                <div
-                                  className="progress-track"
-                                  role="progressbar"
-                                  aria-valuemin="0"
-                                  aria-valuemax="100"
-                                  aria-valuenow={progress.percent}
-                                >
-                                  <div
-                                    className="progress-fill"
-                                    style={{ width: `${progress.percent}%` }}
-                                  />
-                                </div>
-                                <span className="course-enrollment-progress-note">
-                                  {progress.completedLessons} / {progress.totalLessons} dars
-                                  tugatilgan
-                                </span>
-                              </div>
-                              <Link
-                                className="btn btn-primary course-enroll-btn"
-                                to={`/learn/${encodeURIComponent(courseId)}`}
-                              >
-                                O‘qishni davom ettirish
-                              </Link>
-                            </>
-                          );
-                        })()}
+                        <Link
+                          className="btn btn-secondary course-enroll-btn"
+                          to="/dashboard"
+                        >
+                          Mening kurslarimni ko‘rish
+                        </Link>
                       </div>
                     ) : (
                       <div className="course-enroll-actions">
                         <p className="course-enrollment-note">
-                          Yozilganingizdan so‘ng barcha darslar va jarayon
-                          kuzatuvi ochiladi.
+                          Yozilganingizdan so‘ng kurs kabinetingizda saqlanadi.
                         </p>
                         <Button
                           type="button"
@@ -438,25 +248,6 @@ export default function CourseDetail() {
                     )}
                   </>
                 )}
-
-                <dl className="course-enrollment-facts">
-                  <div>
-                    <dt>Daraja</dt>
-                    <dd>{getCourseDifficulty(course)}</dd>
-                  </div>
-                  <div>
-                    <dt>Darslar</dt>
-                    <dd>{getCourseLessonCount(course)} ta</dd>
-                  </div>
-                  <div>
-                    <dt>Davomiylik</dt>
-                    <dd>{formatCourseDuration(getCourseDuration(course))}</dd>
-                  </div>
-                  <div>
-                    <dt>Kirish</dt>
-                    <dd>Bepul</dd>
-                  </div>
-                </dl>
 
                 <div className="course-sidebar-footer">
                   <Link className="course-detail-browse-link" to="/#courses">

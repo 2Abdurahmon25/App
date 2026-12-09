@@ -52,42 +52,6 @@ export async function getCourses(signal) {
   return data.courses;
 }
 
-export async function getMyCourses(request) {
-  const data = await request("/courses/mine");
-  if (!Array.isArray(data?.courses)) {
-    throw new Error("Server kurslar ro‘yxatini noto‘g‘ri yubordi.");
-  }
-
-  return data.courses;
-}
-
-export async function createCourse(request, payload) {
-  const data = await request("/courses", { method: "POST", body: payload });
-  if (!data?.course) {
-    throw new Error("Server yaratilgan kursni noto‘g‘ri qaytardi.");
-  }
-
-  return data.course;
-}
-
-export async function updateCourse(request, courseId, payload) {
-  const data = await request(`/courses/${encodeURIComponent(courseId)}`, {
-    method: "PATCH",
-    body: payload,
-  });
-  if (!data?.course) {
-    throw new Error("Server yangilangan kursni noto‘g‘ri qaytardi.");
-  }
-
-  return data.course;
-}
-
-export async function deleteCourse(request, courseId) {
-  await request(`/courses/${encodeURIComponent(courseId)}`, {
-    method: "DELETE",
-  });
-}
-
 export async function getCourse(courseId, signal) {
   const data = await requestCourseApi(
     `/courses/${encodeURIComponent(courseId)}`,

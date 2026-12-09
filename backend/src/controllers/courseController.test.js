@@ -91,12 +91,9 @@ before(async () => {
       return Promise.resolve(teachers.get(String(id)) || null).then(resolve, reject);
     },
   });
-  Course.find = (filter = {}) => ({
+  Course.find = () => ({
     sort() {
-      const matched = filter.teacher
-        ? courses.filter((course) => course.teacher === String(filter.teacher))
-        : [...courses];
-      return Promise.resolve(matched);
+      return Promise.resolve([...courses]);
     },
   });
   Course.findById = async (id) =>
@@ -284,62 +281,4 @@ test("course CRUD is validated and restricted to the owning teacher", async () =
   assert.equal(deleted.status, 200);
   const missingAfterDelete = await request(`/api/courses/${courseId}`);
   assert.equal(missingAfterDelete.status, 404);
-});
-
-test("course metadata and curriculum are validated and teacher owns a course list", async () => {
-  courses.length = 0;
-
-  const studentMine = await request("/api/courses/mine", { id: studentId });
-  assert.equal(studentMine.status, 403);
-
-  const created = await request("/api/courses", {
-    method: "POST",
-    id: teacherId,
-    body: {
-      title: "Frontend asoslari",
-      description: "HTML, CSS va JavaScript.",
-      category: "Dasturlash",
-      difficulty: "beginner",
-      estimatedDuration: 320,
-      learningOutcomes: ["HTML tuzilmasini yozish"],
-      requirements: ["Kompyuter va internet"],
-      curriculum: [
-        {
-          title: "Kirish",
-          lessons: [
-            {
-              title: "Kurs bilan tanishuv",
-              description: "Kurs maqsadi",
-              content: "Ushbu darsda kurs tuzilmasi bilan tanishamiz.",
-              duration: 12,
-            },
-          ],
-        },
-      ],
-    },
-  });
-  assert.equal(created.status, 201);
-  const createdCourse = (await created.json()).course;
-  assert.equal(createdCourse.difficulty, "beginner");
-  assert.equal(createdCourse.estimatedDuration, 320);
-  assert.equal(createdCourse.curriculum[0].lessons[0].title, "Kurs bilan tanishuv");
-  assert.equal(createdCourse.teacherName, "teacher");
-
-  const teacherMine = await request("/api/courses/mine", { id: teacherId });
-  assert.equal(teacherMine.status, 200);
-  assert.equal((await teacherMine.json()).courses.length, 1);
-
-  const invalidDifficulty = await request(`/api/courses/${createdCourse._id}`, {
-    method: "PATCH",
-    id: teacherId,
-    body: { difficulty: "expert" },
-  });
-  assert.equal(invalidDifficulty.status, 400);
-
-  const invalidCurriculum = await request(`/api/courses/${createdCourse._id}`, {
-    method: "PATCH",
-    id: teacherId,
-    body: { curriculum: [{ title: "", lessons: [] }] },
-  });
-  assert.equal(invalidCurriculum.status, 400);
 });

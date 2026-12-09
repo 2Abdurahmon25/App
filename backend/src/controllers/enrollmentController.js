@@ -50,10 +50,7 @@ export async function enrollInCourse(req, res, next) {
 export async function getMyEnrollments(req, res, next) {
   try {
     const enrollments = await Enrollment.find({ student: req.user.id })
-      .populate(
-        "course",
-        "title description category thumbnail difficulty estimatedDuration curriculum teacher teacherName createdAt updatedAt",
-      )
+      .populate("course", "title description category teacher createdAt updatedAt")
       .sort({ enrolledAt: -1 });
 
     const activeEnrollments = enrollments.filter((entry) => Boolean(entry.course));
@@ -84,102 +81,6 @@ export async function getEnrollmentStatus(req, res, next) {
     return res.json({
       enrolled: Boolean(enrollment),
       enrollment: enrollment || null,
-    });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-function findLesson(course, lessonId) {
-  for (const section of course.curriculum || []) {
-    const lesson = (section.lessons || []).find(
-      (entry) => String(entry._id) === String(lessonId),
-    );
-    if (lesson) {
-      return { section, lesson };
-    }
-  }
-
-  return null;
-}
-
-function buildProgress(course, enrollment) {
-  const lessons = (course.curriculum || []).flatMap(
-    (section) => section.lessons || [],
-  );
-  const completedLessons = enrollment.completedLessons || [];
-  const total = lessons.length;
-  const completed = lessons.filter((lesson) =>
-    completedLessons.some((id) => String(id) === String(lesson._id)),
-  ).length;
-
-  return {
-    totalLessons: total,
-    completedLessons: completed,
-    percent: total === 0 ? 0 : Math.round((completed / total) * 100),
-    lastLessonId: enrollment.lastLessonId || null,
-  };
-}
-
-// PATCH /api/enrollments/:courseId/progress
-export async function updateCourseProgress(req, res, next) {
-  const { courseId } = req.params;
-  if (!isValidCourseId(courseId)) {
-    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
-  }
-
-  const body = req.body || {};
-  if (!mongoose.isObjectIdOrHexString(body.lessonId)) {
-    return res.status(400).json({ message: "Dars ID raqami noto‘g‘ri." });
-  }
-
-  if (
-    body.completed !== undefined &&
-    typeof body.completed !== "boolean"
-  ) {
-    return res.status(400).json({ message: "Bajarilish holati mantiqiy qiymat bo‘lishi kerak." });
-  }
-
-  try {
-    const course = await Course.findById(courseId);
-    if (!course) {
-      return res.status(404).json({ message: "Kurs topilmadi." });
-    }
-
-    if (!findLesson(course, body.lessonId)) {
-      return res.status(404).json({ message: "Dars topilmadi." });
-    }
-
-    const enrollment = await Enrollment.findOne({
-      student: req.user.id,
-      course: courseId,
-    });
-    if (!enrollment) {
-      return res.status(403).json({ message: "Avval kursga yozilishingiz kerak." });
-    }
-
-    const update = {
-      $set: {
-        lastLessonId: body.lessonId,
-        lastAccessedAt: new Date(),
-      },
-    };
-
-    if (body.completed === true) {
-      update.$addToSet = { completedLessons: body.lessonId };
-    } else if (body.completed === false) {
-      update.$pull = { completedLessons: body.lessonId };
-    }
-
-    const updated = await Enrollment.findOneAndUpdate(
-      { _id: enrollment._id, student: req.user.id },
-      update,
-      { new: true },
-    );
-
-    return res.json({
-      enrollment: updated,
-      progress: buildProgress(course, updated),
     });
   } catch (error) {
     return next(error);

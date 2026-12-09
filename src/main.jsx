@@ -12,7 +12,6 @@ import ForgotPassword from "./pages/Accounts/ForgotPassword.jsx";
 import ResetPassword from "./pages/Accounts/ResetPassword.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import CourseDetail from "./pages/CourseDetail.jsx";
-import Learn from "./pages/Learn.jsx";
 import RequireAuth from "./routes/RequireAuth.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
@@ -28,22 +27,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/courses/:courseId" element={<CourseDetail />} />
-          <Route
-            path="/learn/:courseId"
-            element={
-              <RequireAuth>
-                <Learn />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/learn/:courseId/:lessonId"
-            element={
-              <RequireAuth>
-                <Learn />
-              </RequireAuth>
-            }
-          />
           <Route
             path="/dashboard"
             element={
