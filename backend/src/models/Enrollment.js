@@ -22,6 +22,18 @@ const enrollmentSchema = new mongoose.Schema(
       enum: ["active"],
       default: "active",
     },
+    completedLessons: {
+      type: [mongoose.Schema.Types.ObjectId],
+      default: [],
+    },
+    lastLessonId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    lastAccessedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -30,6 +42,7 @@ const enrollmentSchema = new mongoose.Schema(
 
 enrollmentSchema.index({ student: 1, course: 1 }, { unique: true });
 enrollmentSchema.index({ student: 1, enrolledAt: -1 });
+enrollmentSchema.index({ student: 1, lastAccessedAt: -1 });
 
 const Enrollment = mongoose.model("Enrollment", enrollmentSchema);
 

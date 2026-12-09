@@ -38,6 +38,7 @@ const originalMethods = {
   enrollmentFindOne: Enrollment.findOne,
   enrollmentFind: Enrollment.find,
   enrollmentCreate: Enrollment.create,
+  enrollmentFindOneAndUpdate: Enrollment.findOneAndUpdate,
 };
 
 let server;
@@ -65,12 +66,14 @@ function bearerFor(id) {
   return `Bearer ${signAccessToken(users.get(id), familyId)}`;
 }
 
-async function request(path, { method = "GET", id } = {}) {
+async function request(path, { method = "GET", id, body } = {}) {
   return fetch(`${baseUrl}${path}`, {
     method,
     headers: {
       ...(id ? { Authorization: bearerFor(id) } : {}),
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
     },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 }
 
@@ -85,6 +88,21 @@ before(async () => {
     description: "HTML, CSS va JavaScript asoslari",
     category: "Dasturlash",
     teacher: teacherId,
+    curriculum: [
+      {
+        _id: "64c000000000000000000020",
+        title: "Kirish",
+        lessons: [
+          {
+            _id: "64c000000000000000000021",
+            title: "Tanishuv",
+            description: "Kurs haqida",
+            content: "Kurs tuzilmasi.",
+            duration: 10,
+          },
+        ],
+      },
+    ],
   });
   courses.set(courseBId, {
     _id: courseBId,
@@ -151,8 +169,33 @@ before(async () => {
       course: String(data.course),
       status: data.status || "active",
       enrolledAt: new Date(),
+      completedLessons: [],
+      lastLessonId: null,
+      lastAccessedAt: null,
     };
     enrollments.push(record);
+    return record;
+  };
+
+  Enrollment.findOneAndUpdate = async (filter, update) => {
+    const record = enrollments.find(
+      (entry) =>
+        String(entry._id) === String(filter._id) &&
+        entry.student === String(filter.student),
+    );
+    if (!record) return null;
+
+    if (update.$set) Object.assign(record, update.$set);
+    if (update.$addToSet?.completedLessons) {
+      if (!record.completedLessons.some((id) => String(id) === String(update.$addToSet.completedLessons))) {
+        record.completedLessons.push(update.$addToSet.completedLessons);
+      }
+    }
+    if (update.$pull?.completedLessons) {
+      record.completedLessons = record.completedLessons.filter(
+        (id) => String(id) !== String(update.$pull.completedLessons),
+      );
+    }
     return record;
   };
 
@@ -167,6 +210,7 @@ after(async () => {
   Enrollment.findOne = originalMethods.enrollmentFindOne;
   Enrollment.find = originalMethods.enrollmentFind;
   Enrollment.create = originalMethods.enrollmentCreate;
+  Enrollment.findOneAndUpdate = originalMethods.enrollmentFindOneAndUpdate;
 
   await new Promise((resolve) => server.close(resolve));
 });
@@ -292,4 +336,43 @@ test("student can enroll, status updates, duplicates are rejected, and students 
   const studentBMyBody = await studentBMyRes.json();
   assert.equal(studentBMyBody.enrollments.length, 1);
   assert.equal(studentBMyBody.enrollments[0].course._id, courseBId);
+});
+
+test("enrolled students can record lesson access and completion", async () => {
+  const lessonId = "64c000000000000000000021";
+
+  const notEnrolled = await request(`/api/enrollments/${courseAId}/progress`, {
+    method: "PATCH",
+    id: studentBId,
+    body: { lessonId, completed: true },
+  });
+  assert.equal(notEnrolled.status, 403);
+
+  const invalidLesson = await request(`/api/enrollments/${courseAId}/progress`, {
+    method: "PATCH",
+    id: studentAId,
+    body: { lessonId: "64c000000000000000000099" },
+  });
+  assert.equal(invalidLesson.status, 404);
+
+  const progressRes = await request(`/api/enrollments/${courseAId}/progress`, {
+    method: "PATCH",
+    id: studentAId,
+    body: { lessonId, completed: true },
+  });
+  assert.equal(progressRes.status, 200);
+  const progressBody = await progressRes.json();
+  assert.equal(progressBody.progress.totalLessons, 1);
+  assert.equal(progressBody.progress.completedLessons, 1);
+  assert.equal(progressBody.progress.percent, 100);
+  assert.equal(progressBody.enrollment.lastLessonId, lessonId);
+  assert.equal(progressBody.enrollment.completedLessons.length, 1);
+
+  const reopen = await request(`/api/enrollments/${courseAId}/progress`, {
+    method: "PATCH",
+    id: studentAId,
+    body: { lessonId, completed: false },
+  });
+  assert.equal(reopen.status, 200);
+  assert.equal((await reopen.json()).progress.percent, 0);
 });
