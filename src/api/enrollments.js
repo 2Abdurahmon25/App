@@ -20,6 +20,24 @@ export async function getMyEnrollments(request) {
   return data.enrollments;
 }
 
+export async function updateCourseProgress(request, courseId, { lessonId, completed }) {
+  const body = { lessonId };
+  if (completed !== undefined) {
+    body.completed = completed;
+  }
+
+  const data = await request(
+    `/enrollments/${encodeURIComponent(courseId)}/progress`,
+    { method: "PATCH", body },
+  );
+
+  if (!data?.enrollment) {
+    throw new Error("Server o‘qish jarayonini noto‘g‘ri qaytardi.");
+  }
+
+  return data;
+}
+
 export async function getEnrollmentStatus(request, courseId) {
   const data = await request(
     `/enrollments/${encodeURIComponent(courseId)}/status`,
