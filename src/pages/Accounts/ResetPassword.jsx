@@ -40,8 +40,8 @@ export default function ResetPassword() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="reset-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
-          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        <Link className="auth-brand" to="/" aria-label="EduFlow bosh sahifasi">
+          eduflow<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="reset-title">Yangi parol yarating</h1>
         <p className="auth-description">

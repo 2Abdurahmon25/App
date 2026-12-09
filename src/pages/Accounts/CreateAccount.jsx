@@ -93,8 +93,8 @@ export default function Signup() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="signup-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
-          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+        <Link className="auth-brand" to="/" aria-label="EduFlow bosh sahifasi">
+          eduflow<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="signup-title">Hisob yarating</h1>
         <p className="auth-description">
@@ -184,11 +184,13 @@ export default function Signup() {
             Kirish
           </Link>
         </p>
-        <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account">
-            Hisob yaratishni o‘tkazib yuborish (Test)
-          </Link>
-        </p>
+        {import.meta.env.DEV && (
+          <p className="auth-footer auth-dev-note">
+            <Link className="auth-link" to="/skip-account">
+              Tezkor test hisobiga o‘tish (faqat ishlab chiqish uchun)
+            </Link>
+          </p>
+        )}
       </section>
     </main>
   );
