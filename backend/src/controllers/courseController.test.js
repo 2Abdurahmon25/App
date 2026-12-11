@@ -9,11 +9,15 @@ process.env.NODE_ENV = "test";
 const [
   { default: app },
   { default: Course },
+  { default: Enrollment },
+  { default: mongoose },
   { default: User },
   { signAccessToken },
 ] = await Promise.all([
   import("../app.js"),
   import("../models/Course.js"),
+  import("../models/Enrollment.js"),
+  import("mongoose"),
   import("../models/User.js"),
   import("../config/auth.js"),
 ]);
@@ -25,6 +29,7 @@ const adminId = "64b000000000000000000004";
 const familyId = "test-session-family";
 const users = new Map();
 const courses = [];
+const enrollments = [];
 const originalMethods = {
   userFindById: User.findById,
   userFind: User.find,
@@ -35,6 +40,8 @@ const originalMethods = {
   courseCreate: Course.create,
   courseFindOneAndUpdate: Course.findOneAndUpdate,
   courseFindOneAndDelete: Course.findOneAndDelete,
+  enrollmentDeleteMany: Enrollment.deleteMany,
+  mongooseStartSession: mongoose.startSession,
 };
 let server;
 let baseUrl;
@@ -201,6 +208,28 @@ before(async () => {
     const index = courses.findIndex((entry) => matchesCourse(entry, filter));
     return index === -1 ? null : courses.splice(index, 1)[0];
   };
+  Enrollment.deleteMany = async (filter) => {
+    const remaining = enrollments.filter(
+      (entry) => String(entry.course) !== String(filter.course),
+    );
+    const deletedCount = enrollments.length - remaining.length;
+    enrollments.splice(0, enrollments.length, ...remaining);
+    return { deletedCount };
+  };
+  mongoose.startSession = async () => ({
+    async withTransaction(callback) {
+      const courseSnapshot = [...courses];
+      const enrollmentSnapshot = [...enrollments];
+      try {
+        await callback();
+      } catch (error) {
+        courses.splice(0, courses.length, ...courseSnapshot);
+        enrollments.splice(0, enrollments.length, ...enrollmentSnapshot);
+        throw error;
+      }
+    },
+    async endSession() {},
+  });
 
   server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -220,6 +249,8 @@ after(async () => {
   Course.create = originalMethods.courseCreate;
   Course.findOneAndUpdate = originalMethods.courseFindOneAndUpdate;
   Course.findOneAndDelete = originalMethods.courseFindOneAndDelete;
+  Enrollment.deleteMany = originalMethods.enrollmentDeleteMany;
+  mongoose.startSession = originalMethods.mongooseStartSession;
 });
 
 test("course schema validates content, instructor ownership, curriculum, and status", () => {
@@ -257,6 +288,7 @@ test("course schema validates content, instructor ownership, curriculum, and sta
 
 test("course CRUD validates input and protects teacher ownership", async () => {
   courses.length = 0;
+  enrollments.length = 0;
 
   const publicList = await request("/api/courses");
   assert.equal(publicList.status, 200);
@@ -360,6 +392,12 @@ test("course CRUD validates input and protects teacher ownership", async () => {
     body: { title: "Not yours" },
   });
   assert.equal(otherTeacherEdit.status, 404);
+  const studentEdit = await request(`/api/courses/${courseId}`, {
+    method: "PATCH",
+    id: studentId,
+    body: { title: "Student edit" },
+  });
+  assert.equal(studentEdit.status, 403);
 
   const invalidEdit = await request(`/api/courses/${courseId}`, {
     method: "PATCH",
@@ -393,16 +431,37 @@ test("course CRUD validates input and protects teacher ownership", async () => {
     id: secondTeacherId,
   });
   assert.equal(deletedByOtherTeacher.status, 404);
+  const studentDelete = await request(`/api/courses/${courseId}`, {
+    method: "DELETE",
+    id: studentId,
+  });
+  assert.equal(studentDelete.status, 403);
+
+  enrollments.push({ course: courseId, student: studentId });
+  const deleteMany = Enrollment.deleteMany;
+  Enrollment.deleteMany = async () => {
+    throw new Error("Enrollment cleanup failed");
+  };
+  const failedDelete = await request(`/api/courses/${courseId}`, {
+    method: "DELETE",
+    id: teacherId,
+  });
+  Enrollment.deleteMany = deleteMany;
+  assert.equal(failedDelete.status, 500);
+  assert.equal(courses.some((course) => course._id === courseId), true);
+  assert.equal(enrollments.length, 1);
 
   const deleted = await request(`/api/courses/${courseId}`, {
     method: "DELETE",
     id: teacherId,
   });
   assert.equal(deleted.status, 200);
+  assert.equal(enrollments.length, 0);
 });
 
 test("administrators can assign instructors while teachers manage only their courses", async () => {
   courses.length = 0;
+  enrollments.length = 0;
 
   const createdByTeacher = await request("/api/courses", {
     method: "POST",
@@ -464,11 +523,13 @@ test("administrators can assign instructors while teachers manage only their cou
   const nowPublic = await request("/api/courses");
   assert.equal((await nowPublic.json()).courses.length, 2);
 
+  enrollments.push({ course: adminCourse._id, student: studentId });
   const adminDelete = await request(`/api/courses/${adminCourse._id}`, {
     method: "DELETE",
     id: adminId,
   });
   assert.equal(adminDelete.status, 200);
+  assert.equal(enrollments.some((entry) => entry.course === adminCourse._id), false);
 });
 
 test("cover uploads validate type and size, store generated filenames, and clean up", async () => {

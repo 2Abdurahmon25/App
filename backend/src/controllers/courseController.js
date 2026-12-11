@@ -525,13 +525,22 @@ export async function deleteCourse(req, res, next) {
     return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
+  let session;
   try {
-    const course = await Course.findOneAndDelete(ownerFilter(req, courseId));
+    session = await mongoose.startSession();
+    let course;
+    await session.withTransaction(async () => {
+      course = await Course.findOneAndDelete(
+        ownerFilter(req, courseId),
+        { session },
+      );
+      if (course) {
+        await Enrollment.deleteMany({ course: courseId }, { session });
+      }
+    });
+
     if (!course) {
       return res.status(404).json({ message: "Kurs topilmadi." });
-    }
-    if (mongoose.connection.readyState === 1) {
-      await Enrollment.deleteMany({ course: courseId });
     }
     if (isStoredCourseCover(course.coverImage)) {
       await removeCourseCover(course.coverImage);
@@ -540,5 +549,7 @@ export async function deleteCourse(req, res, next) {
     return res.json({ message: "Kurs o‘chirildi." });
   } catch (error) {
     return next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 }
