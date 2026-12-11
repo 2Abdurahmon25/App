@@ -530,6 +530,9 @@ export async function deleteCourse(req, res, next) {
     if (!course) {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
+    if (mongoose.connection.readyState === 1) {
+      await Enrollment.deleteMany({ course: courseId });
+    }
     if (isStoredCourseCover(course.coverImage)) {
       await removeCourseCover(course.coverImage);
     }

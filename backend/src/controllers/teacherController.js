@@ -250,7 +250,6 @@ export async function getTeacherAnalytics(req, res, next) {
       ? await Enrollment.find({ course: { $in: courseIds } })
       : [];
 
-    const courseMap = new Map(ownedCourses.map((course) => [String(course._id), course]));
     const trends = new Map();
     for (const enrollment of enrollments) {
       const key = new Date(enrollment.enrolledAt).toISOString().slice(0, 10);
