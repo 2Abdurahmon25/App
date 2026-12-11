@@ -51,3 +51,42 @@ export default async function authenticate(req, res, next) {
     return next(error);
   }
 }
+
+export async function optionalAuthenticate(req, res, next) {
+  const authorization = req.get("authorization") || "";
+  const match = /^Bearer ([^\s]+)$/i.exec(authorization);
+
+  if (!match) {
+    return next();
+  }
+
+  try {
+    const payload = verifyAccessToken(match[1]);
+    if (
+      typeof payload === "object" &&
+      typeof payload.sub === "string" &&
+      typeof payload.sid === "string"
+    ) {
+      const user = await User.findById(payload.sub)
+        .select("name email role emailVerified +refreshTokens");
+      const activeSession = user?.refreshTokens?.some(
+        (session) =>
+          session.familyId === payload.sid &&
+          !session.revokedAt &&
+          session.expiresAt.getTime() > Date.now(),
+      );
+      if (user && user.emailVerified && activeSession) {
+        req.user = {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role === "instructor" ? "teacher" : user.role,
+        };
+      }
+    }
+  } catch {
+    // Ignore invalid optional token
+  }
+
+  return next();
+}

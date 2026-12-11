@@ -1,9 +1,26 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import CourseCatalog from "../components/CourseCatalog.jsx";
+import { getPlatformStats } from "../api/courses.js";
 import "./Home.css";
 
 function Home() {
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPlatformStats(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setStats(data);
+        }
+      })
+      .catch(() => {
+        // Leave stats null if unavailable
+      });
+    return () => controller.abort();
+  }, []);
   return (
     <div className="home-page">
       <Navbar />
@@ -77,6 +94,29 @@ function Home() {
           </div>
         </section>
 
+        {stats && (
+          <section className="home-stats" aria-label="Platforma statistikasi">
+            <div className="home-stats-inner">
+              <div className="home-stat-item">
+                <strong>{stats.totalCourses}</strong>
+                <span>Faol kurslar</span>
+              </div>
+              <div className="home-stat-item">
+                <strong>{stats.totalStudents}</strong>
+                <span>Talabalar</span>
+              </div>
+              <div className="home-stat-item">
+                <strong>{stats.totalInstructors}</strong>
+                <span>O‘qituvchilar</span>
+              </div>
+              <div className="home-stat-item">
+                <strong>{stats.totalEnrollments}</strong>
+                <span>Kursga yozilishlar</span>
+              </div>
+            </div>
+          </section>
+        )}
+
         <CourseCatalog />
 
         <section className="home-about" id="about">
@@ -126,8 +166,14 @@ function Home() {
           <Link className="navbar-logo" to="/">
             edu<span className="navbar-logo-dot" aria-hidden="true">.</span>
           </Link>
-          <p>O‘rganishni hayotingizning bir qismiga aylantiring.</p>
-          <span>© {new Date().getFullYear()} Edu</span>
+          <nav className="home-footer-links" aria-label="Footer navigatsiyasi">
+            <Link to="/courses">Kurslar</Link>
+            <a href="/#about">Biz haqimizda</a>
+            <a href="/#contact">Aloqa</a>
+            <Link to="/login">Kirish</Link>
+            <Link to="/create-account">Ro‘yxatdan o‘tish</Link>
+          </nav>
+          <span>© {new Date().getFullYear()} EduFlow</span>
         </div>
       </footer>
     </div>

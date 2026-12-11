@@ -7,6 +7,9 @@ import { courseCoverDirectory } from "./services/courseCoverStorage.js";
 import authRoutes from "./routes/authRoutes.js";
 import courseRoutes from "./routes/courseRoutes.js";
 import enrollmentRoutes from "./routes/enrollmentRoutes.js";
+import Course from "./models/Course.js";
+import Enrollment from "./models/Enrollment.js";
+import User from "./models/User.js";
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
@@ -36,6 +39,25 @@ app.use("/course-covers", express.static(courseCoverDirectory, {
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "edu-api" });
+});
+
+app.get("/api/stats", async (req, res, next) => {
+  try {
+    const [totalCourses, totalStudents, totalInstructors, totalEnrollments] = await Promise.all([
+      Course.countDocuments({ status: { $ne: "draft" } }),
+      User.countDocuments({ role: "student" }),
+      User.countDocuments({ role: { $in: ["teacher", "instructor"] } }),
+      Enrollment.countDocuments(),
+    ]);
+    res.json({
+      totalCourses,
+      totalStudents,
+      totalInstructors,
+      totalEnrollments,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use((req, res) => {

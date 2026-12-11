@@ -2,10 +2,11 @@ const apiBaseUrl = (
   import.meta.env.VITE_API_URL || "/api"
 ).replace(/\/+$/, "");
 
-async function requestCourseApi(path, signal) {
+async function requestCourseApi(path, signal, accessToken) {
   let response;
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, { signal });
+    response = await fetch(`${apiBaseUrl}${path}`, { signal, headers });
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") {
       throw error;
@@ -52,10 +53,37 @@ export async function getCourses(signal) {
   return data.courses;
 }
 
-export async function getCourse(courseId, signal) {
+export async function getCoursesCatalog(params = {}, signal) {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.category && params.category !== "all") query.set("category", params.category);
+  if (params.difficulty && params.difficulty !== "all") query.set("difficulty", params.difficulty);
+  if (params.sort) query.set("sort", params.sort);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const qs = query.toString();
+  const data = await requestCourseApi(`/courses${qs ? `?${qs}` : ""}`, signal);
+  if (!Array.isArray(data?.courses)) {
+    throw new Error("Server kurslar ro‘yxatini noto‘g‘ri yubordi.");
+  }
+
+  return {
+    courses: data.courses,
+    categories: Array.isArray(data.categories) ? data.categories : [],
+    pagination: data.pagination || { page: 1, limit: data.courses.length, total: data.courses.length, totalPages: 1 },
+  };
+}
+
+export async function getPlatformStats(signal) {
+  return requestCourseApi("/stats", signal);
+}
+
+export async function getCourse(courseId, signal, accessToken) {
   const data = await requestCourseApi(
     `/courses/${encodeURIComponent(courseId)}`,
     signal,
+    accessToken,
   );
   if (!data?.course) {
     throw new Error("Server kurs ma’lumotini noto‘g‘ri yubordi.");

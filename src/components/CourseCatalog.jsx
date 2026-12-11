@@ -19,6 +19,7 @@ export default function CourseCatalog({ showNavbar = false }) {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState("");
   const [sortBy, setSortBy] = useState("newest");
+  const [visibleCount, setVisibleCount] = useState(9);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [enrollmentError, setEnrollmentError] = useState("");
@@ -247,18 +248,31 @@ export default function CourseCatalog({ showNavbar = false }) {
 
       {!isLoading && !error && courses.length > 0 && (
         filteredCourses.length > 0 ? (
-          <div className="course-grid">
-            {filteredCourses.map((course) => (
-              <CourseCard
-                key={course._id || course.id}
-                course={course}
-                enrolled={
-                  enrollmentOwner === currentUserId
-                  && enrolledIds.has(String(course._id || course.id))
-                }
-              />
-            ))}
-          </div>
+          <>
+            <div className="course-grid">
+              {filteredCourses.slice(0, visibleCount).map((course) => (
+                <CourseCard
+                  key={course._id || course.id}
+                  course={course}
+                  enrolled={
+                    enrollmentOwner === currentUserId
+                    && enrolledIds.has(String(course._id || course.id))
+                  }
+                />
+              ))}
+            </div>
+            {filteredCourses.length > visibleCount && (
+              <div className="course-catalog-load-more">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setVisibleCount((prev) => prev + 9)}
+                >
+                  Yana yuklash ({filteredCourses.length - visibleCount} ta qoldi)
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="course-feedback">
             <p>Qidiruv mezonlariga mos kurs topilmadi.</p>

@@ -18,6 +18,23 @@ const lessonSchema = new mongoose.Schema({
     min: 1,
     max: 1440,
   },
+  videoUrl: {
+    type: String,
+    trim: true,
+    maxlength: 500,
+    default: "",
+  },
+  content: {
+    type: String,
+    trim: true,
+    maxlength: 10000,
+    default: "",
+  },
+  order: {
+    type: Number,
+    min: 0,
+    default: 0,
+  },
 });
 
 const moduleSchema = new mongoose.Schema({
@@ -82,6 +99,18 @@ const courseSchema = new mongoose.Schema(
       validate: {
         validator: (objectives) => objectives.length <= 12,
         message: "A course cannot contain more than 12 learning objectives.",
+      },
+    },
+    prerequisites: {
+      type: [{
+        type: String,
+        trim: true,
+        maxlength: 240,
+      }],
+      default: [],
+      validate: {
+        validator: (items) => items.length <= 12,
+        message: "A course cannot contain more than 12 prerequisites.",
       },
     },
     curriculum: {

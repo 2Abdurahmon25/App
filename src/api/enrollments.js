@@ -34,3 +34,15 @@ export async function getEnrollmentStatus(request, courseId) {
     enrollment: data.enrollment || null,
   };
 }
+
+export async function getStudentDashboard(request) {
+  return request("/enrollments/dashboard");
+}
+
+export async function toggleLessonProgress(request, courseId, lessonId) {
+  const data = await request(
+    `/enrollments/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`,
+    { method: "PATCH" },
+  );
+  return data.enrollment;
+}
