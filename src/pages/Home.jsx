@@ -28,22 +28,15 @@ function Home() {
         <section className="home-hero">
           <div className="home-hero-inner">
             <div className="home-hero-copy">
-              <h1>O‘rganishni hayotingizning bir qismiga aylantiring.</h1>
-              <p className="home-hero-description">
-                Foydali ko‘nikmalarni egallang, yangi g‘oyalarni kashf eting va
-                o‘z jadvalingizga mos ta’lim bilan maqsadlaringiz sari intiling.
-              </p>
+              <h1>O'zingizga mos yo'nalish tanlang va tekinga o'rganing</h1>
               <div className="home-hero-actions">
                 <Link className="btn btn-primary" to="/create-account">
-                  O‘rganishni boshlash
+                  Akkaunt yaratish
                 </Link>
                 <a className="btn btn-secondary" href="#courses">
                   Kurslarni ko‘rish
                 </a>
               </div>
-              <p className="home-note">
-                Keyingi qadamingiz bitta darsdan boshlanadi.
-              </p>
             </div>
 
             <div className="home-visual">
@@ -77,45 +70,9 @@ function Home() {
           </div>
         </section>
 
-        <section className="home-benefits" aria-label="Ta’limning afzalliklari">
-          <div className="home-benefits-inner">
-            <div className="home-benefit-item">
-              <h3>Qulay va moslashuvchan</h3>
-              <p>O‘zingizga ma’qul vaqt va sur’atda o‘rganing.</p>
-            </div>
-            <div className="home-benefit-item">
-              <h3>Keyingi qadamlar aniq</h3>
-              <p>Har bir kursda tartibli va tushunarli yo‘nalish.</p>
-            </div>
-            <div className="home-benefit-item">
-              <h3>Natijalaringiz ko‘z oldingizda</h3>
-              <p>Yozilgan kurslaringiz shaxsiy kabinetingizda jamlanadi.</p>
-            </div>
-          </div>
-        </section>
+        
 
-        {stats && (
-          <section className="home-stats" aria-label="Platforma statistikasi">
-            <div className="home-stats-inner">
-              <div className="home-stat-item">
-                <strong>{stats.totalCourses}</strong>
-                <span>Faol kurslar</span>
-              </div>
-              <div className="home-stat-item">
-                <strong>{stats.totalStudents}</strong>
-                <span>Talabalar</span>
-              </div>
-              <div className="home-stat-item">
-                <strong>{stats.totalInstructors}</strong>
-                <span>O‘qituvchilar</span>
-              </div>
-              <div className="home-stat-item">
-                <strong>{stats.totalEnrollments}</strong>
-                <span>Kursga yozilishlar</span>
-              </div>
-            </div>
-          </section>
-        )}
+        
 
         <CourseCatalog />
 

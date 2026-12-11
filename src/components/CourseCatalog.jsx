@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "./Navbar.jsx";
 import CourseCard from "./CourseCard.jsx";
+import DashboardSidebar from "./DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import { getCourses } from "../api/courses.js";
 import { getMyEnrollments } from "../api/enrollments.js";
@@ -147,11 +148,7 @@ export default function CourseCatalog({ showNavbar = false }) {
     >
       <div className="course-catalog-heading">
         <div>
-          <span className="course-catalog-eyebrow">O‘rganish uchun yangi yo‘nalish</span>
-          <h1 id="course-catalog-title">Kurslar kutubxonasi</h1>
-          <p className="course-catalog-subtitle">
-            Mutaxassislar tayyorlagan kurslardan o‘zingizga mosini toping.
-          </p>
+          <h1 id="course-catalog-title">Mavjud Kurslarni ko'rib chiqing...</h1>
         </div>
         {!isLoading && !error && (
           <p className="course-results-count" aria-live="polite">
@@ -292,7 +289,17 @@ export default function CourseCatalog({ showNavbar = false }) {
     </section>
   );
 
-  return showNavbar
-    ? <div className="course-catalog-page"><Navbar />{catalog}</div>
-    : catalog;
+  if (!showNavbar) return catalog;
+
+  const showDashboardSidebar =
+    user?.role === "teacher" || user?.role === "admin";
+
+  return showDashboardSidebar ? (
+    <div className="course-catalog-page">
+      <DashboardSidebar activeItem="explore" />
+      <main className="course-catalog-shell">{catalog}</main>
+    </div>
+  ) : (
+    <div className="course-catalog-page"><Navbar />{catalog}</div>
+  );
 }

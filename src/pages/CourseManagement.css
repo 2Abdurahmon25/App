@@ -6,7 +6,7 @@
 
 .course-management-main {
   width: min(1180px, 100%);
-  margin: 0 auto;
+  margin-left: 248px;
   padding: 46px 24px 80px;
 }
 
@@ -491,6 +491,10 @@
 }
 
 @media (max-width: 900px) {
+  .course-management-main {
+    margin-left: 222px;
+  }
+
   .course-management-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -506,6 +510,10 @@
 }
 
 @media (max-width: 620px) {
+  .course-management-main {
+    margin-left: 0;
+  }
+
   .course-management-main {
     padding: 30px 16px 54px;
   }

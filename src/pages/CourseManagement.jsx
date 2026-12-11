@@ -8,7 +8,7 @@ import {
   updateCourse,
 } from "../api/courses.js";
 import Button from "../components/Button.jsx";
-import Navbar from "../components/Navbar.jsx";
+import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import {
   getCourseCoverImage,
@@ -317,8 +317,8 @@ export default function CourseManagement() {
 
   return (
     <div className="course-management-page">
-      <Navbar />
-      <main className="course-management-main">
+      <DashboardSidebar activeItem="manage" />
+      <main className="course-management-main dashboard-main">
         <header className="course-management-heading">
           <div>
             <span className="course-management-eyebrow">O‘QITUVCHI ISH JOYI</span>
