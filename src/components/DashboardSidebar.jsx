@@ -8,8 +8,11 @@ const teacherNavigation = [
   { label: "Overview", to: "/teacher/dashboard", active: "overview", icon: "◫" },
   { label: "My Courses", to: "/manage/courses", active: "manage", icon: "▤" },
   { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
-  { label: "Assignments", to: "/manage/courses", active: "assignments", icon: "□" },
   { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
+];
+const adminNavigation = [
+  { label: "Overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
+  { label: "Manage Courses", to: "/manage/courses", active: "manage", icon: "▤" },
 ];
 
 function getInitials(name) {
@@ -45,7 +48,11 @@ export default function DashboardSidebar({ activeItem = "" }) {
   const displayName = user?.name || "Hisob egasi";
   const activeSection = location.hash.slice(1) || "overview";
   const isManager = user?.role === "teacher" || user?.role === "admin";
-  const visibleNavigation = isManager ? teacherNavigation : navigation;
+  const visibleNavigation = user?.role === "admin"
+    ? adminNavigation
+    : user?.role === "teacher"
+      ? teacherNavigation
+      : navigation;
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -81,7 +88,10 @@ export default function DashboardSidebar({ activeItem = "" }) {
         </Link>
 
         <p className="dashboard-nav-label">LEARNING SPACE</p>
-        <nav className="dashboard-nav" aria-label="Talaba navigatsiyasi">
+        <nav
+          className="dashboard-nav"
+          aria-label={isManager ? "Boshqaruv navigatsiyasi" : "Talaba navigatsiyasi"}
+        >
           {visibleNavigation.map((item) => item.to ? (
             <Link
               key={item.label}
@@ -107,7 +117,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
               <span>{item.label}</span>
             </Link>
           ))}
-          {(user?.role === "teacher" || user?.role === "admin") && (
+          {user?.role === "teacher" && (
             <Link
               className={`dashboard-nav-link ${activeItem === "manage" ? "is-active" : ""}`}
               to="/manage/courses"

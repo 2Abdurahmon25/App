@@ -13,7 +13,11 @@ export default function RoleDashboard() {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  if (user.role === "teacher" || user.role === "admin") {
+  if (user.role === "admin") {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  if (user.role === "teacher") {
     return <Navigate to="/teacher/dashboard" replace />;
   }
 
