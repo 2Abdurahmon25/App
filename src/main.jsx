@@ -15,6 +15,10 @@ import CourseDetail from "./pages/CourseDetail.jsx";
 import RequireAuth from "./routes/RequireAuth.jsx";
 import CourseCatalog from "./components/CourseCatalog.jsx";
 import CourseManagement from "./pages/CourseManagement.jsx";
+import RoleDashboard from "./pages/RoleDashboard.jsx";
+import TeacherDashboard from "./pages/Teacher/TeacherDashboard.jsx";
+import TeacherStudents from "./pages/Teacher/TeacherStudents.jsx";
+import TeacherAnalytics from "./pages/Teacher/TeacherAnalytics.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -34,7 +38,47 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             path="/dashboard"
             element={
               <RequireAuth>
+                <RoleDashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/student/dashboard"
+            element={
+              <RequireAuth roles={["student"]}>
                 <Dashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/dashboard"
+            element={
+              <RequireAuth roles={["teacher", "admin"]}>
+                <TeacherDashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/students"
+            element={
+              <RequireAuth roles={["teacher", "admin"]}>
+                <TeacherStudents />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/students/:studentId"
+            element={
+              <RequireAuth roles={["teacher", "admin"]}>
+                <TeacherStudents />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/analytics"
+            element={
+              <RequireAuth roles={["teacher", "admin"]}>
+                <TeacherAnalytics />
               </RequireAuth>
             }
           />

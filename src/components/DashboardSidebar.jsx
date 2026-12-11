@@ -4,6 +4,23 @@ import Button from "./Button.jsx";
 import useAuth from "../context/useAuth.js";
 import "../pages/Dashboard.css";
 
+const teacherNavigation = [
+  { label: "Overview", to: "/teacher/dashboard", active: "overview", icon: "◫" },
+  { label: "My Courses", to: "/manage/courses", active: "manage", icon: "▤" },
+  { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
+  { label: "Assignments", to: "/manage/courses", active: "assignments", icon: "□" },
+  { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
+];
+
+function getInitials(name) {
+  return String(name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join("") || "S";
+}
+
 const navigation = [
   { label: "Overview", section: "overview", icon: "◫" },
   { label: "My Courses", section: "courses", icon: "▤" },
@@ -18,15 +35,6 @@ const navigation = [
   { label: "Help & Support", section: "help", icon: "?" },
 ];
 
-function getInitials(name) {
-  return String(name || "")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join("") || "S";
-}
-
 export default function DashboardSidebar({ activeItem = "" }) {
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -36,6 +44,8 @@ export default function DashboardSidebar({ activeItem = "" }) {
   const [logoutError, setLogoutError] = useState("");
   const displayName = user?.name || "Hisob egasi";
   const activeSection = location.hash.slice(1) || "overview";
+  const isManager = user?.role === "teacher" || user?.role === "admin";
+  const visibleNavigation = isManager ? teacherNavigation : navigation;
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -72,7 +82,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
 
         <p className="dashboard-nav-label">LEARNING SPACE</p>
         <nav className="dashboard-nav" aria-label="Talaba navigatsiyasi">
-          {navigation.map((item) => item.to ? (
+          {visibleNavigation.map((item) => item.to ? (
             <Link
               key={item.label}
               className={`dashboard-nav-link ${activeItem === item.active ? "is-active" : ""}`}

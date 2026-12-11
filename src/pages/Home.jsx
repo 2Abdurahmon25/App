@@ -1,26 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import CourseCatalog from "../components/CourseCatalog.jsx";
-import { getPlatformStats } from "../api/courses.js";
 import "./Home.css";
 
 function Home() {
-  const [stats, setStats] = useState(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getPlatformStats(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setStats(data);
-        }
-      })
-      .catch(() => {
-        // Leave stats null if unavailable
-      });
-    return () => controller.abort();
-  }, []);
   return (
     <div className="home-page">
       <Navbar />
