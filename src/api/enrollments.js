@@ -39,10 +39,10 @@ export async function getStudentDashboard(request) {
   return request("/enrollments/dashboard");
 }
 
-export async function toggleLessonProgress(request, courseId, lessonId) {
+export async function toggleLessonProgress(request, courseId, lessonId, completed) {
   const data = await request(
     `/enrollments/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`,
-    { method: "PATCH" },
+    { method: "PATCH", body: { completed } },
   );
   return data.enrollment;
 }

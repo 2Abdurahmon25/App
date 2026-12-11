@@ -7,6 +7,7 @@ import { getCourse } from "../api/courses.js";
 import {
   enrollInCourse,
   getEnrollmentStatus,
+  toggleLessonProgress,
 } from "../api/enrollments.js";
 import {
   getCourseCoverImage,
@@ -63,10 +64,13 @@ export default function CourseDetail() {
     courseId: null,
     status: "idle",
     enrolled: false,
+    enrollment: null,
     error: "",
   });
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [enrollmentRetry, setEnrollmentRetry] = useState(0);
+  const [updatingLessonId, setUpdatingLessonId] = useState("");
+  const [progressError, setProgressError] = useState("");
 
   const currentResult = result.courseId === courseId
     ? result
@@ -111,6 +115,7 @@ export default function CourseDetail() {
       courseId,
       status: "loading",
       enrolled: false,
+      enrollment: null,
       error: "",
     });
 
@@ -121,6 +126,7 @@ export default function CourseDetail() {
             courseId,
             status: "ready",
             enrolled: data.enrolled,
+            enrollment: data.enrollment,
             error: "",
           });
         }
@@ -147,21 +153,24 @@ export default function CourseDetail() {
     setEnrollmentState((previous) => ({ ...previous, error: "" }));
 
     try {
-      await enrollInCourse(request, courseId);
+      const enrollment = await enrollInCourse(request, courseId);
       setEnrollmentState({
         courseId,
         status: "ready",
         enrolled: true,
+        enrollment,
         error: "",
       });
     } catch (requestError) {
       if (requestError.status === 409) {
         setEnrollmentState({
           courseId,
-          status: "ready",
-          enrolled: true,
+          status: "loading",
+          enrolled: false,
+          enrollment: null,
           error: "",
         });
+        setEnrollmentRetry((count) => count + 1);
       } else {
         setEnrollmentState((previous) => ({
           ...previous,
@@ -178,7 +187,7 @@ export default function CourseDetail() {
   const isStudent = user?.role === "student";
   const currentEnrollment = enrollmentState.courseId === courseId
     ? enrollmentState
-    : { status: "loading", enrolled: false, error: "" };
+    : { status: "loading", enrolled: false, enrollment: null, error: "" };
   const instructor = course ? getCourseInstructor(course) : "";
   const objectives = useMemo(
     () => course ? getCourseObjectives(course) : [],
@@ -189,6 +198,17 @@ export default function CourseDetail() {
     [course],
   );
   const lessonCount = course ? getCourseLessonCount(course) : null;
+  const allCourseLessonIds = new Set(
+    modules.flatMap((module) => module.lessons)
+      .filter((lesson) => typeof lesson === "object" && lesson?._id)
+      .map((lesson) => String(lesson._id)),
+  );
+  const completedLessonIds = new Set(
+    (currentEnrollment.enrollment?.completedLessons || [])
+      .map(String)
+      .filter((lessonId) => allCourseLessonIds.has(lessonId)),
+  );
+  const completedLessonCount = completedLessonIds.size;
   const courseFacts = course
     ? [
         lessonCount != null ? `${lessonCount} ta dars` : "",
@@ -198,6 +218,56 @@ export default function CourseDetail() {
         course.rating != null ? `★ ${course.rating}` : "",
       ].filter(Boolean)
     : [];
+
+  async function handleLessonProgress(lessonId, completed) {
+    if (!currentEnrollment.enrollment || updatingLessonId) return;
+
+    const previousEnrollment = currentEnrollment.enrollment;
+    const nextCompleted = new Set(
+      (previousEnrollment.completedLessons || [])
+        .map(String)
+        .filter((id) => allCourseLessonIds.has(id)),
+    );
+    if (completed) nextCompleted.add(String(lessonId));
+    else nextCompleted.delete(String(lessonId));
+
+    const total = modules.reduce((count, module) => count + module.lessons.length, 0);
+    const completedCount = nextCompleted.size;
+    const progressPercent = total
+      ? Math.round((completedCount / total) * 100)
+      : 0;
+    const optimisticEnrollment = {
+      ...previousEnrollment,
+      completedLessons: Array.from(nextCompleted),
+      progressPercent,
+      status: total > 0 && completedCount === total ? "completed" : "active",
+    };
+
+    setProgressError("");
+    setUpdatingLessonId(String(lessonId));
+    setEnrollmentState((previous) => ({
+      ...previous,
+      enrollment: optimisticEnrollment,
+    }));
+
+    try {
+      const enrollment = await toggleLessonProgress(
+        request,
+        courseId,
+        lessonId,
+        completed,
+      );
+      setEnrollmentState((previous) => ({ ...previous, enrollment }));
+    } catch (requestError) {
+      setEnrollmentState((previous) => ({
+        ...previous,
+        enrollment: previousEnrollment,
+      }));
+      setProgressError(requestError.message || "Dars holatini saqlab bo‘lmadi.");
+    } finally {
+      setUpdatingLessonId("");
+    }
+  }
 
   return (
     <div className="course-detail-page">
@@ -309,12 +379,33 @@ export default function CourseDetail() {
                                   ? lesson
                                   : lesson?.title;
                                 if (!title) return null;
+                                const lessonId = typeof lesson === "object" && lesson?._id
+                                  ? String(lesson._id)
+                                  : "";
+                                const isCompleted = lessonId
+                                  ? completedLessonIds.has(lessonId)
+                                  : false;
                                 return (
                                   <li key={`${title}-${lessonIndex}`}>
                                     <span>{title}</span>
                                     {lesson?.description && <p>{lesson.description}</p>}
                                     {lesson?.durationMinutes && (
                                       <small>{lesson.durationMinutes} daqiqa</small>
+                                    )}
+                                    {isStudent && currentEnrollment.enrolled && lessonId && (
+                                      <button
+                                        className="course-lesson-progress-button"
+                                        type="button"
+                                        aria-pressed={isCompleted}
+                                        disabled={Boolean(updatingLessonId)}
+                                        onClick={() => handleLessonProgress(lessonId, !isCompleted)}
+                                      >
+                                        {updatingLessonId === lessonId
+                                          ? "Saqlanmoqda…"
+                                          : isCompleted
+                                            ? "Bajarildi · bekor qilish"
+                                            : "Bajarildi deb belgilash"}
+                                      </button>
                                     )}
                                   </li>
                                 );
@@ -327,6 +418,15 @@ export default function CourseDetail() {
                   ) : (
                     <p className="course-detail-unavailable">
                       Darslar rejasi hozircha e’lon qilinmagan.
+                    </p>
+                  )}
+                  {progressError && (
+                    <p className="course-enrollment-error" role="alert">{progressError}</p>
+                  )}
+                  {isStudent && currentEnrollment.enrolled && lessonCount > 0 && (
+                    <p className="course-progress-summary">
+                      {completedLessonCount} / {lessonCount} dars bajarildi
+                      {" · "}{currentEnrollment.enrollment?.progressPercent ?? 0}%
                     </p>
                   )}
                 </section>

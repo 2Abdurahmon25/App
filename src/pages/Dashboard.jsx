@@ -4,7 +4,7 @@ import Button from "../components/Button.jsx";
 import CourseCard from "../components/CourseCard.jsx";
 import useAuth from "../context/useAuth.js";
 import { getCourses } from "../api/courses.js";
-import { getMyEnrollments } from "../api/enrollments.js";
+import { getStudentDashboard } from "../api/enrollments.js";
 import {
   getCourseCoverImage,
   getLocalizedCourseCategory,
@@ -15,14 +15,6 @@ const navigation = [
   { label: "Overview", section: "overview", icon: "◫" },
   { label: "My Courses", section: "courses", icon: "▤" },
   { label: "Explore Courses", to: "/courses", icon: "⌕" },
-  { label: "Assignments", section: "assignments", icon: "□" },
-  { label: "Schedule", section: "schedule", icon: "▦" },
-  { label: "Messages", section: "messages", icon: "✉" },
-  { label: "Grades", section: "grades", icon: "✓" },
-  { label: "Certificates", section: "certificates", icon: "◇" },
-  { label: "Resources", section: "resources", icon: "▧" },
-  { label: "Settings", section: "settings", icon: "⚙" },
-  { label: "Help & Support", section: "help", icon: "?" },
 ];
 const uzbekMonths = [
   "yanvar", "fevral", "mart", "aprel", "may", "iyun",
@@ -43,32 +35,11 @@ function formatEnrollmentDate(value) {
   return `${date.getDate()} ${uzbekMonths[date.getMonth()]}`;
 }
 
-function getWeeklyEnrollmentActivity(enrollments) {
-  const weekdays = ["Ya", "Du", "Se", "Cho", "Pa", "Ju", "Sha"];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const firstDay = new Date(today);
-  firstDay.setDate(today.getDate() - 6);
-  const activity = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(firstDay);
-    date.setDate(firstDay.getDate() + index);
-    return {
-      date,
-      label: weekdays[date.getDay()],
-      count: 0,
-    };
-  });
-
-  enrollments.forEach((enrollment) => {
-    const enrolledAt = new Date(enrollment.enrolledAt);
-    enrolledAt.setHours(0, 0, 0, 0);
-    const dayIndex = Math.round((enrolledAt - firstDay) / 86_400_000);
-    if (dayIndex >= 0 && dayIndex < activity.length) {
-      activity[dayIndex].count += 1;
-    }
-  });
-
-  return activity;
+function formatActivityDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("uz-UZ", { day: "numeric", month: "short" });
 }
 
 function EmptyState({ children }) {
@@ -81,6 +52,9 @@ export default function Dashboard() {
   const [enrollmentsState, setEnrollmentsState] = useState({
     status: user?.role === "student" ? "loading" : "idle",
     items: [],
+    stats: null,
+    weeklyActivity: [],
+    recentActivity: [],
     error: "",
   });
   const [coursesState, setCoursesState] = useState({
@@ -108,10 +82,20 @@ export default function Dashboard() {
     }
 
     let active = true;
-    getMyEnrollments(request)
-      .then((items) => {
+    getStudentDashboard(request)
+      .then((data) => {
         if (active) {
-          setEnrollmentsState({ status: "ready", items, error: "" });
+          if (!Array.isArray(data?.enrollments) || !data?.stats) {
+            throw new Error("Server talaba paneli ma’lumotlarini noto‘g‘ri yubordi.");
+          }
+          setEnrollmentsState({
+            status: "ready",
+            items: data.enrollments,
+            stats: data.stats,
+            weeklyActivity: Array.isArray(data.weeklyActivity) ? data.weeklyActivity : [],
+            recentActivity: Array.isArray(data.recentActivity) ? data.recentActivity : [],
+            error: "",
+          });
         }
       })
       .catch((requestError) => {
@@ -119,6 +103,9 @@ export default function Dashboard() {
           setEnrollmentsState({
             status: "error",
             items: [],
+            stats: null,
+            weeklyActivity: [],
+            recentActivity: [],
             error: requestError.message || "Kurslarni yuklab bo‘lmadi.",
           });
         }
@@ -188,13 +175,10 @@ export default function Dashboard() {
     ).slice(0, 3),
     [coursesState.items, enrolledCourseIds],
   );
-  const weeklyActivity = useMemo(
-    () => getWeeklyEnrollmentActivity(enrollments),
-    [enrollments],
-  );
+  const weeklyActivity = enrollmentsState.weeklyActivity;
   const highestDailyCount = Math.max(
     1,
-    ...weeklyActivity.map((day) => day.count),
+    ...weeklyActivity.map((day) => day.lessonsCompleted),
   );
   const displayName = user?.name || "Hisob egasi";
   const enrollmentStatus = isStudent
@@ -328,24 +312,29 @@ export default function Dashboard() {
             <article className="dashboard-stat-card">
               <span>Yozilgan kurslar</span>
               <strong>
-                {enrollmentStatus === "ready" ? enrollments.length : "—"}
+                {enrollmentStatus === "ready" ? enrollmentsState.stats.totalEnrolled : "—"}
               </strong>
-              <small>Faol yozilishlar</small>
+              <small>Jami yozilishlar</small>
             </article>
             <article className="dashboard-stat-card">
               <span>Tugatilgan kurslar</span>
-              <strong>—</strong>
-              <small>Natija kuzatuvi mavjud emas</small>
+              <strong>{enrollmentStatus === "ready" ? enrollmentsState.stats.completedCount : "—"}</strong>
+              <small>Haqiqiy yakunlangan darslar asosida</small>
             </article>
             <article className="dashboard-stat-card">
-              <span>O‘qish soatlari</span>
-              <strong>—</strong>
-              <small>Vaqt hisoblagichi mavjud emas</small>
-            </article>
-            <article className="dashboard-stat-card">
-              <span>Topshiriqlar</span>
-              <strong>—</strong>
-              <small>Topshiriq ma’lumotlari mavjud emas</small>
+              <span>Umumiy o‘zlashtirish</span>
+              <strong>
+                {enrollmentStatus === "ready" && enrollmentsState.stats.overallProgress != null
+                  ? `${enrollmentsState.stats.overallProgress}%`
+                  : "—"}
+              </strong>
+              <small>
+                {enrollmentStatus === "ready"
+                  ? enrollmentsState.stats.totalLessons > 0
+                    ? `${enrollmentsState.stats.totalCompletedLessons} / ${enrollmentsState.stats.totalLessons} dars`
+                    : "Kurslarda darslar mavjud emas"
+                  : "Ma’lumot yuklanmoqda"}
+              </small>
             </article>
           </section>
 
@@ -402,9 +391,19 @@ export default function Dashboard() {
                           <p>{enrolledAt ? `${enrolledAt} sanasida yozilgan` : "Faol yozilish"}</p>
                         </div>
                         <div className="dashboard-enrolled-progress">
-                          <span>Rivojlanish ma’lumoti yo‘q</span>
-                          <div aria-label="Kurs rivojlanishi kuzatilmaydi">
-                            <span />
+                          <span>
+                            {enrollment.totalLessons > 0
+                              ? `${enrollment.completedLessonsCount} / ${enrollment.totalLessons} dars · ${enrollment.progressPercent}%`
+                              : "Kurs darslari kiritilmagan"}
+                          </span>
+                          <div
+                            role="progressbar"
+                            aria-label={`${course.title} kursi bo‘yicha rivojlanish`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={enrollment.progressPercent}
+                          >
+                            <span style={{ width: `${enrollment.progressPercent}%` }} />
                           </div>
                         </div>
                         <Link
@@ -427,21 +426,23 @@ export default function Dashboard() {
                   <h2>O‘qish faolligi</h2>
                 </div>
                 <span className="dashboard-chart-legend">
-                  <i aria-hidden="true" /> Kursga yozilishlar
+                <i aria-hidden="true" /> Yakunlangan darslar
                 </span>
               </div>
               {enrollmentStatus === "loading" ? (
                 <p className="dashboard-panel-state" role="status">Faollik yuklanmoqda…</p>
+              ) : enrollmentStatus === "error" ? (
+                <p className="dashboard-panel-state">Faollikni yuklab bo‘lmadi.</p>
               ) : (
                 <>
-                  <div className="dashboard-chart" role="img" aria-label="So‘nggi yetti kundagi kursga yozilishlar">
+                  <div className="dashboard-chart" role="img" aria-label="So‘nggi yetti kundagi yakunlangan darslar">
                     {weeklyActivity.map((day) => (
-                      <div className="dashboard-chart-column" key={day.date.toISOString()}>
-                        <span className="dashboard-chart-count">{day.count || ""}</span>
+                      <div className="dashboard-chart-column" key={day.dateKey}>
+                        <span className="dashboard-chart-count">{day.lessonsCompleted || ""}</span>
                         <div className="dashboard-chart-track">
                           <span
-                            className={day.count ? "has-activity" : ""}
-                            style={{ height: `${day.count ? Math.max(12, (day.count / highestDailyCount) * 100) : 0}%` }}
+                            className={day.lessonsCompleted ? "has-activity" : ""}
+                            style={{ height: `${day.lessonsCompleted ? Math.max(12, (day.lessonsCompleted / highestDailyCount) * 100) : 0}%` }}
                           />
                         </div>
                         <span className="dashboard-chart-day">{day.label}</span>
@@ -449,8 +450,23 @@ export default function Dashboard() {
                     ))}
                   </div>
                   <p className="dashboard-chart-note">
-                    Ko‘rsatkich faqat kursga yozilgan sanalarni aks ettiradi; dars vaqti kuzatilmaydi.
+                    Ko‘rsatkich yakunlangan darslarni aks ettiradi. Bekor qilingan yakunlar tarixda qayta ochish sifatida ko‘rsatiladi.
                   </p>
+                  {enrollmentsState.recentActivity.length > 0 ? (
+                    <ul className="dashboard-recent-activity">
+                      {enrollmentsState.recentActivity.slice(0, 5).map((activity, index) => (
+                        <li key={`${activity.lessonId}-${activity.completedAt}-${index}`}>
+                          <span>
+                            {activity.action === "reopened" ? "Dars qayta ochildi" : "Dars yakunlandi"}
+                          </span>
+                          <strong>{activity.courseTitle}</strong>
+                          <time>{formatActivityDate(activity.completedAt)}</time>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="dashboard-chart-note">Hali dars faolligi qayd etilmagan.</p>
+                  )}
                 </>
               )}
             </section>
@@ -525,15 +541,15 @@ export default function Dashboard() {
             </div>
             <div className="dashboard-tools-grid">
               {[
-                ["messages", "Messages", "Xabarlar xizmati hozircha mavjud emas."],
-                ["grades", "Grades", "Baholash ma’lumotlari hali kiritilmagan."],
-                ["certificates", "Certificates", "Sertifikatlar hozircha mavjud emas."],
-                ["resources", "Resources", "O‘quv resurslari hali joylanmagan."],
-                ["settings", "Settings", "Hisob sozlamalari bu versiyada mavjud emas."],
-                ["help", "Help & Support", "Yordam bo‘limi uchun aloqa ma’lumoti sozlanmagan."],
-              ].map(([section, title, description]) => (
+                ["messages", "✉", "Messages", "Xabarlar xizmati hozircha mavjud emas."],
+                ["grades", "✓", "Grades", "Baholash ma’lumotlari hali kiritilmagan."],
+                ["certificates", "◇", "Certificates", "Sertifikatlar hozircha mavjud emas."],
+                ["resources", "▧", "Resources", "O‘quv resurslari hali joylanmagan."],
+                ["settings", "⚙", "Settings", "Hisob sozlamalari bu versiyada mavjud emas."],
+                ["help", "?", "Help & Support", "Yordam bo‘limi uchun aloqa ma’lumoti sozlanmagan."],
+              ].map(([section, icon, title, description]) => (
                 <article className="dashboard-tool-card" id={section} key={section}>
-                  <span aria-hidden="true">{navigation.find((item) => item.section === section)?.icon}</span>
+                  <span aria-hidden="true">{icon}</span>
                   <div>
                     <h3>{title}</h3>
                     <p>{description}</p>
