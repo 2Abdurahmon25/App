@@ -25,6 +25,7 @@ const studentBId = "64c000000000000000000002";
 const teacherId = "64c000000000000000000003";
 const courseAId = "64c000000000000000000010";
 const courseBId = "64c000000000000000000011";
+const draftCourseId = "64c000000000000000000012";
 const missingCourseId = "64c000000000000000000099";
 const familyId = "test-enrollment-session";
 
@@ -92,6 +93,14 @@ before(async () => {
     description: "Interfeys dizayni asoslari",
     category: "Dizayn",
     teacher: teacherId,
+  });
+  courses.set(draftCourseId, {
+    _id: draftCourseId,
+    title: "Draft course",
+    description: "Not available for enrollment.",
+    category: "Dasturlash",
+    teacher: teacherId,
+    status: "draft",
   });
 
   User.findById = (id) => ({
@@ -233,6 +242,21 @@ test("enrollment fails for invalid or nonexistent courses", async () => {
     { id: studentAId },
   );
   assert.equal(missingStatusRes.status, 404);
+});
+
+test("students cannot enroll in or check enrollment for unpublished drafts", async () => {
+  const enrollDraft = await request(`/api/enrollments/${draftCourseId}`, {
+    method: "POST",
+    id: studentAId,
+  });
+  assert.equal(enrollDraft.status, 404);
+
+  const checkDraftStatus = await request(
+    `/api/enrollments/${draftCourseId}/status`,
+    { id: studentAId },
+  );
+  assert.equal(checkDraftStatus.status, 404);
+  assert.equal(enrollments.length, 0);
 });
 
 test("student can enroll, status updates, duplicates are rejected, and students only see their own enrollments", async () => {

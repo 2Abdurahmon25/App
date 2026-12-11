@@ -11,6 +11,11 @@ const categoryTranslations = new Map([
   ["data & digital skills", "Ma’lumotlar va raqamli ko‘nikmalar"],
   ["learning & productivity", "Ta’lim va samaradorlik"],
 ]);
+const difficultyTranslations = new Map([
+  ["beginner", "Boshlang‘ich"],
+  ["intermediate", "O‘rta"],
+  ["advanced", "Yuqori"],
+]);
 
 export function getLocalizedCourseCategory(course) {
   const category =
@@ -20,4 +25,76 @@ export function getLocalizedCourseCategory(course) {
   }
 
   return categoryTranslations.get(category.toLocaleLowerCase()) || category;
+}
+
+export function getCourseDifficulty(course) {
+  const difficulty = course?.difficulty || course?.level;
+  if (typeof difficulty !== "string") return "";
+  const normalized = difficulty.trim();
+  return difficultyTranslations.get(normalized.toLocaleLowerCase()) || normalized;
+}
+
+export function getCourseLessonCount(course) {
+  if (Number.isFinite(course?.lessonCount)) return course.lessonCount;
+  if (Array.isArray(course?.lessons)) return course.lessons.length;
+  if (Array.isArray(course?.curriculum)) {
+    return course.curriculum.reduce(
+      (count, module) => count + (Array.isArray(module?.lessons) ? module.lessons.length : 0),
+      0,
+    );
+  }
+  return null;
+}
+
+export function getCourseDuration(course) {
+  if (typeof course?.duration === "string" && course.duration.trim()) {
+    return course.duration.trim();
+  }
+
+  const totalMinutes = Array.isArray(course?.curriculum)
+    ? course.curriculum.reduce(
+        (total, module) => total + (module?.lessons || []).reduce(
+          (minutes, lesson) => minutes + (Number(lesson?.durationMinutes) || 0),
+          0,
+        ),
+        0,
+      )
+    : Number(course?.durationMinutes) || 0;
+  if (!totalMinutes) return "";
+
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours && minutes) return `${hours} soat ${minutes} daqiqa`;
+  if (hours) return `${hours} soat`;
+  return `${minutes} daqiqa`;
+}
+
+export function getCourseCoverImage(course) {
+  if (typeof course?.coverImage === "string" && course.coverImage.trim()) {
+    const coverImage = course.coverImage.trim();
+    if (/^[\da-f-]{36}\.(jpg|png|webp)$/i.test(coverImage)) {
+      const apiBaseUrl = (
+        import.meta.env.VITE_API_URL || "/api"
+      ).replace(/\/+$/, "");
+      const serverBaseUrl = apiBaseUrl.replace(/\/api$/i, "");
+      return `${serverBaseUrl}/course-covers/${encodeURIComponent(coverImage)}`;
+    }
+    return coverImage;
+  }
+
+  const category = String(course?.category || "").toLocaleLowerCase();
+  if (/design|dizayn|ux/.test(category)) {
+    return "https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85";
+  }
+  if (/business|biznes|marketing/.test(category)) {
+    return "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=85";
+  }
+  if (/science|fan|math|matem|biology|kimyo/.test(category)) {
+    return "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1200&q=85";
+  }
+  if (/technology|texnolog|program|development|dasturlash|web/.test(category)) {
+    return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85";
+  }
+
+  return "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=85";
 }

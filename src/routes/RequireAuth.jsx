@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import useAuth from "../context/useAuth.js";
 
-export default function RequireAuth({ children }) {
+export default function RequireAuth({ children, roles }) {
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
@@ -15,6 +15,10 @@ export default function RequireAuth({ children }) {
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  if (roles && !roles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

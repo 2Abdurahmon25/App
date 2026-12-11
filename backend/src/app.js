@@ -3,9 +3,13 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
+import { courseCoverDirectory } from "./services/courseCoverStorage.js";
 import authRoutes from "./routes/authRoutes.js";
 import courseRoutes from "./routes/courseRoutes.js";
 import enrollmentRoutes from "./routes/enrollmentRoutes.js";
+import Course from "./models/Course.js";
+import Enrollment from "./models/Enrollment.js";
+import User from "./models/User.js";
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
@@ -23,9 +27,37 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+app.use("/course-covers", express.static(courseCoverDirectory, {
+  dotfiles: "deny",
+  index: false,
+  immutable: true,
+  maxAge: "1y",
+  setHeaders(res) {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+  },
+}));
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "edu-api" });
+});
+
+app.get("/api/stats", async (req, res, next) => {
+  try {
+    const [totalCourses, totalStudents, totalInstructors, totalEnrollments] = await Promise.all([
+      Course.countDocuments({ status: { $ne: "draft" } }),
+      User.countDocuments({ role: "student" }),
+      User.countDocuments({ role: { $in: ["teacher", "instructor"] } }),
+      Enrollment.countDocuments(),
+    ]);
+    res.json({
+      totalCourses,
+      totalStudents,
+      totalInstructors,
+      totalEnrollments,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use((req, res) => {
@@ -47,6 +79,10 @@ app.use((error, req, res, next) => {
 
   if (error?.type === "entity.too.large") {
     return res.status(413).json({ message: "So‘rov hajmi juda katta." });
+  }
+
+  if (error?.name === "CourseCoverValidationError") {
+    return res.status(400).json({ message: error.message });
   }
 
   console.error("Unhandled request error:", error);

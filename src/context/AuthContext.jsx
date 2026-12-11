@@ -28,7 +28,10 @@ async function readJson(response) {
 
 async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isFormData) {
+    headers["Content-Type"] = "application/json";
+  }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   let response;
@@ -37,7 +40,9 @@ async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
       method,
       headers,
       credentials: "include",
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined
+        ? { body: isFormData ? body : JSON.stringify(body) }
+        : {}),
     });
   } catch {
     throw new ApiError(apiUnavailableMessage, 0, "API_UNAVAILABLE");

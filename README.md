@@ -179,24 +179,30 @@ Content-Type: application/json
 
 ## Course API
 
-Courses are stored in MongoDB with a title, description, category, teacher reference, and timestamps. Category is optional and defaults to `General`. Course listing and detail reads are public. Creating, editing, and deleting courses require a bearer access token for a `teacher`; teachers can only edit or delete courses they own. The owner is assigned from the authenticated user and cannot be supplied in the request body.
+Courses are stored in MongoDB with a title, description, category, difficulty, cover filename, learning objectives, curriculum modules and lessons, publication status, instructor reference (`teacher`), and created/updated timestamps. Existing courses remain published by default; the course management screen creates new courses as drafts. Public catalog/detail requests exclude drafts. Teachers manage only their own courses, while administrators can manage any course and assign it to an instructor.
 
 All endpoints are prefixed with `/api/courses`:
 
 | Method and path | Authentication | Purpose |
 | --- | --- | --- |
-| `GET /` | Public | List courses, newest first |
-| `GET /:courseId` | Public | Read one course |
-| `POST /` | Teacher | Create a course |
-| `PUT /:courseId` | Owning teacher | Replace title and description |
-| `PATCH /:courseId` | Owning teacher | Update title and/or description |
-| `DELETE /:courseId` | Owning teacher | Delete a course |
+| `GET /` | Public | List published courses, newest first |
+| `GET /manage` | Teacher or admin | List courses the caller may manage |
+| `GET /manage/instructors` | Admin | List assignable teacher/instructor accounts |
+| `GET /:courseId` | Public | Read a published course |
+| `POST /` | Teacher or admin | Create a course; admins must provide `instructorId` |
+| `PUT /:courseId` | Owning teacher or admin | Replace required course title and description |
+| `PATCH /:courseId` | Owning teacher or admin | Update one or more course fields |
+| `DELETE /:courseId` | Owning teacher or admin | Delete a course and its stored cover |
 
-Course creation and replacement require `{ "title": "...", "description": "..." }`, and may include `"category": "..."`. Titles are limited to 120 characters, descriptions to 5,000, and categories to 60; title and description must be non-empty strings. Partial updates accept at least one of the fields. Invalid input or IDs return `400`; missing courses and courses owned by another teacher return `404`.
+Course input supports `title`, `description`, `category`, `difficulty` (`beginner`, `intermediate`, or `advanced`), `status` (`draft` or `published`), `learningObjectives`, and `curriculum`. Curriculum is an array of modules; each module has a title, optional description, and lessons with a title, optional description, and optional `durationMinutes`. Titles are limited to 120 characters, descriptions to 5,000, categories to 60, and the API also bounds the number and size of modules, lessons, and objectives. Teacher ownership is taken from the authenticated session; a teacher cannot select another owner.
+
+Course create/update requests may use JSON when no image is uploaded. To upload a cover, send `multipart/form-data` with the course fields and an optional `coverImage` file. The API accepts JPEG, PNG, and WebP files up to 5 MB, verifies the image signature, and stores them under generated names in `backend/uploads/course-covers`; MongoDB stores only the generated filename. Covers are served from `/course-covers/:filename`; Vite proxies this path to the API during local development. Deployments using local-disk uploads must provide a persistent volume for that directory.
+
+Invalid input or IDs return `400`; oversized image uploads return `413`; missing, draft, or unauthorized-to-manage courses return `404`. The React management page is available at `/manage/courses` for authenticated teachers and administrators.
 
 ## Enrollment system
 
-All course enrollments in EduFlow are free and require an authenticated `student` account. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments.
+All course enrollments in EduFlow are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.
 
 All endpoints are prefixed with `/api/enrollments` and require a valid bearer access token with the `student` role:
 
