@@ -376,6 +376,7 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     email: "verified@example.com",
     password: "examplepassword",
   });
+  assert.match(secondLogin.headers.get("set-cookie") || "", /Max-Age=\d+/i);
   const logoutCookie = cookieFrom(secondLogin);
   const secondLoginData = await readJson(secondLogin);
   const loggedOut = await post("/api/auth/logout", {}, logoutCookie);
@@ -386,6 +387,25 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     headers: { Authorization: `Bearer ${secondLoginData.accessToken}` },
   });
   assert.equal(loggedOutAccess.status, 401);
+});
+
+test("quick-account sessions persist across browser restarts and refresh rotations", async () => {
+  users.length = 0;
+  const response = await post("/api/auth/quick-account", {
+    name: "Quick Teacher",
+    email: "quick-teacher@example.com",
+    password: "examplepassword",
+    role: "teacher",
+  });
+
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get("set-cookie") || "", /Max-Age=\d+/i);
+  assert.equal(users[0].refreshTokens[0].rememberMe, true);
+
+  const originalCookie = cookieFrom(response);
+  const refreshed = await post("/api/auth/refresh", {}, originalCookie);
+  assert.equal(refreshed.status, 200);
+  assert.match(refreshed.headers.get("set-cookie") || "", /Max-Age=\d+/i);
 });
 
 test("password reset emails hashed, expiring, one-time tokens and changes the password", async () => {

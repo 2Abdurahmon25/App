@@ -496,14 +496,14 @@ export async function quickAccount(req, res, next) {
           tokenHash: hashToken(refreshToken),
           familyId,
           expiresAt: refreshExpiresAt,
-          rememberMe: false,
+          rememberMe: true,
           revokedAt: null,
           createdAt: now,
         },
       ],
     });
 
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, false);
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, true);
     return res.status(201).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -525,6 +525,8 @@ export async function login(req, res, next) {
   ) {
     return res.status(400).json({ message: "Yaroqli elektron pochta manzili va parol talab qilinadi." });
   }
+
+  const rememberMe = body.rememberMe !== false;
 
   try {
     const user = await User.findOne({ email: normalizeEmail(body.email) })
@@ -554,7 +556,7 @@ export async function login(req, res, next) {
             tokenHash: hashToken(refreshToken),
             familyId,
             expiresAt: refreshExpiresAt,
-            rememberMe: body.rememberMe === true,
+            rememberMe,
             revokedAt: null,
             createdAt: now,
           },
@@ -566,7 +568,7 @@ export async function login(req, res, next) {
       return next(new Error("Seansni yangilash tokenini yaratib bo‘lmadi."));
     }
 
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, body.rememberMe === true);
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, rememberMe);
     return res.status(200).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
