@@ -33,6 +33,7 @@ const studentId="64b100000000000000000002";
 const courseId="64b100000000000000000010";
 const quizId="64b100000000000000000020";
 const lessonId="64b100000000000000000030";
+const draftLessonId="64b100000000000000000031";
 const familyId="learning-test-family";
 const users=new Map();
 let server,baseUrl;
@@ -63,7 +64,10 @@ before(async()=>{
   createUser(studentId,"student");
   const course={
     _id:courseId,id:courseId,title:"Test Course",status:"published",teacher:teacherId,
-    curriculum:[{title:"Module",lessons:[{_id:lessonId,title:"Lesson",status:"published"}]}],
+    curriculum:[{title:"Module",lessons:[
+      {_id:lessonId,title:"Lesson",status:"published"},
+      {_id:draftLessonId,title:"Draft Lesson",status:"draft"},
+    ]}],
   };
   User.findById=(id)=>({select(){return this;},then(resolve,reject){Promise.resolve(users.get(String(id))||null).then(resolve,reject);}});
   Course.findOne=async(filter)=>{
@@ -202,6 +206,30 @@ test("quiz fetch protects answer keys and enforces enrollment",async()=>{
   assert.equal(data.quiz.questions[0].options[0].isCorrect,undefined);
 });
 
+test("students cannot access quizzes or learning tools attached to draft lessons",async()=>{
+  quiz.lesson=draftLessonId;
+  activeAttempt=null;
+
+  const quizzes=await request(`/api/learning/courses/${courseId}/quizzes`,{id:studentId});
+  assert.equal(quizzes.status,200);
+  assert.equal((await quizzes.json()).quizzes.length,0);
+
+  const quizDetail=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}`,{id:studentId});
+  assert.equal(quizDetail.status,404);
+  const start=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  assert.equal(start.status,404);
+  const submit=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(submit.status,404);
+
+  const discussion=await request(`/api/learning/courses/${courseId}/lessons/${draftLessonId}/discussions`,{id:studentId});
+  assert.equal(discussion.status,403);
+  const note=await request(`/api/learning/courses/${courseId}/lessons/${draftLessonId}/notes`,{method:"POST",id:studentId,body:{body:"private note"}});
+  assert.equal(note.status,403);
+  const bookmark=await request(`/api/learning/courses/${courseId}/lessons/${draftLessonId}/bookmark`,{method:"POST",id:studentId});
+  assert.equal(bookmark.status,403);
+  quiz.lesson=lessonId;
+});
+
 test("quiz submission is scored on the server and respects attempt limits",async()=>{
   submittedAttempts=[];
   activeAttempt=null;
@@ -337,6 +365,102 @@ test("student dashboard and quiz list reuse answer-key sanitization",async()=>{
   assert.equal(quizList.status,200);
   const quizData=await quizList.json();
   assert.equal(quizData.quizzes[0].questions[0].correctAnswerIndex,undefined);
+});
+
+test("quiz authoring rejects malformed correct-answer indexes and accepts valid indexes",async()=>{
+  const originalCreate=Quiz.create;
+  const saved=[];
+  Quiz.create=async(data)=>{
+    saved.push(data);
+    return {_id:"64b100000000000000000099",...data};
+  };
+  const endpoint=`/api/learning/courses/${courseId}/quizzes`;
+  const makeQuestion=(fields)=>({
+    title:"Validated quiz",
+    questions:[{text:"Choose",type:"single",options:["A","B"],correctAnswerIndex:0,...fields}],
+  });
+  try {
+    for (const invalidIndex of [-1,0.5,2,"1"]) {
+      const response=await request(endpoint,{
+        method:"POST",
+        id:teacherId,
+        body:makeQuestion({correctAnswerIndex:invalidIndex}),
+      });
+      assert.equal(response.status,400);
+    }
+
+    const invalidMultipleIndexes=[
+      [],
+      [0,0],
+      [0.5],
+      [-1],
+      [2],
+      [0,"1"],
+    ];
+    for (const correctAnswerIndexes of invalidMultipleIndexes) {
+      const response=await request(endpoint,{
+        method:"POST",
+        id:teacherId,
+        body:{
+          title:"Validated quiz",
+          questions:[{text:"Choose",type:"multiple",options:["A","B"],correctAnswerIndexes}],
+        },
+      });
+      assert.equal(response.status,400);
+    }
+
+    const valid=await request(endpoint,{
+      method:"POST",
+      id:teacherId,
+      body:{
+        title:"Validated quiz",
+        questions:[
+          {text:"Single",type:"single",options:["A","B"],correctAnswerIndex:1},
+          {text:"Multiple",type:"multiple",options:["A","B","C"],correctAnswerIndexes:[0,2]},
+        ],
+      },
+    });
+    assert.equal(valid.status,201);
+    assert.equal(saved.length,1);
+    assert.equal(saved[0].questions[0].options.filter((option)=>option.isCorrect).length,1);
+    assert.deepEqual(saved[0].questions[1].options.flatMap((option,index)=>option.isCorrect?[index]:[]),[0,2]);
+  } finally {
+    Quiz.create=originalCreate;
+  }
+});
+
+test("submission rejects malformed stored answer keys and empty multiple answers",async()=>{
+  submittedAttempts=[];
+  expiredAttempts=0;
+  activeAttempt=null;
+  quiz.allowRetry=true;
+  quiz.maxAttempts=2;
+  quiz.timeLimitMinutes=null;
+  quiz.questions=[{
+    text:"Broken",
+    type:"multiple",
+    points:1,
+    options:[{text:"A",isCorrect:false},{text:"B",isCorrect:false}],
+  }];
+  await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  const malformed=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[[]]}});
+  assert.equal(malformed.status,409);
+  assert.equal(activeAttempt.status,"active");
+
+  quiz.questions[0].options[0].isCorrect=true;
+  const empty=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[[]]}});
+  assert.equal(empty.status,400);
+  assert.equal(activeAttempt.status,"active");
+
+  quiz.questions=[{
+    _id:"64b100000000000000000041",
+    text:"One",
+    type:"single",
+    points:2,
+    explanation:"A one",
+    correctAnswerIndex:1,
+    options:[{text:"Wrong",isCorrect:false},{text:"Right",isCorrect:true}],
+  }];
 });
 
 test("allowRetry and maxAttempts are enforced server-side",async()=>{

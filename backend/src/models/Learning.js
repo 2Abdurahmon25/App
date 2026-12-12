@@ -43,6 +43,7 @@ const attemptSchema = new mongoose.Schema({
   passed: { type: Boolean, default: false },
   startedAt: { type: Date, default: Date.now },
   submissionStartedAt: { type: Date, default: null },
+  submissionLeaseId: { type: String, default: null },
   submittedAt: { type: Date, default: null },
   status: { type: String, enum: ["active", "submitted", "expired"], default: "submitted" },
 }, { timestamps: true, autoIndex: false });

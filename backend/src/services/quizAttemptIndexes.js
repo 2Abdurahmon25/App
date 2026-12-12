@@ -49,6 +49,7 @@ export async function ensureQuizAttemptIndexes(model = QuizAttempt) {
           status: "expired",
           submittedAt: now,
           submissionStartedAt: null,
+          submissionLeaseId: null,
         },
       },
     );
@@ -56,7 +57,7 @@ export async function ensureQuizAttemptIndexes(model = QuizAttempt) {
 
   await collection.updateMany(
     { status: "submitting" },
-    { $set: { status: "active", submissionStartedAt: null } },
+    { $set: { status: "active", submissionStartedAt: null, submissionLeaseId: null } },
   );
 
   const existingIndexes = await collection.indexes();
