@@ -4,7 +4,8 @@ import Navbar from "../components/Navbar.jsx";
 import useAuth from "../context/useAuth.js";
 import { getCourse } from "../api/courses.js";
 import {
-  createDiscussion, deleteNote, getDiscussions,
+  createDiscussion, deleteNote,   getDiscussions,
+  startQuiz,
   getNotes, getQuiz, saveNote, submitQuiz, toggleBookmark,
 } from "../api/learning.js";
 import "./LearningWorkspace.css";
@@ -61,7 +62,10 @@ export default function LearningWorkspace() {
   useEffect(()=> {
     if (!quizId) return undefined;
     let active=true;
-    getQuiz(request,courseId,quizId).then((data)=>{
+    Promise.all([
+      getQuiz(request,courseId,quizId),
+      startQuiz(request,courseId,quizId),
+    ]).then(([data])=>{
       if (active) { setQuiz(data.quiz); setAnswers(data.quiz.questions.map(()=>null)); }
     }).catch((requestError)=>active && setError(requestError.message));
     return ()=>{ active=false; };

@@ -10,6 +10,12 @@ export function getQuiz(request, courseId, quizId) {
   return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}`);
 }
 
+export function startQuiz(request, courseId, quizId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}/start`, {
+    method:"POST",
+  });
+}
+
 export function submitQuiz(request, courseId, quizId, answers) {
   return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}/attempts`, {
     method:"POST",

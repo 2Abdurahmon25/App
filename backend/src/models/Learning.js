@@ -43,8 +43,15 @@ const attemptSchema = new mongoose.Schema({
   passed: { type: Boolean, default: false },
   startedAt: { type: Date, default: Date.now },
   submittedAt: { type: Date, default: null },
-  status: { type: String, enum: ["active", "submitted", "expired"], default: "submitted" },
+  status: { type: String, enum: ["active", "submitting", "submitted", "expired"], default: "submitted" },
 }, { timestamps: true });
+attemptSchema.index(
+  { student: 1, quiz: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ["active", "submitting"] } },
+  },
+);
 
 const announcementSchema = new mongoose.Schema({
   course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: true, index: true },

@@ -205,14 +205,64 @@ export async function getStudentQuiz(req, res, next) {
     if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
     const [attempts, activeAttempt] = await Promise.all([
       QuizAttempt.find({ quiz:quiz._id, student:req.user.id, status:"submitted" }).sort({ submittedAt:-1 }),
-      QuizAttempt.findOne({ quiz:quiz._id, student:req.user.id, status:"active" }),
+      QuizAttempt.findOne({
+        quiz:quiz._id,
+        student:req.user.id,
+        status:{ $in:["active","submitting"] },
+      }),
     ]);
     const submittedCount = attempts.length;
     if (submittedCount >= quiz.maxAttempts || (!quiz.allowRetry && submittedCount > 0)) {
       return res.status(409).json({ message:"Bu quiz uchun boshqa urinish mumkin emas." });
     }
-    if (!activeAttempt) {
-      await QuizAttempt.create({
+    return res.json({
+      quiz:publicQuiz(quiz),
+      attempts,
+      activeAttempt:activeAttempt ? {
+        id:activeAttempt._id,
+        startedAt:activeAttempt.startedAt,
+        status:activeAttempt.status,
+      } : null,
+    });
+  } catch (error) { return next(error); }
+}
+
+export async function startQuiz(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
+    if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+
+    const submittedCount = await QuizAttempt.countDocuments({
+      quiz:quiz._id,
+      student:req.user.id,
+      status:"submitted",
+    });
+    if (submittedCount >= quiz.maxAttempts) {
+      return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
+    }
+    if (!quiz.allowRetry && submittedCount > 0) {
+      return res.status(409).json({ message:"Bu quiz qayta topshirishga ruxsat bermaydi." });
+    }
+
+    const existing = await QuizAttempt.findOne({
+      quiz:quiz._id,
+      student:req.user.id,
+      status:{ $in:["active","submitting"] },
+    });
+    if (existing) {
+      return res.status(existing.status === "submitting" ? 409 : 200).json({
+        activeAttempt:{
+          id:existing._id,
+          startedAt:existing.startedAt,
+          status:existing.status,
+        },
+      });
+    }
+
+    try {
+      const attempt = await QuizAttempt.create({
         quiz:quiz._id,
         course:quiz.course,
         student:req.user.id,
@@ -222,8 +272,33 @@ export async function getStudentQuiz(req, res, next) {
         answers:[],
         results:[],
       });
+      return res.status(201).json({
+        activeAttempt:{
+          id:attempt._id,
+          startedAt:attempt.startedAt,
+          status:"active",
+        },
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        const concurrentAttempt = await QuizAttempt.findOne({
+          quiz:quiz._id,
+          student:req.user.id,
+          status:{ $in:["active","submitting"] },
+        });
+        if (concurrentAttempt) {
+          return res.status(409).json({
+            message:"Bu quiz uchun faol urinish allaqachon mavjud.",
+            activeAttempt:{
+              id:concurrentAttempt._id,
+              startedAt:concurrentAttempt.startedAt,
+              status:concurrentAttempt.status,
+            },
+          });
+        }
+      }
+      throw error;
     }
-    return res.json({ quiz:publicQuiz(quiz), attempts });
   } catch (error) { return next(error); }
 }
 
@@ -233,32 +308,53 @@ export async function submitQuiz(req, res, next) {
     if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
     const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
     if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+
+    const activeAttempt = await QuizAttempt.findOneAndUpdate(
+      {
+        _id:{ $exists:true },
+        quiz:quiz._id,
+        student:req.user.id,
+        status:"active",
+      },
+      { $set:{ status:"submitting" } },
+      { new:true, runValidators:true },
+    );
+    if (!activeAttempt) {
+      return res.status(409).json({ message:"Avval quizni boshlang yoki faol urinish allaqachon ishlatilmoqda." });
+    }
+
+    const releaseToActive = async () => QuizAttempt.findOneAndUpdate(
+      { _id:activeAttempt._id, status:"submitting" },
+      { $set:{ status:"active" } },
+      { new:true },
+    );
+
     const submittedAttempts = await QuizAttempt.countDocuments({
       quiz:quiz._id,
       student:req.user.id,
       status:"submitted",
     });
-    if (submittedAttempts >= quiz.maxAttempts) return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
-    if (!quiz.allowRetry && submittedAttempts > 0) return res.status(409).json({ message:"Bu quiz qayta topshirishga ruxsat bermaydi." });
-    if (!Array.isArray(req.body?.answers) || req.body.answers.length !== quiz.questions.length) return res.status(400).json({ message:"Barcha savollarga javob berilishi kerak." });
-    let activeAttempt = null;
-    if (typeof QuizAttempt.findOne === "function") {
-      activeAttempt = await QuizAttempt.findOne({
-        quiz:quiz._id,
-        student:req.user.id,
-        status:"active",
-      });
+    if (submittedAttempts >= quiz.maxAttempts) {
+      await releaseToActive();
+      return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
     }
-    const startedAt = activeAttempt?.startedAt ? new Date(activeAttempt.startedAt) : new Date();
+    if (!quiz.allowRetry && submittedAttempts > 0) {
+      await releaseToActive();
+      return res.status(409).json({ message:"Bu quiz qayta topshirishga ruxsat bermaydi." });
+    }
+    if (!Array.isArray(req.body?.answers) || req.body.answers.length !== quiz.questions.length) {
+      await releaseToActive();
+      return res.status(400).json({ message:"Barcha savollarga javob berilishi kerak." });
+    }
+
+    const startedAt = activeAttempt.startedAt ? new Date(activeAttempt.startedAt) : new Date();
     if (quiz.timeLimitMinutes) {
       const elapsedMinutes = (Date.now() - startedAt.getTime()) / 60000;
       if (elapsedMinutes > quiz.timeLimitMinutes) {
-        if (activeAttempt && typeof QuizAttempt.findOneAndUpdate === "function") {
-          await QuizAttempt.findOneAndUpdate(
-            { _id:activeAttempt._id },
-            { status:"expired", submittedAt:new Date() },
-          );
-        }
+        await QuizAttempt.findOneAndUpdate(
+          { _id:activeAttempt._id, status:"submitting" },
+          { $set:{ status:"expired", submittedAt:new Date() } },
+        );
         return res.status(410).json({ message:"Quizning vaqt limiti tugadi." });
       }
     }
@@ -266,14 +362,17 @@ export async function submitQuiz(req, res, next) {
       const answer = req.body.answers[index];
       if (question.type === "single") {
         if (!Number.isInteger(answer) || answer < 0 || answer >= question.options.length) {
+          await releaseToActive();
           return res.status(400).json({ message:"Bitta javob variantlari noto‘g‘ri." });
         }
       } else if (question.type === "boolean") {
         if (typeof answer !== "boolean") {
+          await releaseToActive();
           return res.status(400).json({ message:"Rost/yolg‘on javobi noto‘g‘ri." });
         }
       } else {
         if (!Array.isArray(answer) || answer.some((value) => !Number.isInteger(value) || value < 0 || value >= question.options.length) || new Set(answer).size !== answer.length) {
+          await releaseToActive();
           return res.status(400).json({ message:"Ko‘p javob variantlari noto‘g‘ri." });
         }
       }
@@ -301,17 +400,12 @@ export async function submitQuiz(req, res, next) {
       results, earnedPoints:earned, totalPoints:total, score, passed:score >= quiz.passingScore,
       startedAt, submittedAt:new Date(), status:"submitted",
     };
-    let attempt;
-    if (activeAttempt && typeof QuizAttempt.findOneAndUpdate === "function") {
-      attempt = await QuizAttempt.findOneAndUpdate(
-        { _id:activeAttempt._id, student:req.user.id, status:"active" },
-        { $set:attemptData },
-        { new:true, runValidators:true },
-      );
-    }
-    if (!attempt) {
-      attempt = await QuizAttempt.create(attemptData);
-    }
+    const attempt = await QuizAttempt.findOneAndUpdate(
+      { _id:activeAttempt._id, student:req.user.id, status:"submitting" },
+      { $set:attemptData },
+      { new:true, runValidators:true },
+    );
+    if (!attempt) return res.status(409).json({ message:"Aktiv urinish topshirilishi bilan bog‘liq konflikt yuz berdi." });
     return res.status(201).json({ attempt });
   } catch (error) { return next(error); }
 }
