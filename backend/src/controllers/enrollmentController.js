@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import { Announcement, LessonBookmark, Quiz, QuizAttempt } from "../models/Learning.js";
+import { publicQuiz } from "../services/learningSanitizers.js";
 
 function isValidCourseId(courseId) {
   return mongoose.isObjectIdOrHexString(courseId);
@@ -298,7 +299,7 @@ export async function getStudentDashboard(req, res, next) {
     if (mongoose.connection.readyState === 1) {
       learningData = await Promise.all([
         Quiz.find({ course:{ $in:courseIds }, status:"published" }).populate("course","title").sort({ updatedAt:-1 }).limit(12),
-        QuizAttempt.find({ student:req.user.id }).populate("quiz","title passingScore").populate("course","title").sort({ submittedAt:-1 }).limit(8),
+        QuizAttempt.find({ student:req.user.id, status:"submitted" }).populate("quiz","title passingScore").populate("course","title").sort({ submittedAt:-1 }).limit(8),
         Announcement.find({ course:{ $in:courseIds } }).populate("course","title").populate("teacher","name").sort({ pinned:-1, createdAt:-1 }).limit(8),
         LessonBookmark.find({ student:req.user.id }).populate("course","title coverImage").sort({ updatedAt:-1 }).limit(12),
       ]);
@@ -317,7 +318,7 @@ export async function getStudentDashboard(req, res, next) {
       weeklyActivity: days,
       recentActivity: recentActivity.slice(0, 8),
       enrollments: normalizedEnrollments,
-      availableQuizzes,
+      availableQuizzes: availableQuizzes.map(publicQuiz),
       recentQuizResults:recentAttempts,
       recentAnnouncements:announcements,
       bookmarkedLessons:bookmarks,

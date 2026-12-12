@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
+import { publicQuiz } from "../services/learningSanitizers.js";
 import {
   Announcement,
   Discussion,
@@ -49,19 +50,7 @@ function findLesson(course, lessonId) {
   return null;
 }
 
-function publicQuiz(quiz) {
-  const value = typeof quiz.toObject === "function" ? quiz.toObject() : { ...quiz };
-  value.questions = (value.questions || []).map((question) => {
-    const safe = { ...question };
-    delete safe.correctAnswerIndex;
-    delete safe.correctBooleanAnswer;
-    if (Array.isArray(safe.options)) {
-      safe.options = safe.options.map(({ text, _id }) => ({ text, _id }));
-    }
-    return safe;
-  });
-  return value;
-}
+export { publicQuiz };
 
 // PATCH /api/learning/courses/:courseId/lessons/:lessonId
 export async function updateLesson(req, res, next) {
@@ -135,6 +124,12 @@ export async function saveQuiz(req, res, next) {
     const maxAttempts = Number(req.body.maxAttempts ?? 3);
     if (!Number.isInteger(passingScore) || passingScore < 0 || passingScore > 100) return res.status(400).json({ message: "O‘tish balli noto‘g‘ri." });
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) return res.status(400).json({ message: "Urinishlar soni noto‘g‘ri." });
+    if (req.body.timeLimitMinutes != null && req.body.timeLimitMinutes !== "") {
+      const timeLimitMinutes = Number(req.body.timeLimitMinutes);
+      if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 1 || timeLimitMinutes > 1440) {
+        return res.status(400).json({ message: "Vaqt limiti 1 dan 1440 daqiqagacha bo‘lishi kerak." });
+      }
+    }
     const status = req.body.status === "published" ? "published" : "draft";
     const lessonId = req.body.lesson ? String(req.body.lesson) : null;
     if (lessonId && !findLesson(course, lessonId)) return res.status(400).json({ message: "Dars topilmadi." });
@@ -197,7 +192,7 @@ export async function listStudentQuizzes(req, res, next) {
     if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
     const quizzes = await Quiz.find({ course:access.course._id, status:"published" }).sort({ createdAt:-1 });
     const quizIds = quizzes.map((quiz) => quiz._id);
-    const attempts = await QuizAttempt.find({ student:req.user.id, quiz:{ $in:quizIds } }).sort({ submittedAt:-1 });
+    const attempts = await QuizAttempt.find({ student:req.user.id, quiz:{ $in:quizIds }, status:"submitted" }).sort({ submittedAt:-1 });
     return res.json({ quizzes:quizzes.map(publicQuiz), attempts });
   } catch (error) { return next(error); }
 }
@@ -208,7 +203,26 @@ export async function getStudentQuiz(req, res, next) {
     if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
     const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
     if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
-    const attempts = await QuizAttempt.find({ quiz:quiz._id, student:req.user.id }).sort({ submittedAt:-1 });
+    const [attempts, activeAttempt] = await Promise.all([
+      QuizAttempt.find({ quiz:quiz._id, student:req.user.id, status:"submitted" }).sort({ submittedAt:-1 }),
+      QuizAttempt.findOne({ quiz:quiz._id, student:req.user.id, status:"active" }),
+    ]);
+    const submittedCount = attempts.length;
+    if (submittedCount >= quiz.maxAttempts || (!quiz.allowRetry && submittedCount > 0)) {
+      return res.status(409).json({ message:"Bu quiz uchun boshqa urinish mumkin emas." });
+    }
+    if (!activeAttempt) {
+      await QuizAttempt.create({
+        quiz:quiz._id,
+        course:quiz.course,
+        student:req.user.id,
+        startedAt:new Date(),
+        submittedAt:null,
+        status:"active",
+        answers:[],
+        results:[],
+      });
+    }
     return res.json({ quiz:publicQuiz(quiz), attempts });
   } catch (error) { return next(error); }
 }
@@ -219,20 +233,62 @@ export async function submitQuiz(req, res, next) {
     if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
     const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
     if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
-    const previous = await QuizAttempt.countDocuments({ quiz:quiz._id, student:req.user.id });
-    if (previous >= quiz.maxAttempts) return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
+    const submittedAttempts = await QuizAttempt.countDocuments({
+      quiz:quiz._id,
+      student:req.user.id,
+      status:"submitted",
+    });
+    if (submittedAttempts >= quiz.maxAttempts) return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
+    if (!quiz.allowRetry && submittedAttempts > 0) return res.status(409).json({ message:"Bu quiz qayta topshirishga ruxsat bermaydi." });
     if (!Array.isArray(req.body?.answers) || req.body.answers.length !== quiz.questions.length) return res.status(400).json({ message:"Barcha savollarga javob berilishi kerak." });
+    let activeAttempt = null;
+    if (typeof QuizAttempt.findOne === "function") {
+      activeAttempt = await QuizAttempt.findOne({
+        quiz:quiz._id,
+        student:req.user.id,
+        status:"active",
+      });
+    }
+    const startedAt = activeAttempt?.startedAt ? new Date(activeAttempt.startedAt) : new Date();
+    if (quiz.timeLimitMinutes) {
+      const elapsedMinutes = (Date.now() - startedAt.getTime()) / 60000;
+      if (elapsedMinutes > quiz.timeLimitMinutes) {
+        if (activeAttempt && typeof QuizAttempt.findOneAndUpdate === "function") {
+          await QuizAttempt.findOneAndUpdate(
+            { _id:activeAttempt._id },
+            { status:"expired", submittedAt:new Date() },
+          );
+        }
+        return res.status(410).json({ message:"Quizning vaqt limiti tugadi." });
+      }
+    }
+    for (const [index, question] of quiz.questions.entries()) {
+      const answer = req.body.answers[index];
+      if (question.type === "single") {
+        if (!Number.isInteger(answer) || answer < 0 || answer >= question.options.length) {
+          return res.status(400).json({ message:"Bitta javob variantlari noto‘g‘ri." });
+        }
+      } else if (question.type === "boolean") {
+        if (typeof answer !== "boolean") {
+          return res.status(400).json({ message:"Rost/yolg‘on javobi noto‘g‘ri." });
+        }
+      } else {
+        if (!Array.isArray(answer) || answer.some((value) => !Number.isInteger(value) || value < 0 || value >= question.options.length) || new Set(answer).size !== answer.length) {
+          return res.status(400).json({ message:"Ko‘p javob variantlari noto‘g‘ri." });
+        }
+      }
+    }
     let earned = 0, total = 0;
     const results = quiz.questions.map((question, index) => {
       total += question.points;
       let correct;
       const answer = req.body.answers[index];
       if (question.type === "single") {
-        correct = Number(answer) === question.correctAnswerIndex;
+        correct = answer === question.correctAnswerIndex;
       } else if (question.type === "boolean") {
         correct = typeof answer === "boolean" && answer === question.correctBooleanAnswer;
       } else {
-        const selected = Array.isArray(answer) ? answer.map(Number).sort((a,b)=>a-b) : [];
+        const selected = [...answer].sort((a,b)=>a-b);
         const expected = question.options.map((option, optionIndex)=>option.isCorrect ? optionIndex : null).filter((value)=>value!==null).sort((a,b)=>a-b);
         correct = selected.length === expected.length && selected.every((value, position)=>value===expected[position]);
       }
@@ -240,10 +296,22 @@ export async function submitQuiz(req, res, next) {
       return { questionId:question._id, correct, answer, explanation:question.explanation, correctAnswer: question.type==="multiple" ? question.options.map((option,index)=>option.isCorrect?index:null).filter(v=>v!==null) : question.type==="boolean" ? question.correctBooleanAnswer : question.correctAnswerIndex };
     });
     const score = total ? Math.round((earned / total) * 100) : 0;
-    const attempt = await QuizAttempt.create({
+    const attemptData = {
       quiz:quiz._id, course:quiz.course, student:req.user.id, answers:req.body.answers,
       results, earnedPoints:earned, totalPoints:total, score, passed:score >= quiz.passingScore,
-    });
+      startedAt, submittedAt:new Date(), status:"submitted",
+    };
+    let attempt;
+    if (activeAttempt && typeof QuizAttempt.findOneAndUpdate === "function") {
+      attempt = await QuizAttempt.findOneAndUpdate(
+        { _id:activeAttempt._id, student:req.user.id, status:"active" },
+        { $set:attemptData },
+        { new:true, runValidators:true },
+      );
+    }
+    if (!attempt) {
+      attempt = await QuizAttempt.create(attemptData);
+    }
     return res.status(201).json({ attempt });
   } catch (error) { return next(error); }
 }
@@ -255,7 +323,7 @@ export async function quizAnalytics(req, res, next) {
     const quizzes = await Quiz.find({ course:course._id }).sort({ createdAt:-1 });
     const report = [];
     for (const quiz of quizzes) {
-      const attempts = await QuizAttempt.find({ quiz:quiz._id }).populate("student","name email").sort({ submittedAt:-1 });
+      const attempts = await QuizAttempt.find({ quiz:quiz._id, status:"submitted" }).populate("student","name email").sort({ submittedAt:-1 });
       const studentIds = new Set(attempts.map((attempt)=>String(attempt.student?._id || attempt.student)));
       report.push({
         quiz:{ id:quiz._id,title:quiz.title,status:quiz.status },

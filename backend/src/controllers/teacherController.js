@@ -155,23 +155,26 @@ export async function getTeacherStudents(req, res, next) {
     }
     if (["active", "completed"].includes(status)) enrollmentFilter.status = status;
 
-    let enrollments = await Enrollment.find(enrollmentFilter)
-      .populate("student", "name email")
-      .populate("course", "title")
-      .sort({ enrolledAt: -1 });
-
     if (search) {
       const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const regex = new RegExp(escaped, "i");
-      enrollments = enrollments.filter((entry) =>
-        regex.test(entry.student?.name || "") ||
-        regex.test(entry.student?.email || ""),
-      );
+      const matchingStudents = await User.find({
+        role: "student",
+        $or: [{ name: regex }, { email: regex }],
+      }).select("_id");
+      enrollmentFilter.student = {
+        $in: matchingStudents.map((student) => student._id),
+      };
     }
 
-    const total = enrollments.length;
+    const total = await Enrollment.countDocuments(enrollmentFilter);
     const start = (page - 1) * limit;
-    const pageItems = enrollments.slice(start, start + limit);
+    const pageItems = await Enrollment.find(enrollmentFilter)
+      .populate("student", "name email")
+      .populate("course", "title")
+      .sort({ enrolledAt: -1 })
+      .skip(start)
+      .limit(limit);
     const students = pageItems.map((entry) => ({
       enrollmentId: entry._id,
       studentId: entry.student?._id,

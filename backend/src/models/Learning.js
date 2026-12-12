@@ -41,7 +41,9 @@ const attemptSchema = new mongoose.Schema({
   earnedPoints: { type: Number, min: 0, default: 0 },
   totalPoints: { type: Number, min: 0, default: 0 },
   passed: { type: Boolean, default: false },
-  submittedAt: { type: Date, default: Date.now },
+  startedAt: { type: Date, default: Date.now },
+  submittedAt: { type: Date, default: null },
+  status: { type: String, enum: ["active", "submitted", "expired"], default: "submitted" },
 }, { timestamps: true });
 
 const announcementSchema = new mongoose.Schema({

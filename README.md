@@ -241,6 +241,8 @@ The learning API is available below `/api/learning`. Teacher and admin routes re
 
 Quiz answer keys are stored in MongoDB but omitted from normal quiz responses. Submission scores and pass/fail results are calculated by the server. Attempt limits, retry settings, published-state checks, course enrollment, and course ownership are enforced on the API.
 
+Quiz attempt restrictions are server-authoritative. Opening a quiz creates a server-tracked active attempt, submissions are counted only after successful server processing, `allowRetry` and `maxAttempts` are checked before submission, and an optional `timeLimitMinutes` is checked against the server start time rather than the browser timer. Expired attempts return `410`; exhausted or retry-disabled attempts return `409`. Answer keys and `isCorrect` flags are omitted from public quiz and student-dashboard responses.
+
 ## Enrollment system
 
 All course enrollments in EduFlow are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.

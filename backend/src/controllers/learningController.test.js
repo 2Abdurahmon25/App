@@ -8,21 +8,27 @@ process.env.NODE_ENV = "test";
 
 const [
   { default: app },
+  { default: mongoose },
   { default: Course },
   { default: Enrollment },
   { default: User },
-  { Quiz, QuizAttempt },
+  { Announcement, LessonBookmark, Quiz, QuizAttempt },
+  { getTeacherStudents },
   { signAccessToken },
 ] = await Promise.all([
   import("../app.js"),
+  import("mongoose"),
   import("../models/Course.js"),
   import("../models/Enrollment.js"),
   import("../models/User.js"),
   import("../models/Learning.js"),
+  import("./teacherController.js"),
   import("../config/auth.js"),
 ]);
 
 const teacherId="64b100000000000000000001";
+const secondTeacherId="64b100000000000000000009";
+const adminId="64b100000000000000000008";
 const studentId="64b100000000000000000002";
 const courseId="64b100000000000000000010";
 const quizId="64b100000000000000000020";
@@ -30,6 +36,9 @@ const lessonId="64b100000000000000000030";
 const familyId="learning-test-family";
 const users=new Map();
 let server,baseUrl;
+let quiz;
+let submittedAttempts=[];
+let activeAttempt=null;
 
 function createUser(id,role) {
   users.set(id,{ _id:id,id,name:role,email:`${role}@example.com`,role,emailVerified:true,refreshTokens:[{familyId,expiresAt:new Date(Date.now()+60000),revokedAt:null}]});
@@ -45,29 +54,99 @@ async function request(path,{method="GET",id,body}={}) {
 
 before(async()=>{
   createUser(teacherId,"teacher");
+  createUser(secondTeacherId,"teacher");
+  createUser(adminId,"admin");
+  mongoose.connection.readyState=1;
   createUser(studentId,"student");
   const course={
     _id:courseId,id:courseId,title:"Test Course",status:"published",teacher:teacherId,
     curriculum:[{title:"Module",lessons:[{_id:lessonId,title:"Lesson",status:"published"}]}],
   };
   User.findById=(id)=>({select(){return this;},then(resolve,reject){Promise.resolve(users.get(String(id))||null).then(resolve,reject);}});
-  Course.findOne=async(filter)=>String(filter._id||filter)===courseId&&(!filter.teacher||String(filter.teacher)===teacherId?course:null);
+  Course.findOne=async(filter)=>{
+    if(String(filter._id||filter)!==courseId)return null;
+    if(filter.teacher&&String(filter.teacher)!==teacherId)return null;
+    return course;
+  };
   Course.findById=(id)=>({then(resolve,reject){Promise.resolve(String(id)===courseId?course:null).then(resolve,reject);}});
+  Course.find=(filter)=>{
+    const items=filter&&filter._id?[]:[course];
+    return {select(){return this;},sort(){return this;},then(resolve,reject){Promise.resolve(items).then(resolve,reject);}};
+  };
   Enrollment.findOne=async(filter)=>String(filter.student)===studentId&&String(filter.course)===courseId?{student:studentId,course:courseId}:null;
-  const quiz={
+  Enrollment.countDocuments=async()=>1;
+  quiz={
     _id:quizId,id:quizId,course:courseId,lesson:lessonId,teacher:teacherId,title:"Secure Quiz",status:"published",
-    passingScore:50,maxAttempts:2,
+    passingScore:50,maxAttempts:2,allowRetry:true,timeLimitMinutes:null,
     questions:[
       {_id:"64b100000000000000000041",text:"One",type:"single",points:2,explanation:"A one",correctAnswerIndex:1,options:[{text:"Wrong",isCorrect:false,_id:"a"},{text:"Right",isCorrect:true,_id:"b"}]},
     ],
     toObject(){return {...this};},
   };
   Quiz.findOne=async(filter)=>String(filter._id||"")==quizId&&String(filter.course||"")==courseId&&(!filter.status||filter.status==="published")?quiz:null;
-  Quiz.find=()=>({populate(){return this;},sort(){return this;},limit(){return Promise.resolve([quiz]);}});
-  let attemptCount=0;
-  QuizAttempt.countDocuments=async()=>attemptCount;
-  QuizAttempt.find=()=>({populate(){return this;},sort(){return Promise.resolve([]);}});
-  QuizAttempt.create=async(data)=>{attemptCount+=1;return {_id:"64b100000000000000000050",submittedAt:new Date(),...data};};
+  Quiz.find=()=>({
+    populate(){return this;},
+    sort(){return this;},
+    limit(){return this;},
+    then(resolve,reject){return Promise.resolve([quiz]).then(resolve,reject);},
+  });
+  Enrollment.find=()=>({
+    populate(){return this;},
+    sort(){return this;},
+    skip(){return this;},
+    limit(){return this;},
+    then(resolve,reject){
+      return Promise.resolve([{
+      _id:"64b100000000000000000060",
+      student:studentId,
+      course,
+      completedLessons:[],
+      progressPercent:0,
+      activityLog:[],
+      enrolledAt:new Date(),
+      lastAccessedAt:new Date(),
+      }]).then(resolve,reject);
+    },
+  });
+  Announcement.find=()=>({
+    populate(){return this;},
+    sort(){return this;},
+    limit(){return Promise.resolve([]);},
+  });
+  LessonBookmark.find=()=>({
+    populate(){return this;},
+    sort(){return this;},
+    limit(){return Promise.resolve([]);},
+  });
+  QuizAttempt.countDocuments=async(filter)=>{
+    if(filter.status==="submitted")return submittedAttempts.length;
+    return submittedAttempts.length;
+  };
+  QuizAttempt.find=(filter)=>{
+    const items=filter?.status==="submitted"?submittedAttempts:[];
+    return {populate(){return this;},sort(){return this;},limit(){return Promise.resolve(items);}};
+  };
+  QuizAttempt.findOne=async(filter)=>{
+    if(filter.status==="active")return activeAttempt;
+    return null;
+  };
+  QuizAttempt.findOneAndUpdate=async(filter,update)=>{
+    if(activeAttempt&&filter.status==="active"){
+      Object.assign(activeAttempt,typeof update.$set==="object"?update.$set:update);
+      activeAttempt.status="submitted";
+      submittedAttempts.push(activeAttempt);
+      const result=activeAttempt;
+      activeAttempt=null;
+      return result;
+    }
+    return null;
+  };
+  QuizAttempt.create=async(data)=>{
+    const attempt={_id:"64b100000000000000000050",submittedAt:new Date(),...data};
+    if(data.status==="active"){activeAttempt=attempt;}
+    else{submittedAttempts.push(attempt);}
+    return attempt;
+  };
 
   server=app.listen(0,"127.0.0.1");
   await new Promise((resolve)=>server.once("listening",resolve));
@@ -96,4 +175,71 @@ test("quiz submission is scored on the server and respects attempt limits",async
   assert.equal(wrong.status,201);
   const limited=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
   assert.equal(limited.status,409);
+});
+
+test("student dashboard and quiz list reuse answer-key sanitization",async()=>{
+  const dashboard=await request("/api/enrollments/dashboard",{id:studentId});
+  assert.equal(dashboard.status,200);
+  const data=await dashboard.json();
+  assert.equal(data.availableQuizzes[0].questions[0].correctAnswerIndex,undefined);
+  assert.equal(data.availableQuizzes[0].questions[0].options[0].isCorrect,undefined);
+
+  const quizList=await request(`/api/learning/courses/${courseId}/quizzes`,{id:studentId});
+  assert.equal(quizList.status,200);
+  const quizData=await quizList.json();
+  assert.equal(quizData.quizzes[0].questions[0].correctAnswerIndex,undefined);
+});
+
+test("allowRetry and maxAttempts are enforced server-side",async()=>{
+  submittedAttempts=[];
+  activeAttempt=null;
+  quiz.allowRetry=false;
+  quiz.maxAttempts=3;
+
+  const first=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(first.status,201);
+
+  const retry=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(retry.status,409);
+});
+
+test("server-side time limits reject expired attempts",async()=>{
+  submittedAttempts=[];
+  quiz.allowRetry=true;
+  quiz.maxAttempts=3;
+  quiz.timeLimitMinutes=1;
+  activeAttempt={_id:"64b100000000000000000070",startedAt:new Date(Date.now()-5*60000),status:"active"};
+
+  const expired=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(expired.status,410);
+});
+
+test("teacher, student, and admin authorization is enforced",async()=>{
+  const studentManage=await request(`/api/learning/courses/${courseId}/quizzes/manage`,{id:studentId});
+  assert.equal(studentManage.status,403);
+  const teacherManage=await request(`/api/learning/courses/${courseId}/quizzes/manage`,{id:teacherId});
+  assert.equal(teacherManage.status,200);
+  const adminManage=await request(`/api/learning/courses/${courseId}/quizzes/manage`,{id:adminId});
+  assert.equal(adminManage.status,200);
+
+  const otherTeacherQuiz=await request(`/api/learning/courses/${courseId}/quizzes`,{method:"POST",id:secondTeacherId,body:{
+    title:"Unauthorized",passingScore:50,maxAttempts:1,status:"draft",questions:[{
+      text:"Question",type:"single",options:[{text:"A"},{text:"B"}],correctAnswerIndex:0,points:1,
+    }],
+  }});
+  assert.equal(otherTeacherQuiz.status,404);
+});
+
+test("teacher student listing uses counted MongoDB pagination",async()=>{
+  let payload;
+  const req={user:{role:"teacher",id:teacherId},query:{page:"1",limit:"10"}};
+  const res={
+    status(code){this.statusCode=code;return this;},
+    json(data){payload=data;return data;},
+  };
+  await getTeacherStudents(req,res,(error)=>{throw error;});
+  assert.equal(res.statusCode,undefined);
+  assert.equal(payload.pagination.total,1);
+  assert.equal(payload.pagination.limit,10);
+  assert.equal(payload.students.length,1);
 });
