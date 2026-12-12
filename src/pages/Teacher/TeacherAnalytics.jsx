@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import DashboardSidebar from "../../components/DashboardSidebar.jsx";
 import useAuth from "../../context/useAuth.js";
 import { getTeacherAnalytics } from "../../api/teacher.js";
+import { getManagedCourses } from "../../api/courses.js";
+import { getQuizAnalytics } from "../../api/learning.js";
 import "./Teacher.css";
 
 export default function TeacherAnalytics() {
@@ -9,6 +11,9 @@ export default function TeacherAnalytics() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
+  const [managedCourses,setManagedCourses]=useState([]);
+  const [courseId,setCourseId]=useState("");
+  const [quizReport,setQuizReport]=useState([]);
 
   useEffect(() => {
     let active = true;
@@ -29,6 +34,25 @@ export default function TeacherAnalytics() {
       active = false;
     };
   }, [request]);
+
+  useEffect(()=>{
+    let active=true;
+    getManagedCourses(request).then((items)=>{
+      if(active){setManagedCourses(items);if(items.length)setCourseId(String(items[0]._id||items[0].id));}
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[request]);
+
+  useEffect(()=>{
+    if(!courseId)return undefined;
+    let active=true;
+    getQuizAnalytics(request,courseId).then((result)=>{
+      if(active)setQuizReport(result.report||[]);
+    }).catch((requestError)=>{
+      if(active)setError(requestError.message||"Quiz analitikasi yuklanmadi.");
+    });
+    return ()=>{active=false;};
+  },[courseId,request]);
 
   const trends = data?.enrollmentTrends || [];
   const courses = data?.coursePerformance || [];
@@ -85,6 +109,25 @@ export default function TeacherAnalytics() {
                         </div>
                         <strong>{item.count}</strong>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="teacher-section">
+                <div className="teacher-section-heading">
+                  <div><span className="teacher-eyebrow">QUIZ NATIJALARI</span><h2>Quizlar bo‘yicha analitika</h2></div>
+                  <select aria-label="Quiz kursini tanlash" value={courseId} onChange={(event)=>setCourseId(event.target.value)}>
+                    {managedCourses.map((course)=><option key={course._id} value={course._id}>{course.title}</option>)}
+                  </select>
+                </div>
+                {quizReport.length===0?<p className="teacher-empty-inline">Tanlangan kursda quizlar yoki urinishlar yo‘q.</p>:(
+                  <div className="teacher-quiz-analytics">
+                    {quizReport.map((item)=>(
+                      <article key={item.quiz.id}>
+                        <div className="teacher-quiz-summary"><div><strong>{item.quiz.title}</strong><span>{item.quiz.status==="draft"?"Qoralama":"Nashr"}</span></div><div><span>Sinovdagi talabalar</span><strong>{item.attemptedStudents}</strong></div><div><span>O‘rtacha ball</span><strong>{item.averageScore}%</strong></div><div><span>O‘tish darajasi</span><strong>{item.passRate}%</strong></div></div>
+                        {item.attempts.length>0&&<div className="teacher-quiz-attempts"><h3>Talaba urinishlari</h3>{item.attempts.map((attempt)=><details key={attempt._id}><summary><span>{attempt.student?.name||"Talaba"}</span><time>{attempt.submittedAt?new Date(attempt.submittedAt).toLocaleString("uz-UZ"):""}</time><strong>{attempt.score}% · {attempt.passed?"O‘tdi":"O‘tmagan"}</strong></summary><div className="teacher-answer-results">{(attempt.results||[]).map((result,index)=><p key={result.questionId||index} className={result.correct?"is-correct":"is-wrong"}>{index+1}. {result.correct?"To‘g‘ri":"Noto‘g‘ri"}{result.explanation?` — ${result.explanation}`:""}</p>)}</div></details>)}</div>}
+                      </article>
                     ))}
                   </div>
                 )}

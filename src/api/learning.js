@@ -54,3 +54,54 @@ export function toggleBookmark(request, courseId, lessonId) {
 export function getBookmarks(request) {
   return learningRequest(request, "/bookmarks");
 }
+
+export function getManagedQuizzes(request, courseId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/manage`);
+}
+
+export function saveManagedQuiz(request, courseId, quizId, quiz) {
+  const path = quizId
+    ? `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}`
+    : `/courses/${encodeURIComponent(courseId)}/quizzes`;
+  return learningRequest(request, path, {
+    method: quizId ? "PATCH" : "POST",
+    body: quiz,
+  });
+}
+
+export function deleteManagedQuiz(request, courseId, quizId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function getQuizAnalytics(request, courseId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quiz-analytics`);
+}
+
+export function getManagedAnnouncements(request, courseId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/announcements/manage`);
+}
+
+export function saveAnnouncement(request, courseId, announcementId, announcement) {
+  const path = announcementId
+    ? `/courses/${encodeURIComponent(courseId)}/announcements/${encodeURIComponent(announcementId)}`
+    : `/courses/${encodeURIComponent(courseId)}/announcements`;
+  return learningRequest(request, path, {
+    method: announcementId ? "PATCH" : "POST",
+    body: announcement,
+  });
+}
+
+export function deleteAnnouncement(request, courseId, announcementId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/announcements/${encodeURIComponent(announcementId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function updateLesson(request, courseId, lessonId, lesson) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`, {
+    method: "PATCH",
+    body: lesson,
+  });
+}

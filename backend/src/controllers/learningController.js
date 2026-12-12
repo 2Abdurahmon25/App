@@ -291,6 +291,15 @@ export async function listAnnouncements(req, res, next) {
   } catch (error) { return next(error); }
 }
 
+export async function listManagedAnnouncements(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const announcements = await Announcement.find({ course:course._id }).populate("teacher","name").sort({ pinned:-1, createdAt:-1 });
+    return res.json({ announcements });
+  } catch (error) { return next(error); }
+}
+
 export async function saveAnnouncement(req, res, next) {
   try {
     const course = await ownedCourse(req, req.params.courseId);

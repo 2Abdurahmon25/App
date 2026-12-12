@@ -21,6 +21,7 @@ import TeacherStudents from "./pages/Teacher/TeacherStudents.jsx";
 import TeacherAnalytics from "./pages/Teacher/TeacherAnalytics.jsx";
 import AdminWorkspace from "./pages/AdminWorkspace.jsx";
 import LearningWorkspace from "./pages/LearningWorkspace.jsx";
+import TeacherLearningTools from "./pages/TeacherLearningTools.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -91,6 +92,14 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             element={
               <RequireAuth roles={["teacher"]}>
                 <TeacherAnalytics />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/learning-tools"
+            element={
+              <RequireAuth roles={["teacher","admin"]}>
+                <TeacherLearningTools />
               </RequireAuth>
             }
           />

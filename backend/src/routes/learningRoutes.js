@@ -6,6 +6,7 @@ import {
   listAnnouncements, listBookmarks, listDiscussion, listNotes,
   listStudentQuizzes, listTeacherQuizzes, quizAnalytics, removeDiscussion,
   saveAnnouncement, saveNote, saveQuiz, submitQuiz, toggleBookmark, deleteQuiz,
+  listManagedAnnouncements,
   updateLesson,
 } from "../controllers/learningController.js";
 
@@ -25,6 +26,7 @@ router.post("/courses/:courseId/quizzes/:quizId/attempts", authorizeRoles("stude
 router.get("/courses/:courseId/quiz-analytics", authorizeRoles("teacher","admin"), quizAnalytics);
 
 router.get("/courses/:courseId/announcements", authorizeRoles("student"), listAnnouncements);
+router.get("/courses/:courseId/announcements/manage", authorizeRoles("teacher","admin"), listManagedAnnouncements);
 router.post("/courses/:courseId/announcements", authorizeRoles("teacher","admin"), saveAnnouncement);
 router.patch("/courses/:courseId/announcements/:announcementId", authorizeRoles("teacher","admin"), saveAnnouncement);
 router.delete("/courses/:courseId/announcements/:announcementId", authorizeRoles("teacher","admin"), deleteAnnouncement);

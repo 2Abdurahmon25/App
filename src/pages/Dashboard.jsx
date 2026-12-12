@@ -15,6 +15,9 @@ const navigation = [
   { label: "Overview", section: "overview", icon: "◫" },
   { label: "My Courses", section: "courses", icon: "▤" },
   { label: "Explore Courses", to: "/courses", icon: "⌕" },
+  { label: "Quizzes", section: "quizzes", icon: "✓" },
+  { label: "Announcements", section: "announcements", icon: "✉" },
+  { label: "Bookmarks", section: "bookmarks", icon: "☆" },
 ];
 const uzbekMonths = [
   "yanvar", "fevral", "mart", "aprel", "may", "iyun",
@@ -55,6 +58,10 @@ export default function Dashboard() {
     stats: null,
     weeklyActivity: [],
     recentActivity: [],
+    availableQuizzes: [],
+    recentQuizResults: [],
+    recentAnnouncements: [],
+    bookmarkedLessons: [],
     error: "",
   });
   const [coursesState, setCoursesState] = useState({
@@ -94,6 +101,10 @@ export default function Dashboard() {
             stats: data.stats,
             weeklyActivity: Array.isArray(data.weeklyActivity) ? data.weeklyActivity : [],
             recentActivity: Array.isArray(data.recentActivity) ? data.recentActivity : [],
+            availableQuizzes: Array.isArray(data.availableQuizzes) ? data.availableQuizzes : [],
+            recentQuizResults: Array.isArray(data.recentQuizResults) ? data.recentQuizResults : [],
+            recentAnnouncements: Array.isArray(data.recentAnnouncements) ? data.recentAnnouncements : [],
+            bookmarkedLessons: Array.isArray(data.bookmarkedLessons) ? data.bookmarkedLessons : [],
             error: "",
           });
         }
@@ -106,6 +117,10 @@ export default function Dashboard() {
             stats: null,
             weeklyActivity: [],
             recentActivity: [],
+            availableQuizzes: [],
+            recentQuizResults: [],
+            recentAnnouncements: [],
+            bookmarkedLessons: [],
             error: requestError.message || "Kurslarni yuklab bo‘lmadi.",
           });
         }
@@ -473,26 +488,90 @@ export default function Dashboard() {
           </div>
 
           <div className="dashboard-secondary-grid">
-            <section className="dashboard-panel" id="assignments">
+            <section className="dashboard-panel" id="quizzes">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">KEYINGI QADAMLAR</span>
-                  <h2>Yaqin topshiriqlar</h2>
+                  <span className="dashboard-section-kicker">BILIMNI SINANG</span>
+                  <h2>Mavjud quizlar</h2>
                 </div>
-                <span className="dashboard-coming-soon">TOPSHIRIQLAR</span>
+                <span className="dashboard-coming-soon">QUIZ</span>
               </div>
-              <EmptyState>Topshiriq va muddatlar hozircha tizimda mavjud emas.</EmptyState>
+              {enrollmentStatus === "loading" ? (
+                <p className="dashboard-panel-state" role="status">Quizlar yuklanmoqda…</p>
+              ) : enrollmentsState.availableQuizzes.length === 0 ? (
+                <EmptyState>Yozilgan kurslarda hali e’lon qilingan quiz yo‘q.</EmptyState>
+              ) : (
+                <div className="dashboard-learning-list">
+                  {enrollmentsState.availableQuizzes.slice(0, 5).map((quiz) => (
+                    <Link
+                      key={quiz._id}
+                      to={quiz.lesson
+                        ? `/courses/${encodeURIComponent(quiz.course?._id || quiz.course)}/lessons/${encodeURIComponent(quiz.lesson)}/quizzes/${encodeURIComponent(quiz._id)}`
+                        : `/courses/${encodeURIComponent(quiz.course?._id || quiz.course)}`}
+                      className="dashboard-learning-row"
+                    >
+                      <span>QUIZ</span>
+                      <div><strong>{quiz.title}</strong><small>{quiz.course?.title || "Kurs"}</small></div>
+                      <b>{quiz.passingScore}%</b>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </section>
 
-            <section className="dashboard-panel" id="schedule">
+            <section className="dashboard-panel" id="announcements">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">REJALASHTIRISH</span>
-                  <h2>Yaqin mashg‘ulotlar</h2>
+                  <span className="dashboard-section-kicker">KURS YANGILIKLARI</span>
+                  <h2>E’lonlar</h2>
                 </div>
-                <span className="dashboard-coming-soon">JADVAL</span>
+                <span className="dashboard-coming-soon">SO‘NGGI</span>
               </div>
-              <EmptyState>Darslar jadvali hozircha tizimda mavjud emas.</EmptyState>
+              {enrollmentStatus === "loading" ? (
+                <p className="dashboard-panel-state" role="status">E’lonlar yuklanmoqda…</p>
+              ) : enrollmentsState.recentAnnouncements.length === 0 ? (
+                <EmptyState>Kurslardan yangi e’lonlar yo‘q.</EmptyState>
+              ) : (
+                <div className="dashboard-learning-list">
+                  {enrollmentsState.recentAnnouncements.slice(0, 5).map((item) => (
+                    <article key={item._id} className="dashboard-announcement-row">
+                      {item.pinned && <span>MAHKAMLANGAN</span>}
+                      <strong>{item.title}</strong>
+                      <p>{item.message}</p>
+                      <small>{item.course?.title || "Kurs"} · {item.teacher?.name || "O‘qituvchi"} · {formatActivityDate(item.createdAt)}</small>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <div className="dashboard-secondary-grid">
+            <section className="dashboard-panel" id="quiz-results">
+              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">OXIRGI NATIJALAR</span><h2>Quiz natijalari</h2></div></div>
+              {enrollmentsState.recentQuizResults.length === 0 ? <EmptyState>Hali quiz topshirilmagan.</EmptyState> : (
+                <div className="dashboard-learning-list">
+                  {enrollmentsState.recentQuizResults.slice(0, 5).map((attempt)=>(
+                    <article key={attempt._id} className="dashboard-learning-row dashboard-result-row">
+                      <span>{attempt.passed?"O‘TDI":"O‘TMADI"}</span>
+                      <div><strong>{attempt.quiz?.title||"Quiz"}</strong><small>{attempt.course?.title||"Kurs"} · {formatActivityDate(attempt.submittedAt)}</small></div>
+                      <b>{attempt.score}%</b>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section className="dashboard-panel" id="bookmarks">
+              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">SAQLANGAN</span><h2>Xatcho‘p darslar</h2></div></div>
+              {enrollmentsState.bookmarkedLessons.length === 0 ? <EmptyState>Saqlangan darslar yo‘q.</EmptyState> : (
+                <div className="dashboard-learning-list">
+                  {enrollmentsState.bookmarkedLessons.slice(0, 5).map((bookmark)=>(
+                    <Link key={bookmark._id} className="dashboard-learning-row" to={`/courses/${encodeURIComponent(bookmark.course?._id||bookmark.course)}/lessons/${encodeURIComponent(bookmark.lesson)}`}>
+                      <span>SAQLANGAN</span><div><strong>Dars {String(bookmark.lesson).slice(-4)}</strong><small>{bookmark.course?.title||"Kurs"}</small></div><b>Ochish</b>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 

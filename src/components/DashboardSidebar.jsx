@@ -9,6 +9,7 @@ const teacherNavigation = [
   { label: "My Courses", to: "/manage/courses", active: "manage", icon: "▤" },
   { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
   { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
+  { label: "Learning Tools", to: "/teacher/learning-tools", active: "learning-tools", icon: "✎" },
 ];
 const adminNavigation = [
   { label: "Overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
