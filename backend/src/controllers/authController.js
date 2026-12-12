@@ -21,6 +21,7 @@ const saltRounds = 12;
 const minimumPasswordLength = 8;
 const maximumPasswordBytes = 72;
 const verificationResendCooldownMs = 60 * 1000;
+const refreshConcurrencyGraceMs = 10 * 1000;
 const refreshCookieName = "eduflow_refresh";
 const refreshCookiePath = "/api/auth";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -181,6 +182,24 @@ async function revokeRefreshFamily(userId, familyId) {
         },
       ],
     },
+  );
+}
+
+function hasRecentRefreshSuccessor(user, session, now = Date.now()) {
+  const revokedAt = new Date(session.revokedAt).getTime();
+  if (
+    !Number.isFinite(revokedAt) ||
+    revokedAt > now ||
+    now - revokedAt > refreshConcurrencyGraceMs
+  ) {
+    return false;
+  }
+
+  return user.refreshTokens.some((entry) =>
+    entry.familyId === session.familyId &&
+    !entry.revokedAt &&
+    new Date(entry.expiresAt).getTime() > now &&
+    new Date(entry.createdAt).getTime() >= revokedAt
   );
 }
 
@@ -574,6 +593,10 @@ export async function login(req, res, next) {
     const now = new Date();
     const refreshToken = createToken();
     const refreshExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    await User.updateOne(
+      { _id: user._id },
+      { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
+    );
     const familyId = randomUUID();
     const stored = await User.updateOne(
       { _id: user._id },
@@ -623,13 +646,30 @@ export async function refresh(req, res, next) {
       return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
+    const now = new Date();
+    await User.updateOne(
+      { _id: user._id },
+      { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
+    );
     const session = user.refreshTokens.find((entry) => entry.tokenHash === tokenHash);
     if (!session) {
       clearRefreshCookie(res);
       return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
-    if (session.revokedAt || session.expiresAt.getTime() <= Date.now()) {
+    if (new Date(session.expiresAt).getTime() <= Date.now()) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+    }
+
+    if (session.revokedAt) {
+      if (hasRecentRefreshSuccessor(user, session)) {
+        return res.status(200).json({
+          accessToken: signAccessToken(user, session.familyId),
+          user: getPublicUser(user),
+        });
+      }
+
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
       return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
@@ -641,7 +681,6 @@ export async function refresh(req, res, next) {
       return res.status(403).json({ message: "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang." });
     }
 
-    const now = new Date();
     const nextRefreshToken = createToken();
     const nextExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
     const rotated = await User.updateOne(
@@ -691,6 +730,22 @@ export async function refresh(req, res, next) {
     );
 
     if (rotated.modifiedCount !== 1) {
+      const currentUser = await User.findOne({
+        "refreshTokens.tokenHash": tokenHash,
+      }).select("+refreshTokens");
+      const currentSession = currentUser?.refreshTokens.find(
+        (entry) => entry.tokenHash === tokenHash,
+      );
+      if (
+        currentSession?.revokedAt &&
+        hasRecentRefreshSuccessor(currentUser, currentSession)
+      ) {
+        return res.status(200).json({
+          accessToken: signAccessToken(currentUser, currentSession.familyId),
+          user: getPublicUser(currentUser),
+        });
+      }
+
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
       return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });

@@ -73,10 +73,13 @@ function stopServices(exitCode) {
       if (child.exitCode === null && child.signalCode === null) {
         child.kill("SIGTERM");
       }
-  }
+    }
   }, 2000);
   forceStopTimer.unref();
 }
+
+process.on("SIGINT", () => stopServices(0));
+process.on("SIGTERM", () => stopServices(0));
 
 const webAlreadyRunning = await localServerMatches(
   webPort,
@@ -113,47 +116,89 @@ if (webAlreadyRunning) {
   });
 }
 
-for (let index = 0; index < services.length; index += 1) {
-  const service = services[index];
-  console.log(`[${service.name}] Starting...`);
-  const child = spawn(process.execPath, service.args, {
-    cwd: service.cwd,
-    env: process.env,
-    stdio: "inherit",
-  });
-  children.push(child);
-
-  if (service.name === "api") {
-    const deadline = Date.now() + 20000;
-    while (Date.now() < deadline) {
-      if (await localServerMatches(
-        apiPort,
-        ({ statusCode, body }) =>
-          statusCode === 200 &&
-          body.includes('"status":"ok"') &&
-          body.includes('"service":"edu-api"'),
-      )) {
-        break;
-      }
-      await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+async function waitForApi(child, state) {
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    if (state.failure) throw state.failure;
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("API process exited before becoming ready.");
     }
+
+    if (await localServerMatches(
+      apiPort,
+      ({ statusCode, body }) =>
+        statusCode === 200 &&
+        body.includes('"status":"ok"') &&
+        body.includes('"service":"edu-api"'),
+    )) {
+      return;
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
   }
 
-  child.on("error", (error) => {
-    console.error(`[${service.name}] Failed to start: ${error.message}`);
-    stopServices(1);
-  });
-
-  child.on("exit", (code, signal) => {
-    if (!stopping) {
-      const exitCode = code === 0 && !signal ? 0 : code || 1;
-      console.error(
-        `[${service.name}] Stopped${signal ? ` (${signal})` : ""}; stopping the other service.`,
-      );
-      stopServices(exitCode);
-    }
-  });
+  if (state.failure) throw state.failure;
+  throw new Error(`API did not become ready within 20 seconds on port ${apiPort}.`);
 }
 
-process.on("SIGINT", () => stopServices(0));
-process.on("SIGTERM", () => stopServices(0));
+try {
+  for (const service of services) {
+    if (stopping) throw new Error("Startup cancelled.");
+
+    console.log(`[${service.name}] Starting...`);
+    const child = spawn(process.execPath, service.args, {
+      cwd: service.cwd,
+      env: process.env,
+      stdio: service.name === "api" ? ["inherit", "pipe", "pipe"] : "inherit",
+    });
+    const state = { failure: null };
+    children.push(child);
+
+    if (service.name === "api") {
+      let output = "";
+      const forwardApiOutput = (stream, destination) => {
+        stream.on("data", (chunk) => {
+          const text = chunk.toString();
+          destination.write(text);
+          output = `${output}${text}`.slice(-2000);
+          if (!state.failure && output.includes("Server startup failed:")) {
+            state.failure = new Error("API reported a startup failure.");
+            stopServices(1);
+          }
+        });
+      };
+      forwardApiOutput(child.stdout, process.stdout);
+      forwardApiOutput(child.stderr, process.stderr);
+    }
+
+    child.on("error", (error) => {
+      state.failure = error;
+      console.error(`[${service.name}] Failed to start: ${error.message}`);
+      stopServices(1);
+    });
+
+    child.on("exit", (code, signal) => {
+      state.failure = new Error(
+        `[${service.name}] Process stopped${signal ? ` (${signal})` : ""}.`,
+      );
+      if (!stopping) {
+        const exitCode = code === 0 && !signal ? 0 : code || 1;
+        console.error(
+          `[${service.name}] Stopped${signal ? ` (${signal})` : ""}; stopping the other service.`,
+        );
+        stopServices(exitCode || 1);
+      }
+    });
+
+    if (service.name === "api") {
+      try {
+        await waitForApi(child, state);
+      } catch (error) {
+        stopServices(1);
+        throw error;
+      }
+    }
+  }
+} catch (error) {
+  console.error(`[dev] ${error.message}`);
+  stopServices(1);
+}

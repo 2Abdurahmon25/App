@@ -224,6 +224,17 @@ function applyUpdate(document, query, update, options = {}) {
     array.push(value);
   }
 
+  for (const [path, condition] of Object.entries(update.$pull || {})) {
+    const target = getPathValue(document, path);
+    if (Array.isArray(target)) {
+      setPathValue(
+        document,
+        path,
+        target.filter((entry) => !matches(entry, condition)),
+      );
+    }
+  }
+
   for (const [path, value] of Object.entries(update.$inc || {})) {
     setPathValue(document, path, (getPathValue(document, path) || 0) + value);
   }
@@ -415,6 +426,25 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
   });
   assert.equal(registration.status, 201);
   users[0].emailVerified = true;
+  const preservedRefreshSession = {
+    tokenHash: "active-session-token-hash",
+    familyId: "another-active-family",
+    expiresAt: new Date(Date.now() + 60_000),
+    rememberMe: true,
+    revokedAt: null,
+    createdAt: new Date(),
+  };
+  users[0].refreshTokens.push(
+    preservedRefreshSession,
+    {
+      tokenHash: "expired-session-token-hash",
+      familyId: "expired-family",
+      expiresAt: new Date(Date.now() - 60_000),
+      rememberMe: true,
+      revokedAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 120_000),
+    },
+  );
 
   const unverified = await post("/api/auth/register", {
     name: "Unverified User",
@@ -466,6 +496,10 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     rememberMe: true,
   });
   assert.equal(loginResponse.status, 200);
+  assert.ok(users[0].refreshTokens.includes(preservedRefreshSession));
+  assert.equal(users[0].refreshTokens.some(
+    (session) => session.tokenHash === "expired-session-token-hash",
+  ), false);
   const loginData = await readJson(loginResponse);
   assert.ok(loginData.accessToken);
   assert.equal(Object.hasOwn(loginData, "refreshToken"), false);
@@ -484,13 +518,14 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
   assert.notEqual(rotatedCookie, originalCookie);
 
   const replay = await post("/api/auth/refresh", {}, originalCookie);
-  assert.equal(replay.status, 401);
-  const revokedFamily = await post("/api/auth/refresh", {}, rotatedCookie);
-  assert.equal(revokedFamily.status, 401);
-  const revokedAccess = await fetch(`${baseUrl}/api/auth/me`, {
+  assert.equal(replay.status, 200);
+  assert.equal(replay.headers.get("set-cookie"), null);
+  const secondRotation = await post("/api/auth/refresh", {}, rotatedCookie);
+  assert.equal(secondRotation.status, 200);
+  const stillValidAccess = await fetch(`${baseUrl}/api/auth/me`, {
     headers: { Authorization: `Bearer ${rotatedData.accessToken}` },
   });
-  assert.equal(revokedAccess.status, 401);
+  assert.equal(stillValidAccess.status, 200);
 
   const secondLogin = await post("/api/auth/login", {
     email: "verified@example.com",
@@ -507,6 +542,42 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     headers: { Authorization: `Bearer ${secondLoginData.accessToken}` },
   });
   assert.equal(loggedOutAccess.status, 401);
+});
+
+test("simultaneous refreshes preserve the active family and do not clear its cookie", async () => {
+  users.length = 0;
+  const account = await post("/api/auth/quick-account", {
+    name: "Concurrent Refresh",
+    email: "concurrent-refresh@example.com",
+    password: "examplepassword",
+    role: "student",
+  });
+  assert.equal(account.status, 201);
+  const cookie = cookieFrom(account);
+  const [first, second] = await Promise.all([
+    post("/api/auth/refresh", {}, cookie),
+    post("/api/auth/refresh", {}, cookie),
+  ]);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.ok((await readJson(first)).accessToken);
+  assert.ok((await readJson(second)).accessToken);
+  assert.ok(users[0].refreshTokens.some(
+    (session) => !session.revokedAt && session.expiresAt > new Date(),
+  ));
+  assert.ok(first.headers.get("set-cookie") || second.headers.get("set-cookie"));
+
+  const originalSession = users[0].refreshTokens.find(
+    (session) => session.tokenHash !== users[0].refreshTokens.at(-1).tokenHash
+      && session.revokedAt,
+  );
+  assert.ok(originalSession);
+  originalSession.revokedAt = new Date(Date.now() - 11_000);
+  const replay = await post("/api/auth/refresh", {}, cookie);
+  assert.equal(replay.status, 401);
+  assert.equal(users[0].refreshTokens.some(
+    (session) => session.familyId === originalSession.familyId && !session.revokedAt,
+  ), false);
 });
 
 test("quick-account sessions persist across browser restarts and refresh rotations", async () => {
