@@ -59,7 +59,7 @@ The API connects to MongoDB before it starts listening. You can also use `npm ru
 - `POST /api/auth/quick-account` is disabled unless `ENABLE_QUICK_ACCOUNT=true` and `NODE_ENV` is `development` or `test`; it always returns `404` in production and when `NODE_ENV` is unset.
 - Email verification consumes an unexpired token and marks the existing `emailVerified` field true. Resending uses an account cooldown plus IP rate limiting. Responses avoid revealing whether an email belongs to an account.
 - Login uses a generic credential error and refuses unverified accounts. It returns a short-lived HS256 access JWT and sets a random refresh token in an HttpOnly cookie. The refresh token is never returned in JSON or stored raw.
-- Refresh tokens are hash-stored in MongoDB, rotated on every refresh, and grouped into families. Reuse of a revoked token revokes the active family. Logout revokes the family; password reset invalidates existing access tokens and refresh sessions.
+- Refresh tokens are hash-stored in MongoDB, rotated on every refresh, and grouped into families. Expired token records are pruned while active sessions are preserved; revoked tokens remain until their original expiry so reuse can be detected. A refresh arriving within the 10-second simultaneous-request grace window reuses the active family without clearing its cookie; later reuse revokes the family. Logout revokes the family; password reset invalidates existing access tokens and refresh sessions.
 - The browser keeps the access JWT in React memory only. On reload, it exchanges the HttpOnly refresh cookie for a new access JWT. Refresh cookies use `SameSite=Lax`, `Path=/api/auth`, and `Secure` in production.
 - Authentication middleware validates the JWT signature, issuer, audience, algorithm, and expiry, then confirms its refresh-session family is still active; it loads safe user fields and attaches them to `req.user`. Role authorization supports `student`, `teacher`, and `admin`. Legacy stored `instructor` roles are presented as `teacher`.
 - Helmet, exact-origin credentialed CORS, request-size limits, validation, and endpoint rate limits are enabled. The in-memory rate limiter is for a single API instance; use a shared store when scaling horizontally.
@@ -190,7 +190,7 @@ All endpoints are prefixed with `/api/courses`:
 
 | Method and path | Authentication | Purpose |
 | --- | --- | --- |
-| `GET /` | Public | List published courses, newest first |
+| `GET /` | Public | Search, filter, sort, count, and paginate published courses |
 | `GET /manage` | Teacher or admin | List courses the caller may manage |
 | `GET /manage/instructors` | Admin | List assignable teacher/instructor accounts |
 | `GET /:courseId` | Public | Read a published course |
@@ -200,6 +200,8 @@ All endpoints are prefixed with `/api/courses`:
 | `DELETE /:courseId` | Owning teacher or admin | Delete a course and its stored cover |
 
 Course input supports `title`, `description`, `category`, `difficulty` (`beginner`, `intermediate`, or `advanced`), `status` (`draft` or `published`), `learningObjectives`, and `curriculum`. Curriculum is an array of modules; each module has a title, optional description, and lessons with a title, optional description, and optional `durationMinutes`. Titles are limited to 120 characters, descriptions to 5,000, categories to 60, and the API also bounds the number and size of modules, lessons, and objectives. Teacher ownership is taken from the authenticated session; a teacher cannot select another owner.
+
+The public catalog accepts `search`, `category`, `difficulty`, `sort` (`newest`, `oldest`, `title`, or `popular`), `page`, and `limit` query parameters. Filtering, sorting, counting, and pagination run in MongoDB; the response includes available categories/difficulties and pagination metadata. Public course responses contain only published lesson outlines, never lesson content, resources, practice instructions, private video URLs, or teacher email addresses. Course deletion removes its quizzes, attempts, announcements, discussions, notes, bookmarks, and enrollments in one transaction. Admin reassignment updates the teacher reference on existing quizzes and announcements as well.
 
 Course create/update requests may use JSON when no image is uploaded. To upload a cover, send `multipart/form-data` with the course fields and an optional `coverImage` file. The API accepts JPEG, PNG, and WebP files up to 5 MB, verifies the image signature, and stores them under generated names in `backend/uploads/course-covers`; MongoDB stores only the generated filename. Covers are served from `/course-covers/:filename`; Vite proxies this path to the API during local development. Deployments using local-disk uploads must provide a persistent volume for that directory.
 
@@ -229,6 +231,7 @@ The learning API is available below `/api/learning`. Teacher and admin routes re
 | `DELETE /courses/:courseId/quizzes/:quizId` | Teacher/admin | Delete a quiz and its attempts |
 | `GET /courses/:courseId/quizzes` | Student | List published quizzes for an enrolled course |
 | `GET /courses/:courseId/quizzes/:quizId` | Student | Read a published quiz without answer keys |
+| `POST /courses/:courseId/quizzes/:quizId/start` | Student | Start an attempt and record its server-side start time |
 | `POST /courses/:courseId/quizzes/:quizId/attempts` | Student | Submit answers for server-side scoring |
 | `GET /courses/:courseId/quiz-analytics` | Teacher/admin | View attempt, pass, and per-student analytics |
 | `GET,POST,PATCH,DELETE /courses/:courseId/announcements...` | Teacher/admin | Manage course announcements |
@@ -245,7 +248,7 @@ Quiz attempt restrictions are server-authoritative. The quiz start endpoint crea
 
 Students must explicitly call `POST /api/learning/courses/:courseId/quizzes/:quizId/start` before submission. `POST /.../:quizId/attempts` rejects requests without an active attempt and never creates a replacement attempt. Submission atomically leases the active attempt before scoring. A lease left by a crashed process can be reclaimed after two minutes; the original server start time, retry setting, and attempt limits are rechecked before accepting the submission. Timed-out attempts expire instead of receiving a fresh timer.
 
-At API startup, after MongoDB connects and before the server listens, the application normalizes any duplicate active attempts (keeps the earliest-started attempt and marks the others expired), recovers legacy `submitting` records, and explicitly creates/verifies the unique partial index on `{ student: 1, quiz: 1 }` where `status` equals `"active"`. This equality-only partial filter is compatible with MongoDB 3.2+ and avoids relying on `$in` support in partial-index expressions. Startup fails if the index cannot be created. Before deploying this startup migration to a multi-instance installation, stop all old API instances and back up the database; then start the new version so all instances use the verified index. No separate manual index command is required.
+At API startup, after MongoDB connects and before the server listens, the application normalizes any duplicate active attempts (keeps the earliest-started attempt and marks the others expired), recovers legacy `submitting` records, and explicitly creates/verifies the unique partial index on `{ student: 1, quiz: 1 }` where `status` equals `"active"`. This equality-only partial filter is compatible with MongoDB 3.2+ and avoids relying on `$in` support in partial-index expressions. Startup fails if the index cannot be created. Active submissions renew their two-minute lease every 30 seconds; a crashed process can be recovered after the lease expires, without resetting the original attempt timer or retry counters. Before deploying this startup migration to a multi-instance installation, stop all old API instances and back up the database; then start the new version so all instances use the verified index. No separate manual index command is required.
 
 ## Enrollment system
 
@@ -335,7 +338,7 @@ Run backend endpoint tests:
 npm --prefix backend test
 ```
 
-The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation and replay revocation, logout, generic forgot-password responses, reset-code hashing, invalid attempts, attempt limits, expiry, reuse prevention, and successful password reset. They do not send real emails or modify the configured MongoDB database.
+The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation, simultaneous refresh and replay revocation, logout, generic forgot-password responses, reset-code hashing, invalid attempts, attempt limits, expiry, reuse prevention, and successful password reset. Course, enrollment, and learning tests similarly use model/session mocks. These tests do not send real emails or modify the configured MongoDB database; they do not prove transaction, index, or concurrency behavior against a live MongoDB server.
 
 Run frontend validation:
 
@@ -346,4 +349,8 @@ npm run build
 
 ## Deployment notes
 
-Use HTTPS, strong unique secrets, set `NODE_ENV=production`, keep `ENABLE_QUICK_ACCOUNT=false`, and configure an exact production `FRONTEND_ORIGIN`. The quick-account endpoint additionally requires a development or test runtime, so it remains unavailable in production even if its flag is accidentally enabled. The frontend and API should be on the same site for `SameSite=Lax` refresh cookies. If deploying across sites, review the cookie `SameSite` policy and add explicit CSRF protection before changing it. Never trust public registration to assign elevated roles; assign teacher/admin roles through a trusted administrative process.
+Use a MongoDB replica set (including a single-node replica set for local deployments) because course deletion and reassignment use transactions. A standalone MongoDB server will not support these operations. Back up the database before deploying schema/index startup changes. Use HTTPS, strong unique secrets, set `NODE_ENV=production`, keep `ENABLE_QUICK_ACCOUNT=false`, and configure an exact production `FRONTEND_ORIGIN`. The quick-account endpoint additionally requires a development or test runtime, so it remains unavailable in production even if its flag is accidentally enabled. The frontend and API should be on the same site for `SameSite=Lax` refresh cookies. If deploying across sites, review the cookie `SameSite` policy and add explicit CSRF protection before changing it. Never trust public registration to assign elevated roles; assign teacher/admin roles through a trusted administrative process.
+
+## Known integration gaps
+
+The current repository does not include a Telegram bot integration or Swagger/OpenAPI documentation. Backend tests are mocked; a separately configured MongoDB replica-set test database and integration suite are still needed to verify real transactions, indexes, and concurrent requests.
