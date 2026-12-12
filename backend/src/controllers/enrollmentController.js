@@ -3,6 +3,11 @@ import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import { Announcement, LessonBookmark, Quiz, QuizAttempt } from "../models/Learning.js";
 import { publicQuiz } from "../services/learningSanitizers.js";
+import {
+  filterPublishedBookmarks,
+  publishedLessons,
+  sanitizeStudentEnrollment,
+} from "../services/courseSanitizers.js";
 
 function isValidCourseId(courseId) {
   return mongoose.isObjectIdOrHexString(courseId);
@@ -58,7 +63,9 @@ export async function getMyEnrollments(req, res, next) {
       )
       .sort({ enrolledAt: -1 });
 
-    const activeEnrollments = enrollments.filter((entry) => Boolean(entry.course));
+    const activeEnrollments = enrollments
+      .filter((entry) => Boolean(entry.course))
+      .map(sanitizeStudentEnrollment);
     return res.json({ enrollments: activeEnrollments });
   } catch (error) {
     return next(error);
@@ -85,7 +92,9 @@ export async function getEnrollmentStatus(req, res, next) {
 
     return res.json({
       enrolled: Boolean(enrollment),
-      enrollment: enrollment || null,
+      enrollment: enrollment
+        ? sanitizeStudentEnrollment({ ...enrollment.toObject?.() || enrollment, course })
+        : null,
     });
   } catch (error) {
     return next(error);
@@ -124,15 +133,10 @@ export async function toggleLessonProgress(req, res, next) {
       return res.status(403).json({ message: "Siz ushbu kursga yozilmagansiz." });
     }
 
-    const allLessons = [];
-    for (const mod of course.curriculum || []) {
-      for (const lesson of mod.lessons || []) {
-        allLessons.push({
-          id: String(lesson._id),
-          durationMinutes: lesson.durationMinutes || 0,
-        });
-      }
-    }
+    const allLessons = publishedLessons(course).map((lesson) => ({
+      id: String(lesson._id),
+      durationMinutes: lesson.durationMinutes || 0,
+    }));
 
     const targetLesson = allLessons.find((l) => l.id === String(lessonId));
     if (!targetLesson) {
@@ -202,32 +206,14 @@ export async function getStudentDashboard(req, res, next) {
       })
       .sort({ lastAccessedAt: -1, enrolledAt: -1 });
 
-    const validEnrollments = enrollments.filter((e) => Boolean(e.course));
-    const normalizedEnrollments = validEnrollments.map((enrollment) => {
-      const lessonIds = (enrollment.course.curriculum || [])
-        .flatMap((module) => module.lessons || [])
-        .map((lesson) => String(lesson._id));
-      const completedSet = new Set((enrollment.completedLessons || []).map(String));
-      const completedLessonIds = lessonIds.filter((id) => completedSet.has(id));
-      const totalLessons = lessonIds.length;
-      const completedLessonsCount = completedLessonIds.length;
-      const progressPercent = totalLessons
-        ? Math.round((completedLessonsCount / totalLessons) * 100)
-        : 0;
-      const isCompleted = totalLessons > 0 && completedLessonsCount === totalLessons;
-      const entry = typeof enrollment.toObject === "function"
-        ? enrollment.toObject()
-        : { ...enrollment };
-
-      return {
-        ...entry,
-        completedLessons: completedLessonIds,
-        completedLessonsCount,
-        totalLessons,
-        progressPercent,
-        status: isCompleted ? "completed" : "active",
-      };
-    });
+    const validEnrollments = enrollments
+      .filter((entry) => Boolean(entry.course))
+      .map(sanitizeStudentEnrollment);
+    const normalizedEnrollments = validEnrollments.map((entry) => ({
+      ...entry,
+      completedLessonsCount: entry.completedLessons.length,
+      totalLessons: publishedLessons(entry.course).length,
+    }));
     const totalEnrolled = normalizedEnrollments.length;
     const completedCount = normalizedEnrollments.filter(
       (entry) => entry.status === "completed",
@@ -305,6 +291,7 @@ export async function getStudentDashboard(req, res, next) {
       ]);
     }
     const [availableQuizzes, recentAttempts, announcements, bookmarks] = learningData;
+    const visibleBookmarks = await filterPublishedBookmarks(bookmarks);
 
     return res.json({
       stats: {
@@ -321,7 +308,7 @@ export async function getStudentDashboard(req, res, next) {
       availableQuizzes: availableQuizzes.map(publicQuiz),
       recentQuizResults:recentAttempts,
       recentAnnouncements:announcements,
-      bookmarkedLessons:bookmarks,
+      bookmarkedLessons:visibleBookmarks,
     });
   } catch (error) {
     return next(error);

@@ -91,8 +91,16 @@ before(async () => {
     curriculum: [{
       title: "Asoslar",
       lessons: [
-        { _id: "lesson-html", title: "HTML", durationMinutes: 20 },
-        { _id: "lesson-css", title: "CSS", durationMinutes: 30 },
+        { _id: "lesson-html", title: "HTML", durationMinutes: 20, status: "published" },
+        { _id: "lesson-css", title: "CSS", durationMinutes: 30, status: "published" },
+        {
+          _id: "lesson-draft",
+          title: "Unpublished",
+          content: "Private lesson content",
+          videoUrl: "https://private.example/video",
+          resources: [{ name: "Internal", url: "https://private.example/resource" }],
+          status: "draft",
+        },
       ],
     }],
   });
@@ -220,6 +228,7 @@ test("enrollment schema enforces required fields and unique compound index", () 
       options?.unique === true,
   );
   assert.equal(hasUniqueCompoundIndex, true);
+  assert.ok(indexes.some(([fields]) => fields.course === 1 && Object.keys(fields).length === 1));
 });
 
 test("unauthenticated users and non-students cannot access enrollment endpoints", async () => {
@@ -363,6 +372,13 @@ test("lesson progress is idempotent, reversible, and reflected in dashboard stat
   assert.equal(firstData.enrollment.activityLog.length, 1);
   assert.equal(firstData.enrollment.activityLog[0].action, "completed");
 
+  const draftCompletion = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-draft`,
+    { method: "PATCH", id: studentAId, body: { completed: true } },
+  );
+  assert.equal(draftCompletion.status, 404);
+  assert.deepEqual(enrollments[0].completedLessons, ["lesson-html"]);
+
   const repeatedCompletion = await request(
     `/api/enrollments/${courseAId}/lessons/lesson-html`,
     { method: "PATCH", id: studentAId, body: { completed: true } },
@@ -406,6 +422,9 @@ test("lesson progress is idempotent, reversible, and reflected in dashboard stat
   assert.equal(dashboardData.stats.overallProgress, 100);
   assert.equal(dashboardData.enrollments[0].completedLessonsCount, 2);
   assert.equal(dashboardData.enrollments[0].totalLessons, 2);
+  assert.deepEqual(dashboardData.enrollments[0].course.curriculum[0].lessons.map((lesson) => lesson._id), ["lesson-html", "lesson-css"]);
+  assert.equal(dashboardData.enrollments[0].course.curriculum[0].lessons[0].content, undefined);
+  assert.equal(dashboardData.enrollments[0].course.curriculum[0].lessons[0].videoUrl, undefined);
   assert.ok(dashboardData.recentActivity.some((activity) => activity.action === "reopened"));
   assert.equal(dashboardData.weeklyActivity.reduce((sum, day) => sum + day.lessonsCompleted, 0), 3);
 });

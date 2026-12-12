@@ -63,6 +63,7 @@ const enrollmentSchema = new mongoose.Schema(
 
 enrollmentSchema.index({ student: 1, course: 1 }, { unique: true });
 enrollmentSchema.index({ student: 1, enrolledAt: -1 });
+enrollmentSchema.index({ course: 1 });
 
 const Enrollment = mongoose.model("Enrollment", enrollmentSchema);
 

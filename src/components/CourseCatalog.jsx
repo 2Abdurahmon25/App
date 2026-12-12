@@ -3,7 +3,7 @@ import Navbar from "./Navbar.jsx";
 import CourseCard from "./CourseCard.jsx";
 import DashboardSidebar from "./DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
-import { getCourses } from "../api/courses.js";
+import { getCoursesCatalog } from "../api/courses.js";
 import { getMyEnrollments } from "../api/enrollments.js";
 import {
   getCourseDifficulty,
@@ -14,14 +14,18 @@ import "./CourseCatalog.css";
 export default function CourseCatalog({ showNavbar = false }) {
   const { user, request } = useAuth();
   const [courses, setCourses] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [difficulties, setDifficulties] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [enrolledIds, setEnrolledIds] = useState(new Set());
   const [enrollmentOwner, setEnrollmentOwner] = useState("");
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState("");
   const [sortBy, setSortBy] = useState("newest");
-  const [visibleCount, setVisibleCount] = useState(9);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [enrollmentError, setEnrollmentError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
@@ -34,27 +38,45 @@ export default function CourseCatalog({ showNavbar = false }) {
     let active = true;
 
     async function loadCourses() {
+      if (page === 1) setIsLoading(true);
+      else setIsLoadingMore(true);
+      setError("");
       try {
-        const availableCourses = await getCourses(controller.signal);
+        const result = await getCoursesCatalog({
+          search,
+          category: selectedCategory,
+          difficulty: selectedDifficulty,
+          sort: sortBy,
+          page,
+          limit: 9,
+        }, controller.signal);
         if (active) {
-          setCourses(availableCourses);
-          setError("");
-          setIsLoading(false);
+          setCourses((previous) => page === 1
+            ? result.courses
+            : [...previous, ...result.courses]);
+          setCategories(result.categories);
+          setDifficulties(result.difficulties);
+          setPagination(result.pagination);
         }
       } catch (requestError) {
         if (active && requestError?.name !== "AbortError") {
           setError(requestError.message || "Kurslarni yuklab bo‘lmadi.");
+        }
+      } finally {
+        if (active) {
           setIsLoading(false);
+          setIsLoadingMore(false);
         }
       }
     }
 
-    loadCourses();
+    const debounce = setTimeout(loadCourses, search.trim() ? 250 : 0);
     return () => {
       active = false;
+      clearTimeout(debounce);
       controller.abort();
     };
-  }, [retryCount]);
+  }, [search, selectedCategory, selectedDifficulty, sortBy, page, retryCount]);
 
   useEffect(() => {
     if (!isStudent) {
@@ -83,55 +105,29 @@ export default function CourseCatalog({ showNavbar = false }) {
     };
   }, [currentUserId, isStudent, request, enrollmentRetryCount]);
 
-  const categories = useMemo(
-    () => [...new Set(courses.map(getLocalizedCourseCategory))]
-      .sort((a, b) => a.localeCompare(b)),
-    [courses],
+  const categoryOptions = useMemo(
+    () => categories.map((category) => ({
+      value: category,
+      label: getLocalizedCourseCategory({ category }),
+    })),
+    [categories],
   );
-  const difficulties = useMemo(
-    () => [...new Set(courses.map(getCourseDifficulty).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b)),
-    [courses],
+  const difficultyOptions = useMemo(
+    () => difficulties.map((difficulty) => ({
+      value: difficulty,
+      label: getCourseDifficulty({ difficulty }),
+    })),
+    [difficulties],
   );
 
-  const filteredCourses = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    const filtered = courses.filter((course) => {
-      const category = getLocalizedCourseCategory(course);
-      const instructor = course.teacher && typeof course.teacher === "object"
-        ? course.teacher.name || ""
-        : "";
-      const matchesCategory =
-        !selectedCategory || category === selectedCategory;
-      const difficulty = getCourseDifficulty(course);
-      const matchesDifficulty =
-        !selectedDifficulty || difficulty === selectedDifficulty;
-      const searchableText = [
-        course.title,
-        course.description,
-        category,
-        instructor,
-      ].join(" ").toLocaleLowerCase();
-
-      return matchesCategory
-        && matchesDifficulty
-        && searchableText.includes(normalizedSearch);
-    });
-
-    return filtered.sort((left, right) => {
-      if (sortBy === "title") {
-        return left.title.localeCompare(right.title);
-      }
-      if (sortBy === "oldest") {
-        return new Date(left.createdAt || 0) - new Date(right.createdAt || 0);
-      }
-      return new Date(right.createdAt || 0) - new Date(left.createdAt || 0);
-    });
-  }, [courses, search, selectedCategory, selectedDifficulty, sortBy]);
+  const filteredCourses = courses;
+  const hasFilters = Boolean(search.trim() || selectedCategory || selectedDifficulty);
 
   function retryCourses() {
     setError("");
     setIsLoading(true);
+    setPage(1);
+    setCourses([]);
     setRetryCount((count) => count + 1);
   }
 
@@ -152,7 +148,7 @@ export default function CourseCatalog({ showNavbar = false }) {
         </div>
         {!isLoading && !error && (
           <p className="course-results-count" aria-live="polite">
-            {filteredCourses.length} ta kurs
+            {pagination?.total ?? filteredCourses.length} ta kurs
           </p>
         )}
       </div>
@@ -164,14 +160,20 @@ export default function CourseCatalog({ showNavbar = false }) {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
             placeholder="Kurs nomi, mavzu yoki o‘qituvchi..."
           />
         </label>
 
         <label className="course-sort">
           <span>Tartiblash</span>
-          <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+          <select value={sortBy} onChange={(event) => {
+            setSortBy(event.target.value);
+            setPage(1);
+          }}>
             <option value="newest">Eng yangi</option>
             <option value="oldest">Eng eski</option>
             <option value="title">Nomi bo‘yicha</option>
@@ -184,20 +186,26 @@ export default function CourseCatalog({ showNavbar = false }) {
           <button
             type="button"
             className={`course-pill ${selectedCategory === "" ? "is-active" : ""}`}
-            onClick={() => setSelectedCategory("")}
+            onClick={() => {
+              setSelectedCategory("");
+              setPage(1);
+            }}
             aria-pressed={selectedCategory === ""}
           >
             Barchasi
           </button>
-          {categories.map((category) => (
+          {categoryOptions.map(({ value, label }) => (
             <button
-              key={category}
+              key={value}
               type="button"
-              className={`course-pill ${selectedCategory === category ? "is-active" : ""}`}
-              onClick={() => setSelectedCategory(category)}
-              aria-pressed={selectedCategory === category}
+              className={`course-pill ${selectedCategory === value ? "is-active" : ""}`}
+              onClick={() => {
+                setSelectedCategory(value);
+                setPage(1);
+              }}
+              aria-pressed={selectedCategory === value}
             >
-              {category}
+              {label}
             </button>
           ))}
         </div>
@@ -206,14 +214,17 @@ export default function CourseCatalog({ showNavbar = false }) {
           <span>Daraja</span>
           <select
             value={selectedDifficulty}
-            onChange={(event) => setSelectedDifficulty(event.target.value)}
-            disabled={difficulties.length === 0}
+            onChange={(event) => {
+              setSelectedDifficulty(event.target.value);
+              setPage(1);
+            }}
+            disabled={difficultyOptions.length === 0}
           >
             <option value="">
-              {difficulties.length ? "Barcha darajalar" : "Daraja ko‘rsatilmagan"}
+              {difficultyOptions.length ? "Barcha darajalar" : "Daraja ko‘rsatilmagan"}
             </option>
-            {difficulties.map((difficulty) => (
-              <option key={difficulty} value={difficulty}>{difficulty}</option>
+            {difficultyOptions.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
             ))}
           </select>
         </label>
@@ -237,54 +248,58 @@ export default function CourseCatalog({ showNavbar = false }) {
         </div>
       )}
 
-      {!isLoading && !error && courses.length === 0 && (
+      {!isLoading && !error && pagination?.total === 0 && !hasFilters && (
         <p className="course-feedback">
           Hozircha kurslar mavjud emas. Keyinroq yana tekshiring.
         </p>
       )}
 
-      {!isLoading && !error && courses.length > 0 && (
-        filteredCourses.length > 0 ? (
-          <>
-            <div className="course-grid">
-              {filteredCourses.slice(0, visibleCount).map((course) => (
-                <CourseCard
-                  key={course._id || course.id}
-                  course={course}
-                  enrolled={
-                    enrollmentOwner === currentUserId
-                    && enrolledIds.has(String(course._id || course.id))
-                  }
-                />
-              ))}
-            </div>
-            {filteredCourses.length > visibleCount && (
-              <div className="course-catalog-load-more">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setVisibleCount((prev) => prev + 9)}
-                >
-                  Yana yuklash ({filteredCourses.length - visibleCount} ta qoldi)
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="course-feedback">
-            <p>Qidiruv mezonlariga mos kurs topilmadi.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setSelectedCategory("");
-                setSelectedDifficulty("");
-              }}
-            >
-              Filtrlarni tozalash
-            </button>
+      {!isLoading && !error && pagination?.total === 0 && hasFilters && (
+        <div className="course-feedback">
+          <p>Qidiruv mezonlariga mos kurs topilmadi.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setSelectedCategory("");
+              setSelectedDifficulty("");
+              setPage(1);
+            }}
+          >
+            Filtrlarni tozalash
+          </button>
+        </div>
+      )}
+
+      {!isLoading && !error && filteredCourses.length > 0 && (
+        <>
+          <div className="course-grid">
+            {filteredCourses.map((course) => (
+              <CourseCard
+                key={course._id || course.id}
+                course={course}
+                enrolled={
+                  enrollmentOwner === currentUserId
+                  && enrolledIds.has(String(course._id || course.id))
+                }
+              />
+            ))}
           </div>
-        )
+          {pagination?.page < pagination?.totalPages && (
+            <div className="course-catalog-load-more">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={isLoadingMore}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                {isLoadingMore
+                  ? "Yuklanmoqda…"
+                  : `Yana yuklash (${Math.max(0, pagination.total - courses.length)} ta qoldi)`}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

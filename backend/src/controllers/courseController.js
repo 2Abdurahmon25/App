@@ -3,11 +3,20 @@ import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
 import {
+  Announcement,
+  Discussion,
+  LessonBookmark,
+  LessonNote,
+  Quiz,
+  QuizAttempt,
+} from "../models/Learning.js";
+import {
   CourseCoverValidationError,
   isStoredCourseCover,
   removeCourseCover,
   saveCourseCover,
 } from "../services/courseCoverStorage.js";
+import { sanitizePublicCourse } from "../services/courseSanitizers.js";
 
 const courseFields = new Set([
   "title",
@@ -322,14 +331,27 @@ export async function listCourses(req, res, next) {
       difficulty = "",
       sort = "newest",
       page = "1",
-      limit = "0",
+      limit = "9",
     } = req.query;
 
     const filter = { status: { $ne: "draft" } };
 
     if (typeof search === "string" && search.trim()) {
-      const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.$or = [{ title: regex }, { description: regex }, { category: regex }];
+      const searchTerm = search.trim();
+      if (searchTerm.length > 120) {
+        return res.status(400).json({ message:"Qidiruv matni 120 belgidan oshmasligi kerak." });
+      }
+      const regex = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      const matchingTeachers = await User.distinct("_id", {
+        name:regex,
+        role:{ $in:instructorRoles },
+      });
+      filter.$or = [
+        { title:regex },
+        { description:regex },
+        { category:regex },
+        { teacher:{ $in:matchingTeachers } },
+      ];
     }
 
     if (typeof category === "string" && category.trim() && category !== "all") {
@@ -344,28 +366,72 @@ export async function listCourses(req, res, next) {
     }
 
     const sortMap = {
-      newest: { createdAt: -1 },
-      oldest: { createdAt: 1 },
-      title: { title: 1 },
+      newest: { createdAt: -1, _id: -1 },
+      oldest: { createdAt: 1, _id: 1 },
+      title: { title: 1, _id: 1 },
     };
-    const sortQuery = sortMap[sort] || sortMap.newest;
+    const parsedPageValue = Number(page);
+    const parsedLimitValue = Number(limit);
+    const parsedPage = Number.isInteger(parsedPageValue) && parsedPageValue > 0
+      ? parsedPageValue
+      : 1;
+    const parsedLimit = Number.isInteger(parsedLimitValue) && parsedLimitValue > 0
+      ? Math.min(50, parsedLimitValue)
+      : 9;
+    const skip = (parsedPage - 1) * parsedLimit;
+    const publicFilter = { status:{ $ne:"draft" } };
+    const [total, categoryValues, difficultyValues] = await Promise.all([
+      Course.countDocuments(filter),
+      Course.distinct("category", publicFilter),
+      Course.distinct("difficulty", {
+        ...publicFilter,
+        difficulty:{ $exists:true, $ne:null },
+      }),
+    ]);
 
-    const parsedPage = Math.max(1, Number.parseInt(page, 10) || 1);
-    const parsedLimit = Math.max(0, Math.min(50, Number.parseInt(limit, 10) || 0));
-
-    const courseDocs = await Course.find(filter)
-      .populate("teacher", "name")
-      .sort(sortQuery);
-
-    const total = courseDocs.length;
-    const categoriesSet = new Set();
-    for (const doc of courseDocs) {
-      if (doc.category) categoriesSet.add(doc.category);
+    let courseDocs;
+    if (sort === "popular") {
+      courseDocs = await Course.aggregate([
+        { $match:filter },
+        {
+          $lookup:{
+            from:Enrollment.collection.name,
+            let:{ courseId:"$_id" },
+            pipeline:[
+              { $match:{ $expr:{ $eq:["$course","$$courseId"] } } },
+              { $count:"count" },
+            ],
+            as:"catalogEnrollmentCounts",
+          },
+        },
+        {
+          $addFields:{
+            enrollmentCount:{
+              $ifNull:[{ $arrayElemAt:["$catalogEnrollmentCounts.count",0] },0],
+            },
+          },
+        },
+        { $project:{ catalogEnrollmentCounts:0 } },
+        { $sort:{ enrollmentCount:-1, createdAt:-1, _id:-1 } },
+        { $skip:skip },
+        { $limit:parsedLimit },
+      ]);
+      courseDocs = await Course.populate(courseDocs, { path:"teacher", select:"name" });
+    } else {
+      courseDocs = await Course.find(filter)
+        .populate("teacher", "name")
+        .sort(sortMap[sort] || sortMap.newest)
+        .skip(skip)
+        .limit(parsedLimit);
     }
 
-    const courseIds = courseDocs.map((c) => c._id);
+    const courseIds = courseDocs.map((course) => course._id);
     let enrollmentCounts = [];
-    if (courseIds.length > 0 && mongoose.connection.readyState === 1) {
+    if (
+      sort !== "popular" &&
+      courseIds.length > 0 &&
+      mongoose.connection.readyState === 1
+    ) {
       enrollmentCounts = await Enrollment.aggregate([
         { $match: { course: { $in: courseIds } } },
         { $group: { _id: "$course", count: { $sum: 1 } } },
@@ -376,29 +442,23 @@ export async function listCourses(req, res, next) {
       enrollmentCounts.map((item) => [String(item._id), item.count]),
     );
 
-    let courses = courseDocs.map((doc) => {
+    const courses = courseDocs.map((doc) => {
       const obj = typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
-      obj.enrollmentCount = countMap.get(String(doc._id)) || 0;
+      obj.enrollmentCount = Number.isFinite(obj.enrollmentCount)
+        ? obj.enrollmentCount
+        : countMap.get(String(doc._id)) || 0;
       return obj;
     });
 
-    if (sort === "popular") {
-      courses.sort((a, b) => b.enrollmentCount - a.enrollmentCount);
-    }
-
-    if (parsedLimit > 0) {
-      const start = (parsedPage - 1) * parsedLimit;
-      courses = courses.slice(start, start + parsedLimit);
-    }
-
-    const totalPages = parsedLimit > 0 ? Math.max(1, Math.ceil(total / parsedLimit)) : 1;
+    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
 
     return res.json({
-      courses,
-      categories: Array.from(categoriesSet).sort(),
+      courses: courses.map(sanitizePublicCourse),
+      categories: categoryValues.filter(Boolean).sort(),
+      difficulties: difficultyValues.filter(Boolean).sort(),
       pagination: {
         page: parsedPage,
-        limit: parsedLimit || total,
+        limit: parsedLimit,
         total,
         totalPages,
       },
@@ -443,7 +503,7 @@ export async function getCourse(req, res, next) {
   }
 
   try {
-    const course = await Course.findById(courseId).populate("teacher", "name email");
+    const course = await Course.findById(courseId).populate("teacher", "name");
     if (!course || course.status === "draft") {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
@@ -462,22 +522,14 @@ export async function getCourse(req, res, next) {
       : false;
     const hasContentAccess = isAdmin || isOwner || isEnrolled;
 
-    const courseObj = typeof course.toObject === "function" ? course.toObject() : { ...course };
+    let courseObj = typeof course.toObject === "function" ? course.toObject() : { ...course };
     courseObj.enrollmentCount = enrollmentCount;
     courseObj.hasContentAccess = hasContentAccess;
 
-    if (!hasContentAccess && Array.isArray(courseObj.curriculum)) {
-      courseObj.curriculum = courseObj.curriculum.map((mod) => ({
-        ...mod,
-        lessons: Array.isArray(mod.lessons)
-          ? mod.lessons.map((lesson) => {
-              const publicLesson = { ...lesson };
-              delete publicLesson.videoUrl;
-              delete publicLesson.content;
-              return publicLesson;
-            })
-          : [],
-      }));
+    if (!hasContentAccess) {
+      courseObj = sanitizePublicCourse(courseObj);
+      courseObj.enrollmentCount = enrollmentCount;
+      courseObj.hasContentAccess = false;
     }
     if (hasContentAccess && !isOwner && !isAdmin && Array.isArray(courseObj.curriculum)) {
       courseObj.curriculum = courseObj.curriculum.map((mod) => ({
@@ -546,6 +598,7 @@ async function updateCourseFields(req, res, next, partial) {
   let coverFilename;
   let updateCommitted = false;
   let previousCover;
+  let session;
   try {
     const existingCourse = await Course.findOne(filter);
     if (!existingCourse) {
@@ -566,11 +619,35 @@ async function updateCourseFields(req, res, next, partial) {
       courseData.coverImage = coverFilename;
     }
 
-    const course = await Course.findOneAndUpdate(
-      filter,
-      { $set: courseData },
-      { new: true, runValidators: true },
-    );
+    let course;
+    if (validated.instructorId) {
+      session = await mongoose.startSession();
+      await session.withTransaction(async () => {
+        course = await Course.findOneAndUpdate(
+          filter,
+          { $set: courseData },
+          { new: true, runValidators: true, session },
+        );
+        if (!course) return;
+
+        await Quiz.updateMany(
+          { course: course._id },
+          { $set: { teacher: course.teacher } },
+          { session },
+        );
+        await Announcement.updateMany(
+          { course: course._id },
+          { $set: { teacher: course.teacher } },
+          { session },
+        );
+      });
+    } else {
+      course = await Course.findOneAndUpdate(
+        filter,
+        { $set: courseData },
+        { new: true, runValidators: true },
+      );
+    }
     if (!course) {
       if (coverFilename) await cleanupUnattachedCover(coverFilename);
       return res.status(404).json({ message: "Kurs topilmadi." });
@@ -589,6 +666,8 @@ async function updateCourseFields(req, res, next, partial) {
       return res.status(400).json({ message: error.message });
     }
     return next(error);
+  } finally {
+    if (session) await session.endSession();
   }
 }
 
@@ -619,6 +698,12 @@ export async function deleteCourse(req, res, next) {
         { session },
       );
       if (course) {
+        await Quiz.deleteMany({ course: courseId }, { session });
+        await QuizAttempt.deleteMany({ course: courseId }, { session });
+        await Announcement.deleteMany({ course: courseId }, { session });
+        await Discussion.deleteMany({ course: courseId }, { session });
+        await LessonNote.deleteMany({ course: courseId }, { session });
+        await LessonBookmark.deleteMany({ course: courseId }, { session });
         await Enrollment.deleteMany({ course: courseId }, { session });
       }
     });

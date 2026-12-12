@@ -45,12 +45,15 @@ async function requestCourseApi(path, signal, accessToken) {
 }
 
 export async function getCourses(signal) {
-  const data = await requestCourseApi("/courses", signal);
-  if (!Array.isArray(data?.courses)) {
-    throw new Error("Server kurslar ro‘yxatini noto‘g‘ri yubordi.");
+  const firstPage = await getCoursesCatalog({ page: 1, limit: 50 }, signal);
+  const courses = [...firstPage.courses];
+
+  for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+    const result = await getCoursesCatalog({ page, limit: 50 }, signal);
+    courses.push(...result.courses);
   }
 
-  return data.courses;
+  return courses;
 }
 
 export async function getCoursesCatalog(params = {}, signal) {
@@ -71,6 +74,7 @@ export async function getCoursesCatalog(params = {}, signal) {
   return {
     courses: data.courses,
     categories: Array.isArray(data.categories) ? data.categories : [],
+    difficulties: Array.isArray(data.difficulties) ? data.difficulties : [],
     pagination: data.pagination || { page: 1, limit: data.courses.length, total: data.courses.length, totalPages: 1 },
   };
 }

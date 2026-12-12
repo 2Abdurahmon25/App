@@ -12,6 +12,7 @@ const [
   { default: Enrollment },
   { default: mongoose },
   { default: User },
+  { Announcement, Discussion, LessonBookmark, LessonNote, Quiz, QuizAttempt },
   { signAccessToken },
 ] = await Promise.all([
   import("../app.js"),
@@ -19,6 +20,7 @@ const [
   import("../models/Enrollment.js"),
   import("mongoose"),
   import("../models/User.js"),
+  import("../models/Learning.js"),
   import("../config/auth.js"),
 ]);
 
@@ -30,17 +32,36 @@ const familyId = "test-session-family";
 const users = new Map();
 const courses = [];
 const enrollments = [];
+const quizzes = [];
+const quizAttempts = [];
+const announcements = [];
+const discussions = [];
+const lessonNotes = [];
+const lessonBookmarks = [];
 const originalMethods = {
   userFindById: User.findById,
   userFind: User.find,
   userFindOne: User.findOne,
+  userDistinct: User.distinct,
   courseFind: Course.find,
+  courseCountDocuments: Course.countDocuments,
+  courseDistinct: Course.distinct,
+  courseAggregate: Course.aggregate,
+  coursePopulate: Course.populate,
   courseFindById: Course.findById,
   courseFindOne: Course.findOne,
   courseCreate: Course.create,
   courseFindOneAndUpdate: Course.findOneAndUpdate,
   courseFindOneAndDelete: Course.findOneAndDelete,
   enrollmentDeleteMany: Enrollment.deleteMany,
+  quizUpdateMany: Quiz.updateMany,
+  quizDeleteMany: Quiz.deleteMany,
+  quizAttemptDeleteMany: QuizAttempt.deleteMany,
+  announcementUpdateMany: Announcement.updateMany,
+  announcementDeleteMany: Announcement.deleteMany,
+  discussionDeleteMany: Discussion.deleteMany,
+  lessonNoteDeleteMany: LessonNote.deleteMany,
+  lessonBookmarkDeleteMany: LessonBookmark.deleteMany,
   mongooseStartSession: mongoose.startSession,
 };
 let server;
@@ -118,6 +139,16 @@ function matchesCourse(course, filter) {
   if (filter._id && course._id !== String(filter._id)) return false;
   if (filter.teacher && course.teacher !== String(filter.teacher)) return false;
   if (filter.status?.$ne && course.status === filter.status.$ne) return false;
+  if (filter.category && course.category !== filter.category) return false;
+  if (filter.difficulty && course.difficulty !== filter.difficulty) return false;
+  if (filter.$or && !filter.$or.some((condition) => {
+    const [field, matcher] = Object.entries(condition)[0] || [];
+    if (!field || !matcher) return false;
+    if (field === "teacher") {
+      return matcher.$in?.includes(course.teacher);
+    }
+    return matcher.test(String(course[field] || ""));
+  })) return false;
   return true;
 }
 
@@ -165,18 +196,75 @@ before(async () => {
       return Promise.resolve(user && matchesRole ? user : null).then(resolve, reject);
     },
   });
-  Course.find = (filter = {}) => ({
+  User.distinct = async (field, filter) => {
+    if (field !== "_id") return [];
+    return [...users.values()]
+      .filter((user) => filter.role?.$in?.includes(user.role))
+      .filter((user) => filter.name.test(user.name))
+      .map((user) => user._id);
+  };
+  const matchingCourses = (filter = {}) => courses.filter(
+    (course) => matchesCourse(course, filter),
+  );
+  Course.countDocuments = async (filter = {}) => matchingCourses(filter).length;
+  Course.distinct = async (field, filter = {}) => [...new Set(
+    courses
+      .filter((course) => matchesCourse(course, filter))
+      .map((course) => course[field])
+      .filter((value) => value !== undefined),
+  )];
+  Course.aggregate = async (pipeline) => {
+    const filter = pipeline.find((stage) => stage.$match)?.$match || {};
+    const sort = pipeline.find((stage) => stage.$sort)?.$sort || {};
+    const skip = pipeline.find((stage) => Object.hasOwn(stage, "$skip"))?.$skip || 0;
+    const limit = pipeline.find((stage) => Object.hasOwn(stage, "$limit"))?.$limit;
+    let results = matchingCourses(filter).map((course) => ({
+      ...course,
+      enrollmentCount: enrollments.filter(
+        (entry) => String(entry.course) === String(course._id),
+      ).length,
+    }));
+    results.sort((left, right) => {
+      for (const [field, direction] of Object.entries(sort)) {
+        const comparison = left[field] < right[field] ? -1 : left[field] > right[field] ? 1 : 0;
+        if (comparison) return comparison * direction;
+      }
+      return 0;
+    });
+    results = results.slice(skip, limit === undefined ? undefined : skip + limit);
+    return results;
+  };
+  Course.populate = async (documents) => documents.map(populatedCourse);
+  Course.find = (filter = {}) => {
+    let results = matchingCourses(filter).map(populatedCourse);
+    const query = {
     populate() {
       return this;
     },
-    sort() {
-      return Promise.resolve(
-        courses
-          .filter((course) => matchesCourse(course, filter))
-          .map(populatedCourse),
-      );
+    sort(sortSpec) {
+      const [[field, direction]] = Object.entries(sortSpec || {});
+      if (field) {
+        results = [...results].sort((left, right) => {
+          const comparison = String(left[field] || "").localeCompare(String(right[field] || ""));
+          return comparison * direction;
+        });
+      }
+      return this;
     },
-  });
+    skip(count) {
+      this.skipCount = count;
+      return this;
+    },
+    limit(count) {
+      results = results.slice(this.skipCount || 0, (this.skipCount || 0) + count);
+      return Promise.resolve(results);
+    },
+    then(resolve, reject) {
+      return Promise.resolve(results).then(resolve, reject);
+    },
+    };
+    return query;
+  };
   Course.findById = (id) => ({
     populate() {
       return this;
@@ -216,15 +304,50 @@ before(async () => {
     enrollments.splice(0, enrollments.length, ...remaining);
     return { deletedCount };
   };
+  const deleteByCourse = async (records, filter) => {
+    const remaining = records.filter((entry) => String(entry.course) !== String(filter.course));
+    const deletedCount = records.length - remaining.length;
+    records.splice(0, records.length, ...remaining);
+    return { deletedCount };
+  };
+  Quiz.updateMany = async (filter, update) => {
+    for (const quiz of quizzes.filter((entry) => String(entry.course) === String(filter.course))) {
+      Object.assign(quiz, update.$set);
+    }
+    return { modifiedCount: quizzes.length };
+  };
+  Announcement.updateMany = async (filter, update) => {
+    for (const announcement of announcements.filter((entry) => String(entry.course) === String(filter.course))) {
+      Object.assign(announcement, update.$set);
+    }
+    return { modifiedCount: announcements.length };
+  };
+  Quiz.deleteMany = (filter) => deleteByCourse(quizzes, filter);
+  QuizAttempt.deleteMany = (filter) => deleteByCourse(quizAttempts, filter);
+  Announcement.deleteMany = (filter) => deleteByCourse(announcements, filter);
+  Discussion.deleteMany = (filter) => deleteByCourse(discussions, filter);
+  LessonNote.deleteMany = (filter) => deleteByCourse(lessonNotes, filter);
+  LessonBookmark.deleteMany = (filter) => deleteByCourse(lessonBookmarks, filter);
   mongoose.startSession = async () => ({
     async withTransaction(callback) {
-      const courseSnapshot = [...courses];
-      const enrollmentSnapshot = [...enrollments];
+      const courseSnapshot = courses.map((entry) => ({ ...entry }));
+      const enrollmentSnapshot = enrollments.map((entry) => ({ ...entry }));
+      const relatedSnapshots = [
+        [quizzes, quizzes.map((entry) => ({ ...entry }))],
+        [quizAttempts, quizAttempts.map((entry) => ({ ...entry }))],
+        [announcements, announcements.map((entry) => ({ ...entry }))],
+        [discussions, discussions.map((entry) => ({ ...entry }))],
+        [lessonNotes, lessonNotes.map((entry) => ({ ...entry }))],
+        [lessonBookmarks, lessonBookmarks.map((entry) => ({ ...entry }))],
+      ];
       try {
         await callback();
       } catch (error) {
         courses.splice(0, courses.length, ...courseSnapshot);
         enrollments.splice(0, enrollments.length, ...enrollmentSnapshot);
+        for (const [collection, snapshot] of relatedSnapshots) {
+          collection.splice(0, collection.length, ...snapshot);
+        }
         throw error;
       }
     },
@@ -243,13 +366,26 @@ after(async () => {
   User.findById = originalMethods.userFindById;
   User.find = originalMethods.userFind;
   User.findOne = originalMethods.userFindOne;
+  User.distinct = originalMethods.userDistinct;
   Course.find = originalMethods.courseFind;
+  Course.countDocuments = originalMethods.courseCountDocuments;
+  Course.distinct = originalMethods.courseDistinct;
+  Course.aggregate = originalMethods.courseAggregate;
+  Course.populate = originalMethods.coursePopulate;
   Course.findById = originalMethods.courseFindById;
   Course.findOne = originalMethods.courseFindOne;
   Course.create = originalMethods.courseCreate;
   Course.findOneAndUpdate = originalMethods.courseFindOneAndUpdate;
   Course.findOneAndDelete = originalMethods.courseFindOneAndDelete;
   Enrollment.deleteMany = originalMethods.enrollmentDeleteMany;
+  Quiz.updateMany = originalMethods.quizUpdateMany;
+  Quiz.deleteMany = originalMethods.quizDeleteMany;
+  QuizAttempt.deleteMany = originalMethods.quizAttemptDeleteMany;
+  Announcement.updateMany = originalMethods.announcementUpdateMany;
+  Announcement.deleteMany = originalMethods.announcementDeleteMany;
+  Discussion.deleteMany = originalMethods.discussionDeleteMany;
+  LessonNote.deleteMany = originalMethods.lessonNoteDeleteMany;
+  LessonBookmark.deleteMany = originalMethods.lessonBookmarkDeleteMany;
   mongoose.startSession = originalMethods.mongooseStartSession;
 });
 
@@ -438,6 +574,12 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(studentDelete.status, 403);
 
   enrollments.push({ course: courseId, student: studentId });
+  quizzes.push({ course: courseId, teacher: teacherId });
+  quizAttempts.push({ course: courseId, quiz: "quiz-for-course" });
+  announcements.push({ course: courseId, teacher: teacherId });
+  discussions.push({ course: courseId });
+  lessonNotes.push({ course: courseId });
+  lessonBookmarks.push({ course: courseId });
   const deleteMany = Enrollment.deleteMany;
   Enrollment.deleteMany = async () => {
     throw new Error("Enrollment cleanup failed");
@@ -450,6 +592,12 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(failedDelete.status, 500);
   assert.equal(courses.some((course) => course._id === courseId), true);
   assert.equal(enrollments.length, 1);
+  assert.equal(quizzes.length, 1);
+  assert.equal(quizAttempts.length, 1);
+  assert.equal(announcements.length, 1);
+  assert.equal(discussions.length, 1);
+  assert.equal(lessonNotes.length, 1);
+  assert.equal(lessonBookmarks.length, 1);
 
   const deleted = await request(`/api/courses/${courseId}`, {
     method: "DELETE",
@@ -457,6 +605,117 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   });
   assert.equal(deleted.status, 200);
   assert.equal(enrollments.length, 0);
+  assert.equal(quizzes.length, 0);
+  assert.equal(quizAttempts.length, 0);
+  assert.equal(announcements.length, 0);
+  assert.equal(discussions.length, 0);
+  assert.equal(lessonNotes.length, 0);
+  assert.equal(lessonBookmarks.length, 0);
+});
+
+test("public course responses omit private lessons, resources, videos, and teacher email", async () => {
+  courses.length = 0;
+  const created = await request("/api/courses", {
+    method: "POST",
+    id: teacherId,
+    body: {
+      title: "Public course",
+      description: "Public outline only.",
+      curriculum: [{
+        title: "Module",
+        lessons: [
+          {
+            title: "Published lesson",
+            description: "Public summary",
+            status: "published",
+            content: "Private lesson body",
+            videoUrl: "https://private.example/video",
+            practiceInstructions: "Internal practice",
+            resources: [{ name: "Internal resource", url: "https://private.example/resource" }],
+          },
+          {
+            title: "Draft lesson",
+            status: "draft",
+            content: "Unpublished content",
+          },
+        ],
+      }],
+    },
+  });
+  assert.equal(created.status, 201);
+  const courseId = (await created.json()).course._id;
+
+  const catalog = await request("/api/courses");
+  const catalogCourse = (await catalog.json()).courses[0];
+  assert.equal(catalogCourse.teacher.email, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons.length, 1);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].content, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].videoUrl, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].resources, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].practiceInstructions, undefined);
+
+  const detail = await request(`/api/courses/${courseId}`);
+  const detailCourse = (await detail.json()).course;
+  assert.equal(detailCourse.teacher.email, undefined);
+  assert.equal(detailCourse.curriculum[0].lessons.length, 1);
+  assert.equal(detailCourse.curriculum[0].lessons[0].content, undefined);
+});
+
+test("public catalog filtering and pagination are applied before returning courses", async () => {
+  courses.length = 0;
+  for (let index = 1; index <= 12; index += 1) {
+    courses.push(makeCourse({
+      _id: `64b0000000000000000001${String(index).padStart(2, "0")}`,
+      title: `Technology Course ${String(index).padStart(2, "0")}`,
+      description: "Public catalog fixture",
+      category: "Technology",
+      difficulty: "beginner",
+      teacher: teacherId,
+    }));
+  }
+  courses.push(makeCourse({
+    _id: "64b000000000000000000199",
+    title: "Other Category Course",
+    category: "Business",
+    teacher: teacherId,
+  }));
+
+  const response = await request(
+    "/api/courses?category=Technology&difficulty=beginner&sort=title&page=2&limit=5",
+  );
+  assert.equal(response.status, 200);
+  const catalog = await response.json();
+  assert.equal(catalog.pagination.total, 12);
+  assert.equal(catalog.pagination.page, 2);
+  assert.equal(catalog.pagination.totalPages, 3);
+  assert.equal(catalog.courses.length, 5);
+  assert.deepEqual(
+    catalog.courses.map((course) => course.title),
+    [
+      "Technology Course 06",
+      "Technology Course 07",
+      "Technology Course 08",
+      "Technology Course 09",
+      "Technology Course 10",
+    ],
+  );
+
+  enrollments.length = 0;
+  enrollments.push(
+    { course: courses[0]._id },
+    { course: courses[0]._id },
+    { course: courses[1]._id },
+  );
+  const popular = await request("/api/courses?sort=popular&limit=2");
+  const popularCourses = (await popular.json()).courses;
+  assert.deepEqual(
+    popularCourses.map((course) => course._id),
+    [courses[0]._id, courses[1]._id],
+  );
+  assert.deepEqual(
+    popularCourses.map((course) => course.enrollmentCount),
+    [2, 1],
+  );
 });
 
 test("administrators can assign instructors while teachers manage only their courses", async () => {
@@ -476,6 +735,32 @@ test("administrators can assign instructors while teachers manage only their cou
     id: secondTeacherId,
   });
   assert.deepEqual((await secondTeacherManaged.json()).courses, []);
+
+  const reassignableCourseId=(await createdByTeacher.json()).course._id;
+  quizzes.push({ course:reassignableCourseId, teacher:teacherId });
+  announcements.push({ course:reassignableCourseId, teacher:teacherId });
+  const reassigned=await request(`/api/courses/${reassignableCourseId}`,{
+    method:"PATCH",
+    id:adminId,
+    body:{instructorId:secondTeacherId},
+  });
+  assert.equal(reassigned.status,200);
+  assert.equal((await reassigned.json()).course.teacher,secondTeacherId);
+  assert.equal(quizzes[0].teacher,secondTeacherId);
+  assert.equal(announcements[0].teacher,secondTeacherId);
+
+  const updateAnnouncements=Announcement.updateMany;
+  Announcement.updateMany=async()=>{throw new Error("Announcement reassignment failed");};
+  const failedReassignment=await request(`/api/courses/${reassignableCourseId}`,{
+    method:"PATCH",
+    id:adminId,
+    body:{instructorId:teacherId},
+  });
+  Announcement.updateMany=updateAnnouncements;
+  assert.equal(failedReassignment.status,500);
+  assert.equal(courses.find((course)=>course._id===reassignableCourseId).teacher,secondTeacherId);
+  assert.equal(quizzes[0].teacher,secondTeacherId);
+  assert.equal(announcements[0].teacher,secondTeacherId);
 
   const instructors = await request("/api/courses/manage/instructors", {
     id: adminId,
