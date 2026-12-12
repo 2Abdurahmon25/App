@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import User from "../models/User.js";
+import { ensureQuizAttemptIndexes } from "../services/quizAttemptIndexes.js";
 
 export default async function connectDB() {
   const mongoUri = process.env.MONGO_URI?.trim();
@@ -16,6 +17,7 @@ export default async function connectDB() {
 
   // Wait for model indexes, including the unique email index.
   await User.init();
+  await ensureQuizAttemptIndexes();
 
   console.log("Connected to MongoDB successfully!");
 }

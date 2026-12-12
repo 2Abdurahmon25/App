@@ -42,14 +42,16 @@ const attemptSchema = new mongoose.Schema({
   totalPoints: { type: Number, min: 0, default: 0 },
   passed: { type: Boolean, default: false },
   startedAt: { type: Date, default: Date.now },
+  submissionStartedAt: { type: Date, default: null },
   submittedAt: { type: Date, default: null },
-  status: { type: String, enum: ["active", "submitting", "submitted", "expired"], default: "submitted" },
-}, { timestamps: true });
+  status: { type: String, enum: ["active", "submitted", "expired"], default: "submitted" },
+}, { timestamps: true, autoIndex: false });
 attemptSchema.index(
   { student: 1, quiz: 1 },
   {
     unique: true,
-    partialFilterExpression: { status: { $in: ["active", "submitting"] } },
+    partialFilterExpression: { status: "active" },
+    name: "one_active_quiz_attempt_per_student",
   },
 );
 
