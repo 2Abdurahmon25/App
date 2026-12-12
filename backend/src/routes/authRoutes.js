@@ -28,7 +28,7 @@ function createLimiter(windowMs, limit, message) {
 
 const registrationLimiter = createLimiter(
   15 * 60 * 1000,
-  5,
+  10,
   "Ro‘yxatdan o‘tishga urinishlar soni oshib ketdi. Keyinroq qayta urinib ko‘ring.",
 );
 const verificationLimiter = createLimiter(

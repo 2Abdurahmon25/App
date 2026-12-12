@@ -86,7 +86,90 @@ function setPathValue(object, path, value) {
   current[parts[parts.length - 1]] = value;
 }
 
+function evaluateUpdateExpression(expression, document, variables = {}) {
+  if (typeof expression === "string") {
+    if (expression.startsWith("$$")) {
+      const [name, ...path] = expression.slice(2).split(".");
+      return path.reduce((value, part) => value?.[part], variables[name]);
+    }
+    if (expression.startsWith("$")) {
+      return getPathValue(document, expression.slice(1));
+    }
+    return expression;
+  }
+
+  if (expression === null || typeof expression !== "object" || expression instanceof Date) {
+    return expression;
+  }
+  if (Array.isArray(expression)) {
+    return expression.map((item) => evaluateUpdateExpression(item, document, variables));
+  }
+  if (Object.hasOwn(expression, "$concatArrays")) {
+    return expression.$concatArrays.flatMap((item) =>
+      evaluateUpdateExpression(item, document, variables),
+    );
+  }
+  if (Object.hasOwn(expression, "$map")) {
+    const { input, as = "this", in: mappedExpression } = expression.$map;
+    return evaluateUpdateExpression(input, document, variables).map((item) =>
+      evaluateUpdateExpression(mappedExpression, document, { ...variables, [as]: item }),
+    );
+  }
+  if (Object.hasOwn(expression, "$cond")) {
+    const [condition, whenTrue, whenFalse] = expression.$cond;
+    return evaluateUpdateExpression(
+      evaluateUpdateExpression(condition, document, variables)
+        ? whenTrue
+        : whenFalse,
+      document,
+      variables,
+    );
+  }
+  if (Object.hasOwn(expression, "$eq")) {
+    const [left, right] = expression.$eq.map((item) =>
+      evaluateUpdateExpression(item, document, variables),
+    );
+    return left === right;
+  }
+  if (Object.hasOwn(expression, "$mergeObjects")) {
+    return Object.assign(
+      {},
+      ...expression.$mergeObjects.map((item) =>
+        evaluateUpdateExpression(item, document, variables),
+      ),
+    );
+  }
+
+  return Object.fromEntries(
+    Object.entries(expression).map(([key, value]) => [
+      key,
+      evaluateUpdateExpression(value, document, variables),
+    ]),
+  );
+}
+
 function applyUpdate(document, query, update, options = {}) {
+  if (Array.isArray(update)) {
+    for (const stage of update) {
+      for (const [path, expression] of Object.entries(stage.$set || {})) {
+        setPathValue(
+          document,
+          path,
+          evaluateUpdateExpression(expression, document),
+        );
+      }
+    }
+    return;
+  }
+
+  if (update.$set?.["refreshTokens.$.revokedAt"] && update.$push?.refreshTokens) {
+    const error = new Error(
+      "Updating the path 'refreshTokens.$.revokedAt' would create a conflict at 'refreshTokens'",
+    );
+    error.code = 40;
+    throw error;
+  }
+
   for (const [path, value] of Object.entries(update.$set || {})) {
     if (path.includes(".$.")) {
       const elementCondition = query.refreshTokens?.$elemMatch;

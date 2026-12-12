@@ -628,19 +628,39 @@ export async function refresh(req, res, next) {
           },
         },
       },
-      {
-        $set: { "refreshTokens.$.revokedAt": now },
-        $push: {
-          refreshTokens: {
-            tokenHash: hashToken(nextRefreshToken),
-            familyId: session.familyId,
-            expiresAt: nextExpiresAt,
-            rememberMe: session.rememberMe === true,
-            revokedAt: null,
-            createdAt: now,
+      [
+        {
+          $set: {
+            refreshTokens: {
+              $concatArrays: [
+                {
+                  $map: {
+                    input: "$refreshTokens",
+                    as: "session",
+                    in: {
+                      $cond: [
+                        { $eq: ["$$session.tokenHash", tokenHash] },
+                        { $mergeObjects: ["$$session", { revokedAt: now }] },
+                        "$$session",
+                      ],
+                    },
+                  },
+                },
+                [
+                  {
+                    tokenHash: hashToken(nextRefreshToken),
+                    familyId: session.familyId,
+                    expiresAt: nextExpiresAt,
+                    rememberMe: session.rememberMe === true,
+                    revokedAt: null,
+                    createdAt: now,
+                  },
+                ],
+              ],
+            },
           },
         },
-      },
+      ],
     );
 
     if (rotated.modifiedCount !== 1) {

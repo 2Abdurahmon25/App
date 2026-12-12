@@ -24,10 +24,22 @@ const emptyForm = {
   category: "",
   difficulty: "",
   status: "draft",
-  learningObjectives: "",
   curriculum: [],
   instructorId: "",
 };
+
+const courseThemes = [
+  "Umumiy",
+  "Texnologiya",
+  "Dasturlash",
+  "Veb dasturlash",
+  "Dizayn",
+  "Matematika",
+  "Tabiiy fanlar",
+  "Biznes",
+  "Ma’lumotlar va raqamli ko‘nikmalar",
+  "Ta’lim va samaradorlik",
+];
 
 function getFormValues(course) {
   if (!course) return { ...emptyForm };
@@ -40,9 +52,6 @@ function getFormValues(course) {
     category: course.category || "",
     difficulty: course.difficulty || "",
     status: course.status || "published",
-    learningObjectives: Array.isArray(course.learningObjectives)
-      ? course.learningObjectives.join("\n")
-      : "",
     curriculum: Array.isArray(course.curriculum)
       ? course.curriculum.map((module) => ({
           title: module.title || "",
@@ -81,6 +90,14 @@ export default function CourseManagement() {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState("");
   const coverPreviewUrl = useRef("");
+  const coverDialogRef = useRef(null);
+  const coverPickerRef = useRef(null);
+  const pendingCoverPreviewUrl = useRef("");
+  const [isCoverDialogOpen, setIsCoverDialogOpen] = useState(false);
+  const [isCoverDragging, setIsCoverDragging] = useState(false);
+  const [pendingCoverFile, setPendingCoverFile] = useState(null);
+  const [pendingCoverPreview, setPendingCoverPreview] = useState("");
+  const [coverDialogError, setCoverDialogError] = useState("");
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -131,7 +148,18 @@ export default function CourseManagement() {
 
   useEffect(() => () => {
     if (coverPreviewUrl.current) URL.revokeObjectURL(coverPreviewUrl.current);
+    if (pendingCoverPreviewUrl.current) URL.revokeObjectURL(pendingCoverPreviewUrl.current);
   }, []);
+
+  useEffect(() => {
+    const dialog = coverDialogRef.current;
+    if (!isCoverDialogOpen || !dialog) return undefined;
+
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, [isCoverDialogOpen]);
 
   function selectCoverFile(file) {
     if (coverPreviewUrl.current) {
@@ -140,6 +168,57 @@ export default function CourseManagement() {
     coverPreviewUrl.current = file ? URL.createObjectURL(file) : "";
     setCoverFile(file);
     setCoverPreview(coverPreviewUrl.current);
+  }
+
+  function clearPendingCover() {
+    if (pendingCoverPreviewUrl.current) {
+      URL.revokeObjectURL(pendingCoverPreviewUrl.current);
+    }
+    pendingCoverPreviewUrl.current = "";
+    setPendingCoverFile(null);
+    setPendingCoverPreview("");
+  }
+
+  function openCoverDialog() {
+    clearPendingCover();
+    setCoverDialogError("");
+    setIsCoverDialogOpen(true);
+  }
+
+  function closeCoverDialog() {
+    setIsCoverDialogOpen(false);
+    setIsCoverDragging(false);
+    setCoverDialogError("");
+    clearPendingCover();
+  }
+
+  function stageCoverFile(file) {
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      clearPendingCover();
+      setCoverDialogError("Muqova JPEG, PNG yoki WebP formatida bo‘lishi kerak.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      clearPendingCover();
+      setCoverDialogError("Muqova hajmi 5 MB dan oshmasligi kerak.");
+      return;
+    }
+
+    if (pendingCoverPreviewUrl.current) {
+      URL.revokeObjectURL(pendingCoverPreviewUrl.current);
+    }
+    pendingCoverPreviewUrl.current = URL.createObjectURL(file);
+    setPendingCoverFile(file);
+    setPendingCoverPreview(pendingCoverPreviewUrl.current);
+    setCoverDialogError("");
+  }
+
+  function applyPendingCover() {
+    if (!pendingCoverFile) return;
+    selectCoverFile(pendingCoverFile);
+    closeCoverDialog();
   }
 
   function startEditing(course = null) {
@@ -254,10 +333,6 @@ export default function CourseManagement() {
       category: form.category.trim(),
       difficulty: form.difficulty,
       status: form.status,
-      learningObjectives: form.learningObjectives
-        .split("\n")
-        .map((objective) => objective.trim())
-        .filter(Boolean),
       curriculum: form.curriculum
         .filter((module) => module.title.trim())
         .map((module) => ({
@@ -377,10 +452,21 @@ export default function CourseManagement() {
                 <input
                   required
                   maxLength={60}
+                  list="course-theme-options"
                   value={form.category}
                   onChange={(event) => updateForm("category", event.target.value)}
                   placeholder="Masalan: Dasturlash"
                 />
+                <datalist id="course-theme-options">
+                  {[...new Set([
+                    ...courseThemes,
+                    ...courses
+                      .map((course) => course.category)
+                      .filter((category) => typeof category === "string" && category.trim()),
+                  ])].map((theme) => (
+                    <option key={theme} value={theme} />
+                  ))}
+                </datalist>
               </label>
 
               <label className="course-management-field">
@@ -437,35 +523,121 @@ export default function CourseManagement() {
                 />
               </label>
 
-              <label className="course-management-field course-management-wide">
-                <span>O‘quv maqsadlari <small>(har bir maqsadni alohida qatorda yozing)</small></span>
-                <textarea
-                  rows={4}
-                  value={form.learningObjectives}
-                  onChange={(event) => updateForm("learningObjectives", event.target.value)}
-                  placeholder={"Amaliy ko‘nikma hosil qilish\nMavzuni mustaqil qo‘llash"}
-                />
-              </label>
-
               <div className="course-management-field course-management-wide">
                 <span>Muqova rasmi</span>
                 <div className="course-management-cover-control">
                   {previewImage && (
                     <img src={previewImage} alt="Kurs muqovasi ko‘rinishi" />
                   )}
-                  <div>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(event) => {
-                        const selected = event.target.files?.[0] || null;
-                        selectCoverFile(selected);
-                      }}
-                    />
+                  <div className="course-management-cover-actions">
+                    <button
+                      type="button"
+                      className="course-management-text-button"
+                      onClick={openCoverDialog}
+                    >
+                      {previewImage ? "Rasmni o‘zgartirish" : "Rasm tanlash"}
+                    </button>
                     <small>JPEG, PNG yoki WebP; eng ko‘pi 5 MB.</small>
                   </div>
                 </div>
               </div>
+
+              {isCoverDialogOpen && (
+                <dialog
+                  ref={coverDialogRef}
+                  className="course-management-cover-dialog"
+                  aria-labelledby="course-cover-dialog-title"
+                  onCancel={(event) => {
+                    event.preventDefault();
+                    closeCoverDialog();
+                  }}
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget) closeCoverDialog();
+                  }}
+                >
+                  <div className="course-management-cover-dialog-heading">
+                    <div>
+                      <span className="course-management-eyebrow">KURS MUQOVASI</span>
+                      <h3 id="course-cover-dialog-title">Rasm yuklash</h3>
+                    </div>
+                    <button
+                      type="button"
+                      className="course-management-text-button"
+                      onClick={closeCoverDialog}
+                      aria-label="Oynani yopish"
+                    >
+                      Yopish
+                    </button>
+                  </div>
+
+                  <div
+                    className={`course-management-cover-dropzone${isCoverDragging ? " is-dragging" : ""}`}
+                    onDragEnter={(event) => {
+                      event.preventDefault();
+                      setIsCoverDragging(true);
+                    }}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) {
+                        setIsCoverDragging(false);
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setIsCoverDragging(false);
+                      stageCoverFile(event.dataTransfer.files?.[0]);
+                    }}
+                  >
+                    {pendingCoverPreview ? (
+                      <img src={pendingCoverPreview} alt="Tanlangan muqova rasmi" />
+                    ) : (
+                      <p>Rasmni shu yerga tashlang</p>
+                    )}
+                    <span>yoki</span>
+                    <input
+                      ref={coverPickerRef}
+                      className="course-management-file-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        stageCoverFile(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="course-management-text-button"
+                      onClick={() => coverPickerRef.current?.click()}
+                    >
+                      Kompyuterdan rasm tanlash
+                    </button>
+                    <small>JPEG, PNG yoki WebP; eng ko‘pi 5 MB.</small>
+                  </div>
+
+                  {coverDialogError && (
+                    <p className="course-management-error" role="alert">
+                      {coverDialogError}
+                    </p>
+                  )}
+
+                  <div className="course-management-cover-dialog-actions">
+                    <button
+                      type="button"
+                      className="course-management-text-button"
+                      onClick={closeCoverDialog}
+                    >
+                      Bekor qilish
+                    </button>
+                    <Button
+                      type="button"
+                      disabled={!pendingCoverFile}
+                      onClick={applyPendingCover}
+                    >
+                      Rasmni qo‘llash
+                    </Button>
+                  </div>
+                </dialog>
+              )}
 
               <section className="course-management-curriculum course-management-wide">
                 <div className="course-management-section-heading">
