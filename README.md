@@ -28,12 +28,12 @@ Set the following in `backend.env`:
 | `JWT_ACCESS_EXPIRES_IN` | No | JWT lifetime; defaults to `15m` |
 | `REFRESH_TOKEN_DAYS` | No | Refresh session lifetime, 1–90 days; defaults to `30` |
 | `EMAIL_VERIFICATION_TOKEN_HOURS` | No | Verification link lifetime, 1–168 hours; defaults to `24` |
-| `PASSWORD_RESET_TOKEN_MINUTES` | No | Reset link lifetime, 1–120 minutes; defaults to `30` |
+| `PASSWORD_RESET_TOKEN_MINUTES` | No | Password reset code lifetime, 1–120 minutes; defaults to `30` |
 | `EMAIL_USER` | Yes for email flows | Nodemailer sender address |
 | `EMAIL_PASS` | Yes for email flows | SMTP/Gmail app password |
 | `MONGO_DNS_SERVER` | No | Optional DNS resolver for MongoDB SRV lookups |
 
-In local development, the frontend calls `/api` on its own origin and Vite proxies those requests to `http://localhost:5000`. If the API uses a different local address, set `VITE_API_PROXY_TARGET` in `.env`. For production, set `VITE_API_URL` to the deployed API base URL including `/api` (for example, `https://api.example.com/api`) before building the frontend, and set `FRONTEND_ORIGIN` in `backend.env` to the exact frontend origin. The production frontend/API must also be configured to allow credentialed requests and the refresh-cookie policy described below.
+In local development, the frontend calls `/api` on its own origin and Vite proxies those requests to `http://localhost:5000`. If the API uses a different local address, set `VITE_API_PROXY_TARGET` in `.env`. For production, set `VITE_API_URL` to the deployed API base URL including `/api` (for example, `https://api.example.com/api`) before building the frontend, and set `FRONTEND_ORIGIN` in `backend.env` to the exact frontend origin. `VITE_API_URL` must be a root-relative path or an `http://` or `https://` URL; filesystem URLs such as `file:///...` are not valid API URLs. The production frontend/API must also be configured to allow credentialed requests and the refresh-cookie policy described below.
 
 Generate a signing secret locally instead of reusing an email or database password:
 
@@ -74,8 +74,8 @@ All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: ap
 | `POST /refresh` | Refresh cookie | Rotate refresh session and return an access JWT |
 | `POST /logout` | Refresh cookie | Revoke the current refresh-token family |
 | `GET /me` | Bearer access JWT | Return the authenticated safe user |
-| `POST /forgot-password` | Public | Request a reset link using `{ "email": "..." }` |
-| `POST /reset-password` | Public | Set a new password with `{ "token": "...", "password": "..." }` |
+| `POST /forgot-password` | Public | Request a reset code using `{ "email": "..." }` |
+| `POST /reset-password` | Public | Set a new password with `{ "email": "...", "code": "123456", "password": "..." }` |
 
 Example registration:
 
@@ -156,9 +156,9 @@ POST /api/auth/logout
 Cookie: eduflow_refresh=<browser-managed>
 ```
 
-Password reset requests always return a generic response whether or not a verified account exists. Reset links expire, are single-use, and changing a password revokes sessions. `POST /logout` is idempotent and clears the refresh cookie.
+Password reset requests always return a generic response whether or not a verified account exists. A verified account receives a six-digit reset code by email. Codes expire according to `PASSWORD_RESET_TOKEN_MINUTES`, are single-use, and allow at most five attempts. Changing a password revokes existing sessions. `POST /logout` is idempotent and clears the refresh cookie.
 
-Request a password reset and consume the link from the email:
+Request a password reset and submit the code from the email:
 
 ```http
 POST /api/auth/forgot-password
@@ -172,7 +172,8 @@ POST /api/auth/reset-password
 Content-Type: application/json
 
 {
-  "token": "<password-reset-token-from-email>",
+  "email": "jordan@example.com",
+  "code": "123456",
   "password": "a-new-strong-password"
 }
 ```
@@ -288,7 +289,7 @@ Run backend endpoint tests:
 npm --prefix backend test
 ```
 
-The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation and replay revocation, logout, forgot password, successful password reset, and expired/reused reset tokens. They do not send real emails or modify the configured MongoDB database.
+The tests start the Express app on a temporary local port and stub the Mongoose model and Nodemailer transport. They cover successful registration and email-link verification, invalid and expired verification, resend cooldown, verified/unverified login, invalid credentials, protected-route access, refresh rotation and replay revocation, logout, generic forgot-password responses, reset-code hashing, invalid attempts, attempt limits, expiry, reuse prevention, and successful password reset. They do not send real emails or modify the configured MongoDB database.
 
 Run frontend validation:
 

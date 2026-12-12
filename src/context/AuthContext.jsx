@@ -5,6 +5,8 @@ const apiBaseUrl = (
 ).replace(/\/+$/, "");
 const apiUnavailableMessage =
   "Serverga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.";
+const invalidApiUrlMessage =
+  "VITE_API_URL faqat /api kabi yo‘l yoki http:// yoki https:// manzili bo‘lishi kerak.";
 
 class ApiError extends Error {
   constructor(message, status, code) {
@@ -13,6 +15,21 @@ class ApiError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+function getApiUrl(path) {
+  let url;
+  try {
+    url = new URL(`${apiBaseUrl}${path}`, window.location.origin);
+  } catch {
+    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
+  }
+
+  return url.href;
 }
 
 async function readJson(response) {
@@ -34,9 +51,10 @@ async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
   }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
+  const url = getApiUrl(path);
   let response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, {
+    response = await fetch(url, {
       method,
       headers,
       credentials: "include",
@@ -216,9 +234,9 @@ export function AuthProvider({ children }) {
   );
 
   const resetPassword = useCallback(
-    (token, password) => request("/auth/reset-password", {
+    (email, code, password) => request("/auth/reset-password", {
       method: "POST",
-      body: { token, password },
+      body: { email, code, password },
       authenticated: false,
       retry: false,
     }),

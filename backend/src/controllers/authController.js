@@ -1,8 +1,16 @@
 import bcrypt from "bcryptjs";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import User from "../models/User.js";
 import transporter from "../config/nodemailer.js";
 import {
+  getAccessTokenSecret,
   getPasswordResetTokenLifetimeMs,
   getRefreshTokenLifetimeMs,
   getVerificationTokenLifetimeMs,
@@ -19,7 +27,10 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const verificationResponseMessage =
   "Agar bu manzil uchun tasdiqlanmagan hisob mavjud bo‘lsa, tasdiqlash xati yuboriladi.";
 const passwordResetResponseMessage =
-  "Agar bu manzil uchun tasdiqlangan hisob mavjud bo‘lsa, parolni tiklash ko‘rsatmalari yuboriladi.";
+  "Agar bu manzil uchun tasdiqlangan hisob mavjud bo‘lsa, parolni tiklash kodi yuboriladi.";
+const invalidPasswordResetCodeMessage =
+  "Tiklash kodi noto‘g‘ri, muddati tugagan yoki urinishlar soni oshib ketgan.";
+const maximumPasswordResetAttempts = 5;
 const invalidCredentialsMessage = "Elektron pochta manzili yoki parol noto‘g‘ri.";
 
 function isValidEmail(email) {
@@ -48,6 +59,20 @@ function isRequestObject(value) {
 
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
+}
+
+function hashPasswordResetCode(code) {
+  return createHmac("sha256", getAccessTokenSecret()).update(code).digest("hex");
+}
+
+function passwordResetCodeMatches(storedHash, code) {
+  if (typeof storedHash !== "string" || !/^[\da-f]{64}$/i.test(storedHash)) {
+    return false;
+  }
+
+  const expected = Buffer.from(storedHash, "hex");
+  const actual = Buffer.from(hashPasswordResetCode(code), "hex");
+  return timingSafeEqual(expected, actual);
 }
 
 function createToken() {
@@ -203,7 +228,7 @@ export async function register(req, res, next) {
     if (existingUser) {
       if (!existingUser.emailVerified) {
         return res.status(409).json({
-          message: "Bu hisob tasdiqlanishini kutmoqda. Tasdiqlash xatini qayta yuboring.",
+          message: "Bu elektron pochta manzili allaqachon ishlatilgan. Hisob hali tasdiqlanmagan bo‘lsa, tasdiqlash xatini qayta yuboring.",
         });
       }
 
@@ -496,14 +521,14 @@ export async function quickAccount(req, res, next) {
           tokenHash: hashToken(refreshToken),
           familyId,
           expiresAt: refreshExpiresAt,
-          rememberMe: false,
+          rememberMe: true,
           revokedAt: null,
           createdAt: now,
         },
       ],
     });
 
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, false);
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, true);
     return res.status(201).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -525,6 +550,8 @@ export async function login(req, res, next) {
   ) {
     return res.status(400).json({ message: "Yaroqli elektron pochta manzili va parol talab qilinadi." });
   }
+
+  const rememberMe = body.rememberMe !== false;
 
   try {
     const user = await User.findOne({ email: normalizeEmail(body.email) })
@@ -554,7 +581,7 @@ export async function login(req, res, next) {
             tokenHash: hashToken(refreshToken),
             familyId,
             expiresAt: refreshExpiresAt,
-            rememberMe: body.rememberMe === true,
+            rememberMe,
             revokedAt: null,
             createdAt: now,
           },
@@ -566,7 +593,7 @@ export async function login(req, res, next) {
       return next(new Error("Seansni yangilash tokenini yaratib bo‘lmadi."));
     }
 
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, body.rememberMe === true);
+    setRefreshCookie(res, refreshToken, refreshExpiresAt, rememberMe);
     return res.status(200).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -626,19 +653,39 @@ export async function refresh(req, res, next) {
           },
         },
       },
-      {
-        $set: { "refreshTokens.$.revokedAt": now },
-        $push: {
-          refreshTokens: {
-            tokenHash: hashToken(nextRefreshToken),
-            familyId: session.familyId,
-            expiresAt: nextExpiresAt,
-            rememberMe: session.rememberMe === true,
-            revokedAt: null,
-            createdAt: now,
+      [
+        {
+          $set: {
+            refreshTokens: {
+              $concatArrays: [
+                {
+                  $map: {
+                    input: "$refreshTokens",
+                    as: "session",
+                    in: {
+                      $cond: [
+                        { $eq: ["$$session.tokenHash", tokenHash] },
+                        { $mergeObjects: ["$$session", { revokedAt: now }] },
+                        "$$session",
+                      ],
+                    },
+                  },
+                },
+                [
+                  {
+                    tokenHash: hashToken(nextRefreshToken),
+                    familyId: session.familyId,
+                    expiresAt: nextExpiresAt,
+                    rememberMe: session.rememberMe === true,
+                    revokedAt: null,
+                    createdAt: now,
+                  },
+                ],
+              ],
+            },
           },
         },
-      },
+      ],
     );
 
     if (rotated.modifiedCount !== 1) {
@@ -706,32 +753,40 @@ export async function forgotPassword(req, res, next) {
     });
 
     if (user) {
-      const token = createToken();
-      const tokenHash = hashToken(token);
+      const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+      const codeHash = hashPasswordResetCode(code);
       const expiresAt = new Date(Date.now() + getPasswordResetTokenLifetimeMs());
       await User.updateOne(
         { _id: user._id, emailVerified: true },
         {
           $set: {
-            passwordResetTokenHash: tokenHash,
+            passwordResetCodeHash: codeHash,
             passwordResetExpiresAt: expiresAt,
+            passwordResetAttempts: 0,
+          },
+          $unset: {
+            passwordResetTokenHash: "",
           },
         },
       );
 
-      const resetUrl = new URL("/reset-password", getFrontendOrigin());
-      resetUrl.searchParams.set("token", token);
       const expiresInMinutes = getPasswordResetTokenLifetimeMs() / (60 * 1000);
       const sent = await sendAccountEmail({
         to: user.email,
-        subject: "EduFlow parolingizni tiklang",
-        text: `Assalomu alaykum, ${user.name}!\n\nParolingizni ushbu havola orqali tiklang:\n${resetUrl.href}\n\nHavola ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
+        subject: "EduFlow parolni tiklash kodi",
+        text: `Assalomu alaykum, ${user.name}!\n\nParolni tiklash kodi: ${code}\n\nKod ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
       });
 
       if (!sent) {
         await User.updateOne(
-          { _id: user._id, passwordResetTokenHash: tokenHash },
-          { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" } },
+          { _id: user._id, passwordResetCodeHash: codeHash },
+          {
+            $unset: {
+              passwordResetCodeHash: "",
+              passwordResetExpiresAt: "",
+              passwordResetAttempts: "",
+            },
+          },
         );
       }
     }
@@ -744,37 +799,66 @@ export async function forgotPassword(req, res, next) {
 
 // POST /api/auth/reset-password
 export async function resetPassword(req, res, next) {
-  const { token, password } = req.body || {};
-  if (!tokenHasValidFormat(token) || !isValidPassword(password)) {
+  const { email, code, password } = req.body || {};
+  if (
+    !isValidEmail(email)
+    || typeof code !== "string"
+    || !/^\d{6}$/.test(code)
+    || !isValidPassword(password)
+  ) {
     return res.status(400).json({
-      message: "Yaroqli tiklash tokeni va kamida 8 ta belgidan iborat parol talab qilinadi.",
+      message: "Elektron pochta manzili, 6 xonali tiklash kodi va kamida 8 ta belgidan iborat parol talab qilinadi.",
     });
   }
 
-  const tokenHash = hashToken(token);
-
   try {
-    const user = await User.findOne({
-      passwordResetTokenHash: tokenHash,
-      passwordResetExpiresAt: { $gt: new Date() },
-    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
+    const normalizedEmail = normalizeEmail(email);
+    const now = new Date();
+    const attempt = await User.updateOne(
+      {
+        email: normalizedEmail,
+        emailVerified: true,
+        passwordResetCodeHash: { $exists: true },
+        passwordResetExpiresAt: { $gt: now },
+        passwordResetAttempts: { $lt: maximumPasswordResetAttempts },
+      },
+      { $inc: { passwordResetAttempts: 1 } },
+    );
 
-    if (!user) {
-      return res.status(400).json({ message: "Parolni tiklash havolasi noto‘g‘ri yoki uning muddati tugagan." });
+    if (attempt.modifiedCount !== 1) {
+      return res.status(400).json({ message: invalidPasswordResetCodeMessage });
+    }
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+      emailVerified: true,
+      passwordResetCodeHash: { $exists: true },
+      passwordResetExpiresAt: { $gt: new Date() },
+      passwordResetAttempts: { $lte: maximumPasswordResetAttempts },
+    }).select("+passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts");
+
+    if (!user || !passwordResetCodeMatches(user.passwordResetCodeHash, code)) {
+      return res.status(400).json({ message: invalidPasswordResetCodeMessage });
     }
 
     const updated = await User.updateOne(
       {
         _id: user._id,
-        passwordResetTokenHash: tokenHash,
+        passwordResetCodeHash: user.passwordResetCodeHash,
         passwordResetExpiresAt: { $gt: new Date() },
+        passwordResetAttempts: user.passwordResetAttempts,
       },
       {
         $set: {
           password: await bcrypt.hash(password, saltRounds),
           "refreshTokens.$[session].revokedAt": new Date(),
         },
-        $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" },
+        $unset: {
+          passwordResetCodeHash: "",
+          passwordResetExpiresAt: "",
+          passwordResetAttempts: "",
+          passwordResetTokenHash: "",
+        },
       },
       {
         arrayFilters: [{ "session.revokedAt": null }],
@@ -782,7 +866,7 @@ export async function resetPassword(req, res, next) {
     );
 
     if (updated.modifiedCount !== 1) {
-      return res.status(400).json({ message: "Parolni tiklash havolasi noto‘g‘ri yoki uning muddati tugagan." });
+      return res.status(400).json({ message: invalidPasswordResetCodeMessage });
     }
 
     return res.status(200).json({ message: "Parolingiz tiklandi. Yangi parolingiz bilan tizimga kiring." });

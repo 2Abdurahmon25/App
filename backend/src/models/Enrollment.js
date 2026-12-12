@@ -44,6 +44,11 @@ const enrollmentSchema = new mongoose.Schema(
       type: [
         {
           lessonId: { type: String, required: true },
+          action: {
+            type: String,
+            enum: ["completed", "reopened"],
+            default: "completed",
+          },
           completedAt: { type: Date, default: Date.now },
           minutes: { type: Number, default: 0 },
         },

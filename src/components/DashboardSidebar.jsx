@@ -4,6 +4,26 @@ import Button from "./Button.jsx";
 import useAuth from "../context/useAuth.js";
 import "../pages/Dashboard.css";
 
+const teacherNavigation = [
+  { label: "Overview", to: "/teacher/dashboard", active: "overview", icon: "◫" },
+  { label: "My Courses", to: "/manage/courses", active: "manage", icon: "▤" },
+  { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
+  { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
+];
+const adminNavigation = [
+  { label: "Overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
+  { label: "Manage Courses", to: "/manage/courses", active: "manage", icon: "▤" },
+];
+
+function getInitials(name) {
+  return String(name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join("") || "S";
+}
+
 const navigation = [
   { label: "Overview", section: "overview", icon: "◫" },
   { label: "My Courses", section: "courses", icon: "▤" },
@@ -18,15 +38,6 @@ const navigation = [
   { label: "Help & Support", section: "help", icon: "?" },
 ];
 
-function getInitials(name) {
-  return String(name || "")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join("") || "S";
-}
-
 export default function DashboardSidebar({ activeItem = "" }) {
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -36,6 +47,12 @@ export default function DashboardSidebar({ activeItem = "" }) {
   const [logoutError, setLogoutError] = useState("");
   const displayName = user?.name || "Hisob egasi";
   const activeSection = location.hash.slice(1) || "overview";
+  const isManager = user?.role === "teacher" || user?.role === "admin";
+  const visibleNavigation = user?.role === "admin"
+    ? adminNavigation
+    : user?.role === "teacher"
+      ? teacherNavigation
+      : navigation;
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -71,8 +88,11 @@ export default function DashboardSidebar({ activeItem = "" }) {
         </Link>
 
         <p className="dashboard-nav-label">LEARNING SPACE</p>
-        <nav className="dashboard-nav" aria-label="Talaba navigatsiyasi">
-          {navigation.map((item) => item.to ? (
+        <nav
+          className="dashboard-nav"
+          aria-label={isManager ? "Boshqaruv navigatsiyasi" : "Talaba navigatsiyasi"}
+        >
+          {visibleNavigation.map((item) => item.to ? (
             <Link
               key={item.label}
               className={`dashboard-nav-link ${activeItem === item.active ? "is-active" : ""}`}
@@ -97,7 +117,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
               <span>{item.label}</span>
             </Link>
           ))}
-          {(user?.role === "teacher" || user?.role === "admin") && (
+          {user?.role === "teacher" && (
             <Link
               className={`dashboard-nav-link ${activeItem === "manage" ? "is-active" : ""}`}
               to="/manage/courses"

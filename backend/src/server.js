@@ -9,8 +9,8 @@ async function startServer() {
   assertAuthConfiguration();
   await connectDB();
 
-  app.listen(port, () => {
-    console.log(`API server listening on port ${port}.`);
+  app.listen(port, "127.0.0.1", () => {
+    console.log(`API is listening on ${port}`);
   });
 }
 

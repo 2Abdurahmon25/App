@@ -66,12 +66,14 @@ function bearerFor(id) {
   return `Bearer ${signAccessToken(users.get(id), familyId)}`;
 }
 
-async function request(path, { method = "GET", id } = {}) {
+async function request(path, { method = "GET", id, body } = {}) {
+  const headers = {};
+  if (id) headers.Authorization = bearerFor(id);
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   return fetch(`${baseUrl}${path}`, {
     method,
-    headers: {
-      ...(id ? { Authorization: bearerFor(id) } : {}),
-    },
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 }
 
@@ -86,6 +88,13 @@ before(async () => {
     description: "HTML, CSS va JavaScript asoslari",
     category: "Dasturlash",
     teacher: teacherId,
+    curriculum: [{
+      title: "Asoslar",
+      lessons: [
+        { _id: "lesson-html", title: "HTML", durationMinutes: 20 },
+        { _id: "lesson-css", title: "CSS", durationMinutes: 30 },
+      ],
+    }],
   });
   courses.set(courseBId, {
     _id: courseBId,
@@ -160,6 +169,14 @@ before(async () => {
       course: String(data.course),
       status: data.status || "active",
       enrolledAt: new Date(),
+      completedLessons: [],
+      progressPercent: 0,
+      completedAt: null,
+      lastAccessedAt: new Date(),
+      activityLog: [],
+    };
+    record.save = async function save() {
+      return this;
     };
     enrollments.push(record);
     return record;
@@ -222,6 +239,12 @@ test("unauthenticated users and non-students cannot access enrollment endpoints"
     id: teacherId,
   });
   assert.equal(teacherEnroll.status, 403);
+
+  const teacherProgressUpdate = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: teacherId, body: { completed: true } },
+  );
+  assert.equal(teacherProgressUpdate.status, 403);
 });
 
 test("enrollment fails for invalid or nonexistent courses", async () => {
@@ -316,4 +339,93 @@ test("student can enroll, status updates, duplicates are rejected, and students 
   const studentBMyBody = await studentBMyRes.json();
   assert.equal(studentBMyBody.enrollments.length, 1);
   assert.equal(studentBMyBody.enrollments[0].course._id, courseBId);
+});
+
+test("lesson progress is idempotent, reversible, and reflected in dashboard stats", async () => {
+  enrollments.length = 0;
+  const enrolled = await request(`/api/enrollments/${courseAId}`, {
+    method: "POST",
+    id: studentAId,
+  });
+  assert.equal(enrolled.status, 201);
+
+  enrollments[0].completedLessons = ["removed-lesson-id"];
+  enrollments[0].progressPercent = 50;
+
+  const firstCompletion = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: studentAId, body: { completed: true } },
+  );
+  assert.equal(firstCompletion.status, 200);
+  const firstData = await firstCompletion.json();
+  assert.equal(firstData.enrollment.progressPercent, 50);
+  assert.deepEqual(firstData.enrollment.completedLessons, ["lesson-html"]);
+  assert.equal(firstData.enrollment.activityLog.length, 1);
+  assert.equal(firstData.enrollment.activityLog[0].action, "completed");
+
+  const repeatedCompletion = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: studentAId, body: { completed: true } },
+  );
+  assert.equal(repeatedCompletion.status, 200);
+  assert.equal((await repeatedCompletion.json()).unchanged, true);
+  assert.equal(enrollments[0].activityLog.length, 1);
+
+  const undoCompletion = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: studentAId, body: { completed: false } },
+  );
+  assert.equal(undoCompletion.status, 200);
+  const undoneData = await undoCompletion.json();
+  assert.equal(undoneData.enrollment.progressPercent, 0);
+  assert.equal(undoneData.enrollment.status, "active");
+  assert.equal(undoneData.enrollment.activityLog[1].action, "reopened");
+  assert.equal(undoneData.enrollment.activityLog.length, 2);
+
+  const unauthorizedProgress = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: studentBId, body: { completed: true } },
+  );
+  assert.equal(unauthorizedProgress.status, 403);
+
+  for (const lessonId of ["lesson-html", "lesson-css"]) {
+    const response = await request(
+      `/api/enrollments/${courseAId}/lessons/${lessonId}`,
+      { method: "PATCH", id: studentAId, body: { completed: true } },
+    );
+    assert.equal(response.status, 200);
+  }
+
+  const dashboard = await request("/api/enrollments/dashboard", { id: studentAId });
+  assert.equal(dashboard.status, 200);
+  const dashboardData = await dashboard.json();
+  assert.equal(dashboardData.stats.totalEnrolled, 1);
+  assert.equal(dashboardData.stats.completedCount, 1);
+  assert.equal(dashboardData.stats.totalLessons, 2);
+  assert.equal(dashboardData.stats.totalCompletedLessons, 2);
+  assert.equal(dashboardData.stats.overallProgress, 100);
+  assert.equal(dashboardData.enrollments[0].completedLessonsCount, 2);
+  assert.equal(dashboardData.enrollments[0].totalLessons, 2);
+  assert.ok(dashboardData.recentActivity.some((activity) => activity.action === "reopened"));
+  assert.equal(dashboardData.weeklyActivity.reduce((sum, day) => sum + day.lessonsCompleted, 0), 3);
+});
+
+test("lesson progress rejects invalid completion payloads and unrelated lesson IDs", async () => {
+  enrollments.length = 0;
+  await request(`/api/enrollments/${courseAId}`, {
+    method: "POST",
+    id: studentAId,
+  });
+
+  const invalidPayload = await request(
+    `/api/enrollments/${courseAId}/lessons/lesson-html`,
+    { method: "PATCH", id: studentAId, body: { completed: "yes" } },
+  );
+  assert.equal(invalidPayload.status, 400);
+
+  const missingLesson = await request(
+    `/api/enrollments/${courseAId}/lessons/not-in-course`,
+    { method: "PATCH", id: studentAId, body: { completed: true } },
+  );
+  assert.equal(missingLesson.status, 404);
 });

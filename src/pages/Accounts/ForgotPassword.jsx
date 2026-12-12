@@ -24,9 +24,10 @@ export default function ForgotPassword() {
     setFeedback({ type: "", message: "" });
     try {
       const result = await forgotPassword(normalizedEmail);
+      sessionStorage.setItem("passwordResetEmail", normalizedEmail);
       setFeedback({
         type: "success",
-        message: result.message || "Agar bu manzil hisobga tegishli bo‘lsa, parolni tiklash ko‘rsatmalari yuboriladi.",
+        message: result.message || "Agar bu manzil hisobga tegishli bo‘lsa, parolni tiklash kodi yuboriladi.",
       });
     } catch (error) {
       setFeedback({ type: "error", message: error.message || "So‘rovni bajarib bo‘lmadi." });
@@ -43,7 +44,7 @@ export default function ForgotPassword() {
         </Link>
         <h1 id="forgot-title">Parolingizni unutdingizmi?</h1>
         <p className="auth-description">
-          Hisobingizga ulangan elektron pochta manzilini kiriting. Agar manzil ro‘yxatdan o‘tgan bo‘lsa, parolni tiklash havolasini yuboramiz.
+          Hisobingizga ulangan elektron pochta manzilini kiriting. Agar tasdiqlangan hisob mavjud bo‘lsa, 6 xonali tiklash kodini yuboramiz.
         </p>
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <label htmlFor="forgot-email">Elektron pochta manzili</label>
@@ -67,9 +68,14 @@ export default function ForgotPassword() {
             </p>
           )}
           <Button type="submit" variant="primary" disabled={isSubmitting} aria-busy={isSubmitting}>
-            {isSubmitting ? "Yuborilmoqda..." : "Tiklash havolasini yuborish"}
+            {isSubmitting ? "Yuborilmoqda..." : "Tiklash kodini yuborish"}
           </Button>
         </form>
+        {feedback.type === "success" && (
+          <p className="auth-footer">
+            <Link className="auth-link" to="/reset-password">Kodni kiritib davom etish</Link>
+          </p>
+        )}
         <p className="auth-footer">
           <Link className="auth-link" to="/login">Kirish sahifasiga qaytish</Link>
         </p>

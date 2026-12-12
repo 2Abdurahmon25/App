@@ -9,10 +9,10 @@ const apiPort = Number(process.env.PORT) || 5000;
 const children = [];
 let stopping = false;
 
-function getLocalResponse(port) {
+function getLocalResponse(port, hostname) {
   return new Promise((resolveResponse, reject) => {
     const request = get(
-      { hostname: "localhost", port, path: "/", timeout: 1000 },
+      { hostname, port, path: "/", timeout: 1000 },
       (response) => {
         let body = "";
         response.setEncoding("utf8");
@@ -34,15 +34,24 @@ function getLocalResponse(port) {
   });
 }
 
-async function localServerMatches(port, predicate) {
-  try {
-    return predicate(await getLocalResponse(port));
-  } catch (error) {
-    if (["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT"].includes(error.code)) {
-      return false;
+async function localServerMatches(
+  port,
+  predicate,
+  hostnames = ["127.0.0.1"],
+) {
+  for (const hostname of hostnames) {
+    try {
+      if (predicate(await getLocalResponse(port, hostname))) {
+        return true;
+      }
+    } catch (error) {
+      if (!["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT"].includes(error.code)) {
+        throw error;
+      }
     }
-    throw error;
   }
+
+  return false;
 }
 
 function stopServices(exitCode) {
@@ -73,6 +82,7 @@ const webAlreadyRunning = await localServerMatches(
   webPort,
   ({ statusCode, body }) =>
     statusCode === 200 && body.includes("/src/main.jsx") && body.includes("@vite/client"),
+  ["localhost", "127.0.0.1", "::1"],
 );
 const apiAlreadyRunning = await localServerMatches(
   apiPort,
@@ -83,16 +93,6 @@ const apiAlreadyRunning = await localServerMatches(
 );
 
 const services = [];
-if (webAlreadyRunning) {
-  console.log(`[web] Already running at http://localhost:${webPort}; skipping.`);
-} else {
-  services.push({
-    name: "web",
-    cwd: projectRoot,
-    args: [resolve(projectRoot, "node_modules", "vite", "bin", "vite.js")],
-  });
-}
-
 if (apiAlreadyRunning) {
   console.log(`[api] Already running at http://localhost:${apiPort}; skipping.`);
 } else {
@@ -103,7 +103,18 @@ if (apiAlreadyRunning) {
   });
 }
 
-for (const service of services) {
+if (webAlreadyRunning) {
+  console.log(`[web] Already running at http://localhost:${webPort}; skipping.`);
+} else {
+  services.push({
+    name: "web",
+    cwd: projectRoot,
+    args: [resolve(projectRoot, "node_modules", "vite", "bin", "vite.js")],
+  });
+}
+
+for (let index = 0; index < services.length; index += 1) {
+  const service = services[index];
   console.log(`[${service.name}] Starting...`);
   const child = spawn(process.execPath, service.args, {
     cwd: service.cwd,
@@ -111,6 +122,22 @@ for (const service of services) {
     stdio: "inherit",
   });
   children.push(child);
+
+  if (service.name === "api") {
+    const deadline = Date.now() + 20000;
+    while (Date.now() < deadline) {
+      if (await localServerMatches(
+        apiPort,
+        ({ statusCode, body }) =>
+          statusCode === 200 &&
+          body.includes('"status":"ok"') &&
+          body.includes('"service":"edu-api"'),
+      )) {
+        break;
+      }
+      await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+    }
+  }
 
   child.on("error", (error) => {
     console.error(`[${service.name}] Failed to start: ${error.message}`);

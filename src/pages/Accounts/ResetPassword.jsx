@@ -1,21 +1,32 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import "./AuthPages.css";
 
 export default function ResetPassword() {
   const { resetPassword } = useAuth();
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get("token") || "";
+  const [email, setEmail] = useState(
+    () => sessionStorage.getItem("passwordResetEmail") || "",
+  );
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const [error, setError] = useState(token ? "" : "Parolni tiklash havolasi topilmadi.");
+  const [error, setError] = useState("");
 
   async function handleSubmit(event) {
     event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("To‘g‘ri elektron pochta manzilini kiriting.");
+      return;
+    }
+    if (!/^\d{6}$/.test(code.trim())) {
+      setError("Elektron pochtangizga yuborilgan 6 xonali kodni kiriting.");
+      return;
+    }
     if (password.length < 8) {
       setError("Parol kamida 8 ta belgidan iborat bo‘lishi kerak.");
       return;
@@ -28,7 +39,8 @@ export default function ResetPassword() {
     setIsSubmitting(true);
     setError("");
     try {
-      await resetPassword(token, password);
+      await resetPassword(normalizedEmail, code.trim(), password);
+      sessionStorage.removeItem("passwordResetEmail");
       setIsComplete(true);
     } catch (requestError) {
       setError(requestError.message || "Parolni tiklab bo‘lmadi.");
@@ -47,7 +59,7 @@ export default function ResetPassword() {
         <p className="auth-description">
           {isComplete
             ? "Parolingiz o‘zgartirildi. Yangi parolingiz bilan tizimga kiring."
-            : "Kamida 8 ta belgidan iborat parol yarating."}
+            : "Elektron pochtangizga yuborilgan 6 xonali kodni kiriting va yangi parol yarating."}
         </p>
 
         {isComplete ? (
@@ -56,6 +68,37 @@ export default function ResetPassword() {
           </p>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
+            <label htmlFor="reset-email">Elektron pochta manzili</label>
+            <input
+              id="reset-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setError("");
+              }}
+              disabled={isSubmitting}
+              required
+            />
+            <label htmlFor="reset-code">Tiklash kodi</label>
+            <input
+              id="reset-code"
+              name="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                setError("");
+              }}
+              disabled={isSubmitting}
+              required
+            />
             <label htmlFor="reset-password">Yangi parol</label>
             <input
               id="reset-password"
@@ -67,7 +110,7 @@ export default function ResetPassword() {
                 setPassword(event.target.value);
                 setError("");
               }}
-              disabled={isSubmitting || !token}
+              disabled={isSubmitting}
               required
             />
             <label htmlFor="reset-confirm-password">Yangi parolni tasdiqlang</label>
@@ -81,14 +124,14 @@ export default function ResetPassword() {
                 setConfirmPassword(event.target.value);
                 setError("");
               }}
-              disabled={isSubmitting || !token}
+              disabled={isSubmitting}
               required
             />
             {error && <p className="auth-feedback" role="alert">{error}</p>}
             <Button
               type="submit"
               variant="primary"
-              disabled={isSubmitting || !token}
+              disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
               {isSubmitting ? "Parol yangilanmoqda..." : "Parolni tiklash"}
@@ -97,7 +140,7 @@ export default function ResetPassword() {
         )}
         {!isComplete && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/forgot-password">Yangi tiklash havolasini so‘rash</Link>
+            <Link className="auth-link" to="/forgot-password">Yangi tiklash kodi so‘rash</Link>
           </p>
         )}
       </section>

@@ -15,6 +15,11 @@ import CourseDetail from "./pages/CourseDetail.jsx";
 import RequireAuth from "./routes/RequireAuth.jsx";
 import CourseCatalog from "./components/CourseCatalog.jsx";
 import CourseManagement from "./pages/CourseManagement.jsx";
+import RoleDashboard from "./pages/RoleDashboard.jsx";
+import TeacherDashboard from "./pages/Teacher/TeacherDashboard.jsx";
+import TeacherStudents from "./pages/Teacher/TeacherStudents.jsx";
+import TeacherAnalytics from "./pages/Teacher/TeacherAnalytics.jsx";
+import AdminWorkspace from "./pages/AdminWorkspace.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -34,7 +39,55 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             path="/dashboard"
             element={
               <RequireAuth>
+                <RoleDashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/student/dashboard"
+            element={
+              <RequireAuth roles={["student"]}>
                 <Dashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/dashboard"
+            element={
+              <RequireAuth roles={["teacher"]}>
+                <TeacherDashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <AdminWorkspace />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/students"
+            element={
+              <RequireAuth roles={["teacher"]}>
+                <TeacherStudents />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/students/:studentId"
+            element={
+              <RequireAuth roles={["teacher"]}>
+                <TeacherStudents />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher/analytics"
+            element={
+              <RequireAuth roles={["teacher"]}>
+                <TeacherAnalytics />
               </RequireAuth>
             }
           />

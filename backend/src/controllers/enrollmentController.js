@@ -96,6 +96,18 @@ export async function toggleLessonProgress(req, res, next) {
   if (!isValidCourseId(courseId) || !lessonId) {
     return res.status(400).json({ message: "Kurs yoki dars ID raqami noto‘g‘ri." });
   }
+  if (
+    req.body !== undefined &&
+    (
+      req.body === null ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      Object.keys(req.body).some((key) => key !== "completed") ||
+      (Object.hasOwn(req.body, "completed") && typeof req.body.completed !== "boolean")
+    )
+  ) {
+    return res.status(400).json({ message: "Dars holati boolean qiymat bo‘lishi kerak." });
+  }
 
   try {
     const [course, enrollment] = await Promise.all([
@@ -125,18 +137,35 @@ export async function toggleLessonProgress(req, res, next) {
       return res.status(404).json({ message: "Dars topilmadi." });
     }
 
-    const completedSet = new Set(enrollment.completedLessons || []);
-    if (completedSet.has(String(lessonId))) {
-      completedSet.delete(String(lessonId));
-    } else {
-      completedSet.add(String(lessonId));
-      enrollment.activityLog.push({
-        lessonId: String(lessonId),
-        completedAt: new Date(),
-        minutes: targetLesson.durationMinutes,
-      });
+    const normalizedLessonId = String(lessonId);
+    const validLessonIds = new Set(allLessons.map((lesson) => lesson.id));
+    const completedSet = new Set(
+      (enrollment.completedLessons || [])
+        .map(String)
+        .filter((id) => validLessonIds.has(id)),
+    );
+    const wasCompleted = completedSet.has(normalizedLessonId);
+    const shouldBeCompleted = Object.hasOwn(req.body || {}, "completed")
+      ? req.body.completed
+      : !wasCompleted;
+
+    if (shouldBeCompleted === wasCompleted) {
+      return res.json({ enrollment, unchanged: true });
     }
 
+    const changedAt = new Date();
+    if (shouldBeCompleted) {
+      completedSet.add(normalizedLessonId);
+    } else {
+      completedSet.delete(normalizedLessonId);
+    }
+
+    enrollment.activityLog.push({
+      lessonId: normalizedLessonId,
+      action: shouldBeCompleted ? "completed" : "reopened",
+      completedAt: changedAt,
+      minutes: shouldBeCompleted ? targetLesson.durationMinutes : 0,
+    });
     enrollment.completedLessons = Array.from(completedSet);
     const totalLessons = allLessons.length;
     const progressPercent = totalLessons > 0
@@ -144,7 +173,7 @@ export async function toggleLessonProgress(req, res, next) {
       : 0;
 
     enrollment.progressPercent = progressPercent;
-    enrollment.lastAccessedAt = new Date();
+    enrollment.lastAccessedAt = changedAt;
     if (progressPercent === 100 && totalLessons > 0) {
       enrollment.status = "completed";
       enrollment.completedAt = enrollment.completedAt || new Date();
@@ -172,20 +201,55 @@ export async function getStudentDashboard(req, res, next) {
       .sort({ lastAccessedAt: -1, enrolledAt: -1 });
 
     const validEnrollments = enrollments.filter((e) => Boolean(e.course));
-    const totalEnrolled = validEnrollments.length;
-    const completedCount = validEnrollments.filter(
-      (e) => e.status === "completed" || e.progressPercent === 100,
+    const normalizedEnrollments = validEnrollments.map((enrollment) => {
+      const lessonIds = (enrollment.course.curriculum || [])
+        .flatMap((module) => module.lessons || [])
+        .map((lesson) => String(lesson._id));
+      const completedSet = new Set((enrollment.completedLessons || []).map(String));
+      const completedLessonIds = lessonIds.filter((id) => completedSet.has(id));
+      const totalLessons = lessonIds.length;
+      const completedLessonsCount = completedLessonIds.length;
+      const progressPercent = totalLessons
+        ? Math.round((completedLessonsCount / totalLessons) * 100)
+        : 0;
+      const isCompleted = totalLessons > 0 && completedLessonsCount === totalLessons;
+      const entry = typeof enrollment.toObject === "function"
+        ? enrollment.toObject()
+        : { ...enrollment };
+
+      return {
+        ...entry,
+        completedLessons: completedLessonIds,
+        completedLessonsCount,
+        totalLessons,
+        progressPercent,
+        status: isCompleted ? "completed" : "active",
+      };
+    });
+    const totalEnrolled = normalizedEnrollments.length;
+    const completedCount = normalizedEnrollments.filter(
+      (entry) => entry.status === "completed",
     ).length;
     const inProgressCount = totalEnrolled - completedCount;
+    const totalLessons = normalizedEnrollments.reduce(
+      (sum, entry) => sum + entry.totalLessons,
+      0,
+    );
+    const totalCompletedLessons = normalizedEnrollments.reduce(
+      (sum, entry) => sum + entry.completedLessonsCount,
+      0,
+    );
 
-    const overallProgress = totalEnrolled > 0
-      ? Math.round(
-          validEnrollments.reduce((sum, e) => sum + (e.progressPercent || 0), 0) / totalEnrolled,
-        )
-      : 0;
+    const overallProgress = totalLessons > 0
+      ? Math.round((totalCompletedLessons / totalLessons) * 100)
+      : null;
 
-    // Build last 7 days weekly activity from real activityLog entries
     const dayNames = ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"];
+    const dateKey = (date) => [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const days = [];
@@ -193,28 +257,33 @@ export async function getStudentDashboard(req, res, next) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       days.push({
-        dateKey: d.toISOString().slice(0, 10),
+        dateKey: dateKey(d),
         label: dayNames[d.getDay()],
         lessonsCompleted: 0,
+        progressChanges: 0,
         minutesLearned: 0,
       });
     }
     const dayMap = new Map(days.map((d) => [d.dateKey, d]));
 
     const recentActivity = [];
-    for (const enrollment of validEnrollments) {
+    for (const enrollment of normalizedEnrollments) {
       for (const entry of enrollment.activityLog || []) {
         const dt = new Date(entry.completedAt);
-        const key = dt.toISOString().slice(0, 10);
+        const key = dateKey(dt);
         if (dayMap.has(key)) {
           const bucket = dayMap.get(key);
-          bucket.lessonsCompleted += 1;
-          bucket.minutesLearned += entry.minutes || 0;
+          bucket.progressChanges += 1;
+          if ((entry.action || "completed") === "completed") {
+            bucket.lessonsCompleted += 1;
+            bucket.minutesLearned += entry.minutes || 0;
+          }
         }
         recentActivity.push({
           courseId: enrollment.course._id,
           courseTitle: enrollment.course.title,
           lessonId: entry.lessonId,
+          action: entry.action || "completed",
           completedAt: entry.completedAt,
           minutes: entry.minutes || 0,
         });
@@ -229,10 +298,12 @@ export async function getStudentDashboard(req, res, next) {
         inProgressCount,
         completedCount,
         overallProgress,
+        totalLessons,
+        totalCompletedLessons,
       },
       weeklyActivity: days,
       recentActivity: recentActivity.slice(0, 8),
-      enrollments: validEnrollments,
+      enrollments: normalizedEnrollments,
     });
   } catch (error) {
     return next(error);

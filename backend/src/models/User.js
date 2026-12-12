@@ -49,6 +49,11 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    passwordResetCodeHash: {
+      type: String,
+      select: false,
+    },
+
     passwordResetTokenHash: {
       type: String,
       select: false,
@@ -56,6 +61,12 @@ const userSchema = new mongoose.Schema(
 
     passwordResetExpiresAt: {
       type: Date,
+      select: false,
+    },
+
+    passwordResetAttempts: {
+      type: Number,
+      default: 0,
       select: false,
     },
 
@@ -92,7 +103,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
-userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
+userSchema.index({ passwordResetCodeHash: 1 }, { sparse: true });
 userSchema.index({ "refreshTokens.tokenHash": 1 });
 
 const User = mongoose.model("User", userSchema);
