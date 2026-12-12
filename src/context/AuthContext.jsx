@@ -234,9 +234,9 @@ export function AuthProvider({ children }) {
   );
 
   const resetPassword = useCallback(
-    (token, password) => request("/auth/reset-password", {
+    (email, code, password) => request("/auth/reset-password", {
       method: "POST",
-      body: { token, password },
+      body: { email, code, password },
       authenticated: false,
       retry: false,
     }),

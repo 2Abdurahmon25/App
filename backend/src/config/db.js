@@ -17,5 +17,5 @@ export default async function connectDB() {
   // Wait for model indexes, including the unique email index.
   await User.init();
 
-  console.log("Connected to MongoDB.");
+  console.log("Connected to MongoDB successfully!");
 }

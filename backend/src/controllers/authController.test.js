@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import jwt from "jsonwebtoken";
 
@@ -45,10 +45,25 @@ function conditionMatches(value, condition) {
       return Array.isArray(value) && value.some((entry) => matches(entry, condition.$elemMatch));
     }
     if (Object.hasOwn(condition, "$gt")) {
-      return value instanceof Date && value.getTime() > condition.$gt.getTime();
+      const actual = value instanceof Date ? value.getTime() : value;
+      const expected = condition.$gt instanceof Date
+        ? condition.$gt.getTime()
+        : condition.$gt;
+      return actual > expected;
     }
     if (Object.hasOwn(condition, "$lte")) {
-      return value instanceof Date && value.getTime() <= condition.$lte.getTime();
+      const actual = value instanceof Date ? value.getTime() : value;
+      const expected = condition.$lte instanceof Date
+        ? condition.$lte.getTime()
+        : condition.$lte;
+      return actual <= expected;
+    }
+    if (Object.hasOwn(condition, "$lt")) {
+      const actual = value instanceof Date ? value.getTime() : value;
+      const expected = condition.$lt instanceof Date
+        ? condition.$lt.getTime()
+        : condition.$lt;
+      return actual < expected;
     }
     if (Object.hasOwn(condition, "$exists")) {
       return condition.$exists ? value !== undefined : value === undefined;
@@ -207,6 +222,10 @@ function applyUpdate(document, query, update, options = {}) {
     if (!Array.isArray(target)) setPathValue(document, path, array);
     array.push(value);
   }
+
+  for (const [path, value] of Object.entries(update.$inc || {})) {
+    setPathValue(document, path, (getPathValue(document, path) || 0) + value);
+  }
 }
 
 function queryResult(getDocument) {
@@ -283,6 +302,12 @@ function emailToken(message, expectedPath) {
   return parsed.searchParams.get("token");
 }
 
+function emailResetCode(message) {
+  const code = message.text.match(/Parolni tiklash kodi: (\d{6})/)?.[1];
+  assert.ok(code, "Expected a six-digit reset code in the email.");
+  return code;
+}
+
 before(async () => {
   server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -322,6 +347,17 @@ test("registration, email verification, and invalid/expired links work through t
   assert.equal(Object.hasOwn(registered.user, "emailVerificationTokenHash"), false);
   assert.notEqual(users[0].password, "examplepassword");
   assert.equal(sentEmails.length, 1);
+
+  const duplicatePendingRegistration = await post("/api/auth/register", {
+    name: "Sam",
+    email: "sam@example.com",
+    password: "examplepassword",
+  });
+  assert.equal(duplicatePendingRegistration.status, 409);
+  assert.match(
+    (await readJson(duplicatePendingRegistration)).message,
+    /elektron pochta manzili allaqachon ishlatilgan/i,
+  );
 
   const invalid = await post("/api/auth/verify-email", { token: "A".repeat(43) });
   assert.equal(invalid.status, 400);
@@ -491,7 +527,7 @@ test("quick-account sessions persist across browser restarts and refresh rotatio
   assert.match(refreshed.headers.get("set-cookie") || "", /Max-Age=\d+/i);
 });
 
-test("password reset emails hashed, expiring, one-time tokens and changes the password", async () => {
+test("password reset emails hashed, expiring, attempt-limited codes and changes the password", async () => {
   users.length = 0;
   sentEmails.length = 0;
   const registration = await post("/api/auth/register", {
@@ -517,16 +553,30 @@ test("password reset emails hashed, expiring, one-time tokens and changes the pa
     email: "reset@example.com",
   });
   assert.equal(forgot.status, 200);
-  const resetToken = emailToken(sentEmails[sentEmails.length - 1], "/reset-password");
-  assert.notEqual(users[0].passwordResetTokenHash, resetToken);
+  const resetCode = emailResetCode(sentEmails[sentEmails.length - 1]);
+  assert.match(resetCode, /^\d{6}$/);
+  assert.doesNotMatch(sentEmails[sentEmails.length - 1].text, /https?:\/\//);
+  assert.notEqual(users[0].passwordResetCodeHash, resetCode);
+  assert.equal(users[0].passwordResetAttempts, 0);
   assert.ok(users[0].passwordResetExpiresAt.getTime() > Date.now());
 
+  const incorrectCode = resetCode === "000000" ? "999999" : "000000";
+  const incorrect = await post("/api/auth/reset-password", {
+    email: "reset@example.com",
+    code: incorrectCode,
+    password: "newpassword",
+  });
+  assert.equal(incorrect.status, 400);
+  assert.equal(users[0].passwordResetAttempts, 1);
+
   const reset = await post("/api/auth/reset-password", {
-    token: resetToken,
+    email: "reset@example.com",
+    code: resetCode,
     password: "newpassword",
   });
   assert.equal(reset.status, 200);
-  assert.equal(users[0].passwordResetTokenHash, undefined);
+  assert.equal(users[0].passwordResetCodeHash, undefined);
+  assert.equal(users[0].passwordResetAttempts, undefined);
   const oldAccessTokenResponse = await fetch(`${baseUrl}/api/auth/me`, {
     headers: { Authorization: `Bearer ${existingSessionData.accessToken}` },
   });
@@ -534,7 +584,8 @@ test("password reset emails hashed, expiring, one-time tokens and changes the pa
   const revokedSession = await post("/api/auth/refresh", {}, existingCookie);
   assert.equal(revokedSession.status, 401);
   const reused = await post("/api/auth/reset-password", {
-    token: resetToken,
+    email: "reset@example.com",
+    code: resetCode,
     password: "anotherpassword",
   });
   assert.equal(reused.status, 400);
@@ -550,16 +601,34 @@ test("password reset emails hashed, expiring, one-time tokens and changes the pa
   });
   assert.equal(newLogin.status, 200);
 
-  const expiredToken = "B".repeat(43);
-  users[0].passwordResetTokenHash = createHash("sha256")
-    .update(expiredToken)
-    .digest("hex");
+  await post("/api/auth/forgot-password", { email: "reset@example.com" });
+  const expiredCode = emailResetCode(sentEmails[sentEmails.length - 1]);
   users[0].passwordResetExpiresAt = new Date(Date.now() - 1000);
   const expired = await post("/api/auth/reset-password", {
-    token: expiredToken,
+    email: "reset@example.com",
+    code: expiredCode,
     password: "anotherpassword",
   });
   assert.equal(expired.status, 400);
+
+  await post("/api/auth/forgot-password", { email: "reset@example.com" });
+  const lockedCode = emailResetCode(sentEmails[sentEmails.length - 1]);
+  const wrongCode = lockedCode === "000000" ? "999999" : "000000";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const rejected = await post("/api/auth/reset-password", {
+      email: "reset@example.com",
+      code: wrongCode,
+      password: "anotherpassword",
+    });
+    assert.equal(rejected.status, 400);
+  }
+  assert.equal(users[0].passwordResetAttempts, 5);
+  const locked = await post("/api/auth/reset-password", {
+    email: "reset@example.com",
+    code: lockedCode,
+    password: "anotherpassword",
+  });
+  assert.equal(locked.status, 400);
 });
 
 test("role middleware allows only explicitly authorized roles", async () => {

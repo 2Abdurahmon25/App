@@ -10,7 +10,7 @@ async function startServer() {
   await connectDB();
 
   app.listen(port, "127.0.0.1", () => {
-    console.log(`API server listening on port ${port}.`);
+    console.log(`API is listening on ${port}`);
   });
 }
 
