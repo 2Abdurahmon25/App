@@ -39,6 +39,9 @@ let server,baseUrl;
 let quiz;
 let submittedAttempts=[];
 let activeAttempt=null;
+let expiredAttempts=0;
+let failCountOnce=false;
+let failFinalizeOnce=false;
 
 function createUser(id,role) {
   users.set(id,{ _id:id,id,name:role,email:`${role}@example.com`,role,emailVerified:true,refreshTokens:[{familyId,expiresAt:new Date(Date.now()+60000),revokedAt:null}]});
@@ -118,9 +121,12 @@ before(async()=>{
     sort(){return this;},
     limit(){return Promise.resolve([]);},
   });
-  QuizAttempt.countDocuments=async(filter)=>{
-    if(filter.status==="submitted")return submittedAttempts.length;
-    return submittedAttempts.length;
+  QuizAttempt.countDocuments=async()=>{
+    if(failCountOnce){
+      failCountOnce=false;
+      throw new Error("simulated database failure during attempt count");
+    }
+    return submittedAttempts.length+expiredAttempts;
   };
   QuizAttempt.find=(filter)=>{
     const items=filter?.status==="submitted"?submittedAttempts:[];
@@ -133,32 +139,39 @@ before(async()=>{
   QuizAttempt.findOneAndUpdate=async(filter,update)=>{
     if(!activeAttempt)return null;
     const values=update.$set||update;
-    if(filter.status==="active"&&activeAttempt.status==="submitting")return null;
-    if(filter.status==="submitting"&&activeAttempt.status!=="submitting")return null;
-    if(filter.status==="active"||filter.status==="submitting"){
-      if(values.status==="submitting"){
-        activeAttempt.status="submitting";
-        return activeAttempt;
-      }
-      if(values.status==="expired"){
-        activeAttempt.status="expired";
-        const expired=activeAttempt;
-        activeAttempt=null;
-        return expired;
-      }
-      if(values.status==="active"){
-        activeAttempt.status="active";
-        return activeAttempt;
-      }
-      if(values.status==="submitted"){
-        Object.assign(activeAttempt,values);
-        submittedAttempts.push(activeAttempt);
-        const submitted=activeAttempt;
-        activeAttempt=null;
-        return submitted;
-      }
+    if(filter.status!=="active"||activeAttempt.status!=="active")return null;
+    if(filter.$or){
+      const currentLease=activeAttempt.submissionStartedAt;
+      const staleLimit=filter.$or.find((condition)=>condition.submissionStartedAt?.$lte)?.submissionStartedAt.$lte;
+      const isUnleased=!currentLease;
+      const isStale=currentLease&&staleLimit&&new Date(currentLease)<=new Date(staleLimit);
+      if(!isUnleased&&!isStale)return null;
+      Object.assign(activeAttempt,values);
+      return activeAttempt;
     }
-    return null;
+    if(filter.submissionStartedAt instanceof Date
+      && !(activeAttempt.submissionStartedAt instanceof Date
+        && activeAttempt.submissionStartedAt.getTime()===filter.submissionStartedAt.getTime()))return null;
+    if(values.status==="submitted"){
+      if(failFinalizeOnce){
+        failFinalizeOnce=false;
+        throw new Error("simulated database failure during submission write");
+      }
+      Object.assign(activeAttempt,values);
+      submittedAttempts.push(activeAttempt);
+      const submitted=activeAttempt;
+      activeAttempt=null;
+      return submitted;
+    }
+    if(values.status==="expired"){
+      Object.assign(activeAttempt,values);
+      expiredAttempts+=1;
+      const expired=activeAttempt;
+      activeAttempt=null;
+      return expired;
+    }
+    Object.assign(activeAttempt,values);
+    return activeAttempt;
   };
   QuizAttempt.create=async(data)=>{
     if(data.status==="active"&&activeAttempt){
@@ -220,6 +233,66 @@ test("direct submission is rejected without an active attempt",async()=>{
   quiz.timeLimitMinutes=null;
   const direct=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
   assert.equal(direct.status,409);
+});
+
+test("abandoned submission leases are recovered without resetting the original timer",async()=>{
+  submittedAttempts=[];
+  expiredAttempts=0;
+  activeAttempt=null;
+  quiz.allowRetry=true;
+  quiz.maxAttempts=2;
+  quiz.timeLimitMinutes=null;
+  await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  activeAttempt.submissionStartedAt=new Date(Date.now()-3*60_000);
+
+  const recovered=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  assert.equal(recovered.status,200);
+  assert.equal((await recovered.json()).recovered,true);
+  assert.equal(activeAttempt.submissionStartedAt,null);
+
+  activeAttempt.submissionStartedAt=new Date(Date.now()-3*60_000);
+  const submission=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(submission.status,201);
+});
+
+test("timed abandoned attempts expire and count toward retry limits",async()=>{
+  submittedAttempts=[];
+  expiredAttempts=0;
+  activeAttempt=null;
+  quiz.allowRetry=true;
+  quiz.maxAttempts=1;
+  quiz.timeLimitMinutes=1;
+  await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  activeAttempt.startedAt=new Date(Date.now()-5*60_000);
+  activeAttempt.submissionStartedAt=new Date(Date.now()-3*60_000);
+
+  const recovered=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  assert.equal(recovered.status,410);
+  assert.equal(expiredAttempts,1);
+  const retry=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  assert.equal(retry.status,409);
+});
+
+test("database failures release submission leases for safe retry",async()=>{
+  submittedAttempts=[];
+  expiredAttempts=0;
+  activeAttempt=null;
+  quiz.allowRetry=true;
+  quiz.maxAttempts=2;
+  quiz.timeLimitMinutes=null;
+  await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
+  failCountOnce=true;
+  const failedCount=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(failedCount.status,500);
+  assert.equal(activeAttempt.submissionStartedAt,null);
+
+  failFinalizeOnce=true;
+  const failedWrite=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(failedWrite.status,500);
+  assert.equal(activeAttempt.submissionStartedAt,null);
+
+  const retry=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/attempts`,{method:"POST",id:studentId,body:{answers:[1]}});
+  assert.equal(retry.status,201);
 });
 
 test("simultaneous submissions cannot create duplicate attempts",async()=>{
