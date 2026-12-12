@@ -1,22 +1,319 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Navbar from "../components/Navbar.jsx";
-import "./CourseManagement.css";
+import DashboardSidebar from "../components/DashboardSidebar.jsx";
+import useAuth from "../context/useAuth.js";
+import {
+  getAdminCourses,
+  getAdminDashboard,
+  getAdminTeachers,
+  getAdminUsers,
+} from "../api/admin.js";
+import "./AdminWorkspace.css";
+
+const pageSize = 20;
+const tabs = [
+  { id: "overview", label: "Umumiy ko‘rinish" },
+  { id: "users", label: "Foydalanuvchilar" },
+  { id: "teachers", label: "O‘qituvchilar" },
+  { id: "courses", label: "Kurslar" },
+];
+
+const emptyPagination = { page: 1, limit: pageSize, total: 0, totalPages: 1 };
+
+function formatDate(value) {
+  if (!value) return "Ma’lumot yo‘q";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Ma’lumot yo‘q"
+    : date.toLocaleDateString("uz-UZ", { year: "numeric", month: "short", day: "numeric" });
+}
+
+function roleLabel(role) {
+  if (role === "teacher" || role === "instructor") return "O‘qituvchi";
+  if (role === "admin") return "Administrator";
+  return "Talaba";
+}
 
 export default function AdminWorkspace() {
+  const { request } = useAuth();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [stats, setStats] = useState(null);
+  const [records, setRecords] = useState([]);
+  const [pagination, setPagination] = useState(emptyPagination);
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isListLoading, setIsListLoading] = useState(false);
+  const [statsError, setStatsError] = useState("");
+  const [listError, setListError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    getAdminDashboard(request)
+      .then((result) => {
+        if (active) {
+          setStats(result.stats);
+          setStatsError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setStatsError(requestError.message || "Statistikani yuklab bo‘lmadi.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [request, retry]);
+
+  useEffect(() => {
+    if (activeTab === "overview") return undefined;
+    let active = true;
+    const params = { search, page: pagination.page, limit: pageSize };
+    const loadRecords = activeTab === "users"
+      ? getAdminUsers(request, { ...params, role })
+      : activeTab === "teachers"
+        ? getAdminTeachers(request, params)
+        : getAdminCourses(request, { ...params, status });
+
+    loadRecords.then((result) => {
+      if (!active) return;
+      const entries = result.users || result.teachers || result.courses || [];
+      setRecords(entries);
+      setPagination(result.pagination || emptyPagination);
+      setListError("");
+    }).catch((requestError) => {
+      if (active) setListError(requestError.message || "Ro‘yxatni yuklab bo‘lmadi.");
+    }).finally(() => {
+      if (active) setIsListLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab, request, search, role, status, pagination.page, retry]);
+
+  function chooseTab(tab) {
+    setIsListLoading(tab !== "overview");
+    setActiveTab(tab);
+    setPagination(emptyPagination);
+    setSearch("");
+    setRole("all");
+    setStatus("all");
+  }
+
+  function updateSearch(value) {
+    setIsListLoading(true);
+    setSearch(value);
+    setPagination(emptyPagination);
+  }
+
+  function updateFilter(setFilter, value) {
+    setIsListLoading(true);
+    setFilter(value);
+    setPagination(emptyPagination);
+  }
+
+  function retryRequests() {
+    setIsLoading(true);
+    setIsListLoading(activeTab !== "overview");
+    setRetry((count) => count + 1);
+  }
+
+  const statCards = stats ? [
+    { label: "Jami foydalanuvchilar", value: stats.totalUsers },
+    { label: "Talabalar", value: stats.totalStudents },
+    { label: "O‘qituvchilar", value: stats.totalTeachers },
+    { label: "Jami kurslar", value: stats.totalCourses },
+    { label: "Nashr qilingan", value: stats.publishedCourses },
+    { label: "Qoralamalar", value: stats.draftCourses },
+    { label: "Yozilishlar", value: stats.totalEnrollments },
+  ] : [];
+  const error = statsError || listError;
+
   return (
-    <div className="course-management-page">
-      <Navbar />
-      <main className="course-management-main">
-        <header className="course-management-heading">
-          <div>
-            <span className="course-management-eyebrow">ADMIN WORKSPACE</span>
-            <h1>Boshqaruv ish maydoni</h1>
-            <p>Kurslarni ko‘rish va boshqarish uchun administrator ish joyi.</p>
-          </div>
-          <div className="course-management-heading-actions">
-            <Link to="/manage/courses">Kurslarni boshqarish <span aria-hidden="true">→</span></Link>
-          </div>
-        </header>
+    <div className="admin-workspace-page">
+      <DashboardSidebar activeItem="admin-overview" />
+      <main className="admin-workspace-main">
+        <div className="admin-workspace-content">
+          <header className="admin-workspace-heading">
+            <div>
+              <span className="admin-workspace-eyebrow">ADMIN WORKSPACE</span>
+              <h1>Boshqaruv ish maydoni</h1>
+              <p>Platforma, foydalanuvchilar, o‘qituvchilar va kurslarni boshqaring.</p>
+            </div>
+            <Link className="admin-primary-link" to="/manage/courses">Kurslarni boshqarish <span aria-hidden="true">→</span></Link>
+          </header>
+
+          {error && (
+            <div className="admin-workspace-error" role="alert">
+              <span>{error}</span>
+              <button type="button" onClick={retryRequests}>Qayta urinish</button>
+            </div>
+          )}
+
+          <section className="admin-stat-grid" aria-label="Platforma statistikasi">
+            {isLoading ? (
+              <p className="admin-workspace-state" role="status">Statistika yuklanmoqda...</p>
+            ) : statCards.map((card) => (
+              <article className="admin-stat-card" key={card.label}>
+                <span>{card.label}</span>
+                <strong>{card.value}</strong>
+              </article>
+            ))}
+          </section>
+
+          <nav className="admin-workspace-tabs" aria-label="Administrator bo‘limlari">
+            {tabs.map((tab) => (
+              <button
+                type="button"
+                key={tab.id}
+                className={activeTab === tab.id ? "is-active" : ""}
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                onClick={() => chooseTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          {activeTab === "overview" ? (
+            <section className="admin-workspace-panel">
+              <h2>Administrator vositalari</h2>
+              <p>Hisoblar va o‘qituvchilar ro‘yxatini ko‘ring, kurslarni tekshiring yoki kurslarni boshqarish oynasida tahrirlang.</p>
+              <div className="admin-quick-links">
+                <button type="button" onClick={() => chooseTab("users")}>Foydalanuvchilar ro‘yxati <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={() => chooseTab("teachers")}>O‘qituvchilar ro‘yxati <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={() => chooseTab("courses")}>Kurslar nazorati <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+          ) : (
+            <section className="admin-workspace-panel">
+              <div className="admin-panel-heading">
+                <div>
+                  <h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2>
+                  <p>{pagination.total} ta yozuv</p>
+                </div>
+                {activeTab === "courses" && (
+                  <Link to="/manage/courses">Kurslarni tahrirlash <span aria-hidden="true">→</span></Link>
+                )}
+              </div>
+
+              <div className="admin-list-controls">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => updateSearch(event.target.value)}
+                  placeholder={activeTab === "courses" ? "Kurs nomi yoki kategoriya..." : "Ism yoki elektron pochta..."}
+                  aria-label="Ro‘yxatdan qidirish"
+                />
+                {activeTab === "users" && (
+                  <select
+                    value={role}
+                    onChange={(event) => updateFilter(setRole, event.target.value)}
+                    aria-label="Rol bo‘yicha filtrlash"
+                  >
+                    <option value="all">Barcha rollar</option>
+                    <option value="student">Talabalar</option>
+                    <option value="teacher">O‘qituvchilar</option>
+                    <option value="admin">Administratorlar</option>
+                  </select>
+                )}
+                {activeTab === "courses" && (
+                  <select
+                    value={status}
+                    onChange={(event) => updateFilter(setStatus, event.target.value)}
+                    aria-label="Kurs holati bo‘yicha filtrlash"
+                  >
+                    <option value="all">Barcha holatlar</option>
+                    <option value="published">Nashr qilingan</option>
+                    <option value="draft">Qoralamalar</option>
+                  </select>
+                )}
+              </div>
+
+              {isListLoading ? (
+                <p className="admin-workspace-state" role="status">Ro‘yxat yuklanmoqda...</p>
+              ) : records.length === 0 ? (
+                <p className="admin-workspace-empty">Mos yozuv topilmadi.</p>
+              ) : (
+                <div className="admin-table-scroll">
+                  <table className="admin-workspace-table">
+                    {activeTab === "users" ? (
+                      <>
+                        <thead><tr><th>Foydalanuvchi</th><th>Rol</th><th>Elektron pochta</th><th>Ro‘yxatdan o‘tgan</th></tr></thead>
+                        <tbody>{records.map((user) => (
+                          <tr key={user._id}>
+                            <td><strong>{user.name}</strong></td>
+                            <td>{roleLabel(user.role)}</td>
+                            <td>{user.email} <small>{user.emailVerified ? "Tasdiqlangan" : "Tasdiqlanmagan"}</small></td>
+                            <td>{formatDate(user.createdAt)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </>
+                    ) : activeTab === "teachers" ? (
+                      <>
+                        <thead><tr><th>O‘qituvchi</th><th>Elektron pochta</th><th>Kurslar</th><th>Ro‘yxatdan o‘tgan</th></tr></thead>
+                        <tbody>{records.map((teacher) => (
+                          <tr key={teacher._id}>
+                            <td><strong>{teacher.name}</strong><small>{teacher.emailVerified ? "Tasdiqlangan hisob" : "Tasdiqlanmagan hisob"}</small></td>
+                            <td>{teacher.email}</td>
+                            <td>{teacher.courseCount}</td>
+                            <td>{formatDate(teacher.createdAt)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </>
+                    ) : (
+                      <>
+                        <thead><tr><th>Kurs</th><th>O‘qituvchi</th><th>Holat</th><th>Oxirgi yangilanish</th><th></th></tr></thead>
+                        <tbody>{records.map((course) => (
+                          <tr key={course._id}>
+                            <td><strong>{course.title}</strong><small>{course.category}</small></td>
+                            <td>{course.teacher?.name || "O‘qituvchi ko‘rsatilmagan"}</td>
+                            <td>{course.status === "published" ? "Nashr qilingan" : "Qoralama"}</td>
+                            <td>{formatDate(course.updatedAt)}</td>
+                            <td><Link to="/manage/courses">Boshqarish</Link></td>
+                          </tr>
+                        ))}</tbody>
+                      </>
+                    )}
+                  </table>
+                </div>
+              )}
+
+              {pagination.total > 0 && (
+                <nav className="admin-pagination" aria-label="Ro‘yxat sahifalari">
+                  <span>{pagination.page} / {pagination.totalPages}-sahifa</span>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={pagination.page <= 1 || isListLoading}
+                      onClick={() => {
+                        setIsListLoading(true);
+                        setPagination((current) => ({ ...current, page: current.page - 1 }));
+                      }}
+                    >
+                      Oldingi
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pagination.page >= pagination.totalPages || isListLoading}
+                      onClick={() => {
+                        setIsListLoading(true);
+                        setPagination((current) => ({ ...current, page: current.page + 1 }));
+                      }}
+                    >
+                      Keyingi
+                    </button>
+                  </div>
+                </nav>
+              )}
+            </section>
+          )}
+        </div>
       </main>
     </div>
   );

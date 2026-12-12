@@ -9,6 +9,7 @@ process.env.EMAIL_USER = "sender@example.com";
 process.env.EMAIL_PASS = "test-email-password";
 process.env.FRONTEND_ORIGIN = "http://localhost:5173";
 process.env.NODE_ENV = "test";
+process.env.ENABLE_QUICK_ACCOUNT = "true";
 
 const [{ default: app }, { default: User }, { default: transporter }] =
   await Promise.all([
@@ -525,6 +526,68 @@ test("quick-account sessions persist across browser restarts and refresh rotatio
   const refreshed = await post("/api/auth/refresh", {}, originalCookie);
   assert.equal(refreshed.status, 200);
   assert.match(refreshed.headers.get("set-cookie") || "", /Max-Age=\d+/i);
+});
+
+test("admin workspace APIs reject non-admin accounts", async () => {
+  users.length = 0;
+  const account = await post("/api/auth/quick-account", {
+    name: "Regular Teacher",
+    email: "regular-teacher@example.com",
+    password: "examplepassword",
+    role: "teacher",
+  });
+  const { accessToken } = await readJson(account);
+  const response = await fetch(`${baseUrl}/api/admin/dashboard`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  assert.equal(response.status, 403);
+});
+
+test("quick-account stays unavailable in production even when its flag is enabled", async () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalQuickAccountFlag = process.env.ENABLE_QUICK_ACCOUNT;
+  process.env.NODE_ENV = "production";
+  process.env.ENABLE_QUICK_ACCOUNT = "true";
+
+  try {
+    const response = await post("/api/auth/quick-account", {
+      name: "Production Teacher",
+      email: "production-teacher@example.com",
+      password: "examplepassword",
+      role: "teacher",
+    });
+
+    assert.equal(response.status, 404);
+  } finally {
+    process.env.NODE_ENV = originalNodeEnv;
+    process.env.ENABLE_QUICK_ACCOUNT = originalQuickAccountFlag;
+  }
+});
+
+test("quick-account requires its opt-in flag outside production too", async () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalQuickAccountFlag = process.env.ENABLE_QUICK_ACCOUNT;
+  process.env.NODE_ENV = "development";
+  delete process.env.ENABLE_QUICK_ACCOUNT;
+
+  try {
+    const response = await post("/api/auth/quick-account", {
+      name: "Unflagged Teacher",
+      email: "unflagged-teacher@example.com",
+      password: "examplepassword",
+      role: "teacher",
+    });
+
+    assert.equal(response.status, 404);
+  } finally {
+    process.env.NODE_ENV = originalNodeEnv;
+    if (originalQuickAccountFlag === undefined) {
+      delete process.env.ENABLE_QUICK_ACCOUNT;
+    } else {
+      process.env.ENABLE_QUICK_ACCOUNT = originalQuickAccountFlag;
+    }
+  }
 });
 
 test("password reset emails hashed, expiring, attempt-limited codes and changes the password", async () => {

@@ -1,0 +1,369 @@
+.admin-workspace-page {
+  min-height: 100vh;
+  background: #f7f7f3;
+  color: var(--ink-primary);
+}
+
+.admin-workspace-main {
+  min-height: 100vh;
+  margin-left: 248px;
+}
+
+.admin-workspace-content {
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 38px clamp(22px, 4vw, 55px) 65px;
+}
+
+.admin-workspace-heading,
+.admin-panel-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.admin-workspace-heading {
+  margin-bottom: 26px;
+}
+
+.admin-workspace-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.admin-workspace-heading h1,
+.admin-panel-heading h2 {
+  margin: 0;
+  color: #29322b;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.admin-workspace-heading h1 {
+  font-size: clamp(32px, 4vw, 44px);
+}
+
+.admin-workspace-heading p,
+.admin-panel-heading p {
+  margin: 8px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.admin-primary-link,
+.admin-panel-heading > a {
+  color: var(--accent-primary);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-primary-link {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 9px 14px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 5px;
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.admin-primary-link:hover {
+  background: var(--accent-primary-hover);
+}
+
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.admin-stat-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: #fff;
+}
+
+.admin-stat-card span,
+.admin-stat-card strong {
+  display: block;
+}
+
+.admin-stat-card span {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.admin-stat-card strong {
+  margin-top: 9px;
+  color: #29322b;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 500;
+}
+
+.admin-workspace-tabs {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+
+.admin-workspace-tabs button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.admin-workspace-tabs button.is-active {
+  border-color: var(--border-subtle);
+  background: #fff;
+  color: var(--accent-primary);
+  font-weight: 650;
+}
+
+.admin-workspace-panel {
+  padding: 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: #fff;
+}
+
+.admin-workspace-panel h2 {
+  margin: 0;
+  color: #29322b;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.admin-workspace-panel > p,
+.admin-panel-heading p {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.admin-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.admin-quick-links button {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.admin-quick-links button:hover {
+  background: var(--accent-tint);
+}
+
+.admin-panel-heading {
+  align-items: center;
+  margin-bottom: 17px;
+}
+
+.admin-panel-heading p {
+  margin-bottom: 0;
+}
+
+.admin-list-controls {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.admin-list-controls input,
+.admin-list-controls select {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.admin-list-controls input {
+  width: min(390px, 100%);
+}
+
+.admin-list-controls select {
+  min-width: 155px;
+}
+
+.admin-table-scroll {
+  overflow-x: auto;
+}
+
+.admin-workspace-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-workspace-table th,
+.admin-workspace-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #edf0ea;
+  font-size: 12px;
+}
+
+.admin-workspace-table th {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.admin-workspace-table td {
+  color: var(--ink-secondary);
+}
+
+.admin-workspace-table strong,
+.admin-workspace-table small {
+  display: block;
+}
+
+.admin-workspace-table strong {
+  color: var(--ink-primary);
+  font-weight: 650;
+}
+
+.admin-workspace-table small {
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+
+.admin-workspace-table a {
+  color: var(--accent-primary);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.admin-workspace-empty,
+.admin-workspace-state {
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.admin-workspace-error {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 13px;
+  border: 1px solid var(--status-error-border);
+  border-radius: 4px;
+  background: var(--status-error-bg);
+  color: var(--status-error-ink);
+  font-size: 12px;
+}
+
+.admin-workspace-error button,
+.admin-pagination button {
+  padding: 7px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.admin-pagination > div {
+  display: flex;
+  gap: 7px;
+}
+
+.admin-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-workspace-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 680px) {
+  .admin-workspace-main {
+    margin-left: 0;
+  }
+
+  .admin-workspace-content {
+    padding: 28px 16px 48px;
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-workspace-panel {
+    padding: 16px;
+  }
+
+  .admin-list-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-list-controls input,
+  .admin-list-controls select {
+    width: 100%;
+  }
+
+  .admin-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+

@@ -31,6 +31,12 @@ export default function TeacherStudents() {
   const [search, setSearch] = useState("");
   const [courseId, setCourseId] = useState("");
   const [status, setStatus] = useState("");
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 1,
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -38,11 +44,23 @@ export default function TeacherStudents() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getTeacherStudents(request, { search, course: courseId, status }),
+      getTeacherStudents(request, {
+        search,
+        course: courseId,
+        status,
+        page: pagination.page,
+        limit: pagination.limit,
+      }),
       getTeacherCourses(request),
     ]).then(([studentData, courseData]) => {
       if (!active) return;
       setStudents(studentData.students || []);
+      setPagination(studentData.pagination || {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 1,
+      });
       setCourses(courseData.courses || []);
       setError("");
       setIsLoading(false);
@@ -54,7 +72,7 @@ export default function TeacherStudents() {
     return () => {
       active = false;
     };
-  }, [request, search, courseId, status, retry]);
+  }, [request, search, courseId, status, pagination.page, pagination.limit, retry]);
 
   useEffect(() => {
     if (!studentId) {
@@ -74,8 +92,8 @@ export default function TeacherStudents() {
   }, [request, studentId]);
 
   const totalLabel = useMemo(
-    () => `${students.length} ta talaba`,
-    [students],
+    () => `${pagination.total} ta talaba`,
+    [pagination.total],
   );
 
   return (
@@ -123,13 +141,19 @@ export default function TeacherStudents() {
                 <input
                   type="search"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPagination((current) => ({ ...current, page: 1 }));
+                  }}
                   placeholder="Ism yoki elektron pochta..."
                   aria-label="Talabalarni qidirish"
                 />
                 <select
                   value={courseId}
-                  onChange={(event) => setCourseId(event.target.value)}
+                  onChange={(event) => {
+                    setCourseId(event.target.value);
+                    setPagination((current) => ({ ...current, page: 1 }));
+                  }}
                   aria-label="Kurs bo‘yicha filtrlash"
                 >
                   <option value="">Barcha kurslar</option>
@@ -139,7 +163,10 @@ export default function TeacherStudents() {
                 </select>
                 <select
                   value={status}
-                  onChange={(event) => setStatus(event.target.value)}
+                  onChange={(event) => {
+                    setStatus(event.target.value);
+                    setPagination((current) => ({ ...current, page: 1 }));
+                  }}
                   aria-label="Holat bo‘yicha filtrlash"
                 >
                   <option value="">Barcha holatlar</option>
@@ -192,6 +219,35 @@ export default function TeacherStudents() {
                   </tbody>
                   <caption className="sr-only">{totalLabel}</caption>
                 </table>
+              )}
+              {pagination.total > 0 && !isLoading && (
+                <nav className="teacher-pagination" aria-label="Talabalar ro‘yxati sahifalari">
+                  <span>
+                    {pagination.page} / {pagination.totalPages}-sahifa · Jami {pagination.total} ta yozuv
+                  </span>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={pagination.page <= 1}
+                      onClick={() => setPagination((current) => ({
+                        ...current,
+                        page: current.page - 1,
+                      }))}
+                    >
+                      Oldingi
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pagination.page >= pagination.totalPages}
+                      onClick={() => setPagination((current) => ({
+                        ...current,
+                        page: current.page + 1,
+                      }))}
+                    >
+                      Keyingi
+                    </button>
+                  </div>
+                </nav>
               )}
             </section>
           )}

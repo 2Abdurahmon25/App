@@ -117,16 +117,6 @@ export default function DashboardSidebar({ activeItem = "" }) {
               <span>{item.label}</span>
             </Link>
           ))}
-          {user?.role === "teacher" && (
-            <Link
-              className={`dashboard-nav-link ${activeItem === "manage" ? "is-active" : ""}`}
-              to="/manage/courses"
-              onClick={closeMenu}
-            >
-              <span className="dashboard-nav-icon" aria-hidden="true">✎</span>
-              <span>Kurslarni boshqarish</span>
-            </Link>
-          )}
         </nav>
 
         <div className="dashboard-sidebar-footer">

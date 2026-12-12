@@ -334,6 +334,36 @@
   text-transform: uppercase;
 }
 
+.teacher-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.teacher-pagination > div {
+  display: flex;
+  gap: 7px;
+}
+
+.teacher-pagination button {
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.teacher-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .teacher-student-name {
   display: flex;
   align-items: center;

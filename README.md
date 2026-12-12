@@ -22,7 +22,9 @@ Set the following in `backend.env`:
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `MONGO_URI` | Yes | MongoDB connection string |
+| `NODE_ENV` | No | `development` locally; set to `production` when deployed |
 | `PORT` | No | API port; defaults to `5000` |
+| `ENABLE_QUICK_ACCOUNT` | No | Development/test-only account shortcut; keep `false` in deployed environments |
 | `FRONTEND_ORIGIN` | Yes in production | Exact frontend origin allowed by CORS |
 | `JWT_ACCESS_SECRET` | Yes | At least 32 characters; signs access JWTs |
 | `JWT_ACCESS_EXPIRES_IN` | No | JWT lifetime; defaults to `15m` |
@@ -54,6 +56,7 @@ The API connects to MongoDB before it starts listening. You can also use `npm ru
 ## Authentication architecture
 
 - Public registration continues to create `student` accounts and hash passwords with bcryptjs. A cryptographically random verification token is emailed as a frontend link; MongoDB stores only its SHA-256 hash and expiry.
+- `POST /api/auth/quick-account` is disabled unless `ENABLE_QUICK_ACCOUNT=true` and `NODE_ENV` is `development` or `test`; it always returns `404` in production and when `NODE_ENV` is unset.
 - Email verification consumes an unexpired token and marks the existing `emailVerified` field true. Resending uses an account cooldown plus IP rate limiting. Responses avoid revealing whether an email belongs to an account.
 - Login uses a generic credential error and refuses unverified accounts. It returns a short-lived HS256 access JWT and sets a random refresh token in an HttpOnly cookie. The refresh token is never returned in JSON or stored raw.
 - Refresh tokens are hash-stored in MongoDB, rotated on every refresh, and grouped into families. Reuse of a revoked token revokes the active family. Logout revokes the family; password reset invalidates existing access tokens and refresh sessions.
@@ -68,6 +71,7 @@ All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: ap
 | Method and path | Authentication | Purpose |
 | --- | --- | --- |
 | `POST /register` | Public | Create an unverified student account and send a verification link |
+| `POST /quick-account` | Development/test only | Create a verified test account when `ENABLE_QUICK_ACCOUNT=true` |
 | `POST /verify-email` | Public | Verify using `{ "token": "..." }` |
 | `POST /resend-verification` | Public | Request another verification link using `{ "email": "..." }` |
 | `POST /login` | Public | Authenticate with `{ "email": "...", "password": "...", "rememberMe": false }` |
@@ -201,6 +205,17 @@ Course create/update requests may use JSON when no image is uploaded. To upload 
 
 Invalid input or IDs return `400`; oversized image uploads return `413`; missing, draft, or unauthorized-to-manage courses return `404`. The React management page is available at `/manage/courses` for authenticated teachers and administrators.
 
+## Administrator workspace
+
+The admin-only workspace at `/admin/dashboard` shows platform statistics and paginated, searchable user, teacher, and course directories. Teacher rows include their course counts, and course rows link to the existing course-management screen. The endpoints require an authenticated administrator:
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/admin/dashboard` | Platform user, course, and enrollment statistics |
+| `GET /api/admin/users` | Search/filter users with `role`, `search`, `page`, and `limit` query parameters |
+| `GET /api/admin/teachers` | Search and paginate teacher accounts, including each teacher's course count |
+| `GET /api/admin/courses` | Search/filter courses with `status`, `search`, `page`, and `limit` query parameters |
+
 ## Enrollment system
 
 All course enrollments in EduFlow are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.
@@ -300,4 +315,4 @@ npm run build
 
 ## Deployment notes
 
-Use HTTPS, strong unique secrets, and an exact production `FRONTEND_ORIGIN`. The frontend and API should be on the same site for `SameSite=Lax` refresh cookies. If deploying across sites, review the cookie `SameSite` policy and add explicit CSRF protection before changing it. Never trust public registration to assign elevated roles; assign teacher/admin roles through a trusted administrative process.
+Use HTTPS, strong unique secrets, set `NODE_ENV=production`, keep `ENABLE_QUICK_ACCOUNT=false`, and configure an exact production `FRONTEND_ORIGIN`. The quick-account endpoint additionally requires a development or test runtime, so it remains unavailable in production even if its flag is accidentally enabled. The frontend and API should be on the same site for `SameSite=Lax` refresh cookies. If deploying across sites, review the cookie `SameSite` policy and add explicit CSRF protection before changing it. Never trust public registration to assign elevated roles; assign teacher/admin roles through a trusted administrative process.

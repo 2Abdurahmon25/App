@@ -86,6 +86,7 @@ export async function getTeacherDashboard(req, res, next) {
       for (const activity of enrollment.activityLog || []) {
         recentActivity.push({
           type: "lesson",
+          action: activity.action,
           date: activity.completedAt,
           studentName: enrollment.student?.name || "Talaba",
           courseTitle: enrollment.course?.title || "Kurs",

@@ -460,7 +460,9 @@ export async function resendVerificationEmail(req, res, next) {
 
 // POST /api/auth/quick-account (development/test helper without email verification)
 export async function quickAccount(req, res, next) {
-  if (process.env.NODE_ENV === "production") {
+  const isDevelopmentOrTest =
+    process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+  if (!isDevelopmentOrTest || process.env.ENABLE_QUICK_ACCOUNT !== "true") {
     return res.status(404).json({ message: "Sahifa yoki yo‘nalish topilmadi." });
   }
 

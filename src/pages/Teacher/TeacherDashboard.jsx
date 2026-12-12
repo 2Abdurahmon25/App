@@ -161,7 +161,9 @@ export default function TeacherDashboard() {
                             {item.type === "completion"
                               ? "kursni yakunladi"
                               : item.type === "lesson"
-                                ? "darsni yakunladi"
+                                ? item.action === "reopened"
+                                  ? "darsni qayta ochdi"
+                                  : "darsni yakunladi"
                                 : "kursga yozildi"}: {item.courseTitle}
                           </p>
                         </div>
