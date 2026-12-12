@@ -30,6 +30,34 @@ const lessonSchema = new mongoose.Schema({
     maxlength: 10000,
     default: "",
   },
+  learningObjectives: {
+    type: [String],
+    default: [],
+  },
+  practiceInstructions: {
+    type: String,
+    trim: true,
+    maxlength: 5000,
+    default: "",
+  },
+  takeaways: {
+    type: [String],
+    default: [],
+  },
+  resources: {
+    type: [{
+      name: { type: String, trim: true, maxlength: 160, required: true },
+      description: { type: String, trim: true, maxlength: 600, default: "" },
+      type: { type: String, trim: true, maxlength: 60, default: "link" },
+      url: { type: String, trim: true, maxlength: 2000, required: true },
+    }],
+    default: [],
+  },
+  status: {
+    type: String,
+    enum: ["draft", "published"],
+    default: "draft",
+  },
   order: {
     type: Number,
     min: 0,

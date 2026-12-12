@@ -99,7 +99,11 @@ function validateCurriculum(value) {
       }
       if (
         Object.keys(lesson).some(
-          (key) => !["title", "description", "durationMinutes"].includes(key),
+          (key) => ![
+            "title", "description", "durationMinutes", "learningObjectives",
+            "content", "videoUrl", "resources", "practiceInstructions",
+            "takeaways", "status", "order",
+          ].includes(key),
         )
       ) {
         return { error: "Darsda ruxsat etilmagan maydon bor." };
@@ -124,6 +128,78 @@ function validateCurriculum(value) {
         }
         normalizedLesson.durationMinutes = duration;
       }
+      const optionalTextFields = [
+        ["content", 10000],
+        ["videoUrl", 500],
+        ["practiceInstructions", 5000],
+      ];
+      for (const [field, maximumLength] of optionalTextFields) {
+        if (lesson[field] !== undefined) {
+          const result = validateText(lesson[field], field, maximumLength, { optional: true });
+          if (result.error) return result;
+          normalizedLesson[field] = result.value;
+        }
+      }
+      for (const field of ["learningObjectives", "takeaways"]) {
+        if (lesson[field] !== undefined) {
+          if (!Array.isArray(lesson[field]) || lesson[field].length > 20) {
+            return { error: "O‘quv natijalari va muhim xulosalar 20 tagacha ro‘yxat bo‘lishi kerak." };
+          }
+          const values = [];
+          for (const item of lesson[field]) {
+            const result = validateText(item, field, 500);
+            if (result.error) return result;
+            values.push(result.value);
+          }
+          normalizedLesson[field] = values;
+        }
+      }
+      if (lesson.resources !== undefined) {
+        if (!Array.isArray(lesson.resources) || lesson.resources.length > 30) {
+          return { error: "Har bir dars 30 tagacha tashqi resursga ega bo‘lishi mumkin." };
+        }
+        normalizedLesson.resources = [];
+        for (const resource of lesson.resources) {
+          if (!isRequestObject(resource)) return { error: "Har bir resurs obyekt bo‘lishi kerak." };
+          if (Object.keys(resource).some((key) => !["name", "description", "type", "url"].includes(key))) {
+            return { error: "Resursda ruxsat etilmagan maydon bor." };
+          }
+          const name = validateText(resource.name, "Resurs nomi", 160);
+          const description = validateText(resource.description || "", "Resurs tavsifi", 600, { optional: true });
+          const type = validateText(resource.type || "link", "Resurs turi", 60);
+          const url = validateText(resource.url, "Resurs URL", 2000);
+          if (name.error || description.error || type.error || url.error) {
+            return name.error ? name : description.error ? description : type.error ? type : url;
+          }
+          try {
+            const parsed = new URL(url.value);
+            if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+          } catch {
+            return { error: "Resurs URL manzili http yoki https bo‘lishi kerak." };
+          }
+          normalizedLesson.resources.push({
+            name: name.value,
+            description: description.value,
+            type: type.value,
+            url: url.value,
+          });
+        }
+      }
+      if (lesson.status !== undefined) {
+        if (!["draft", "published"].includes(lesson.status)) {
+          return { error: "Dars holati draft yoki published bo‘lishi kerak." };
+        }
+        normalizedLesson.status = lesson.status;
+      }
+      if (lesson.videoUrl !== undefined && lesson.videoUrl) {
+        try {
+          const parsed = new URL(normalizedLesson.videoUrl);
+          if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+        } catch {
+          return { error: "Video URL manzili http yoki https bo‘lishi kerak." };
+        }
+      }
+      normalizedLesson.order = lessons.length;
       lessons.push(normalizedLesson);
     }
 
@@ -400,6 +476,14 @@ export async function getCourse(req, res, next) {
               delete publicLesson.content;
               return publicLesson;
             })
+          : [],
+      }));
+    }
+    if (hasContentAccess && !isOwner && !isAdmin && Array.isArray(courseObj.curriculum)) {
+      courseObj.curriculum = courseObj.curriculum.map((mod) => ({
+        ...mod,
+        lessons: Array.isArray(mod.lessons)
+          ? mod.lessons.filter((lesson) => lesson.status !== "draft")
           : [],
       }));
     }

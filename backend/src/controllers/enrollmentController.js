@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
+import { Announcement, LessonBookmark, Quiz, QuizAttempt } from "../models/Learning.js";
 
 function isValidCourseId(courseId) {
   return mongoose.isObjectIdOrHexString(courseId);
@@ -292,6 +293,18 @@ export async function getStudentDashboard(req, res, next) {
 
     recentActivity.sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
 
+    const courseIds = normalizedEnrollments.map((entry) => entry.course._id);
+    let learningData = [[], [], [], []];
+    if (mongoose.connection.readyState === 1) {
+      learningData = await Promise.all([
+        Quiz.find({ course:{ $in:courseIds }, status:"published" }).populate("course","title").sort({ updatedAt:-1 }).limit(12),
+        QuizAttempt.find({ student:req.user.id }).populate("quiz","title passingScore").populate("course","title").sort({ submittedAt:-1 }).limit(8),
+        Announcement.find({ course:{ $in:courseIds } }).populate("course","title").populate("teacher","name").sort({ pinned:-1, createdAt:-1 }).limit(8),
+        LessonBookmark.find({ student:req.user.id }).populate("course","title coverImage").sort({ updatedAt:-1 }).limit(12),
+      ]);
+    }
+    const [availableQuizzes, recentAttempts, announcements, bookmarks] = learningData;
+
     return res.json({
       stats: {
         totalEnrolled,
@@ -304,6 +317,10 @@ export async function getStudentDashboard(req, res, next) {
       weeklyActivity: days,
       recentActivity: recentActivity.slice(0, 8),
       enrollments: normalizedEnrollments,
+      availableQuizzes,
+      recentQuizResults:recentAttempts,
+      recentAnnouncements:announcements,
+      bookmarkedLessons:bookmarks,
     });
   } catch (error) {
     return next(error);

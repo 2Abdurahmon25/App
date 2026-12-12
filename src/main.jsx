@@ -20,6 +20,7 @@ import TeacherDashboard from "./pages/Teacher/TeacherDashboard.jsx";
 import TeacherStudents from "./pages/Teacher/TeacherStudents.jsx";
 import TeacherAnalytics from "./pages/Teacher/TeacherAnalytics.jsx";
 import AdminWorkspace from "./pages/AdminWorkspace.jsx";
+import LearningWorkspace from "./pages/LearningWorkspace.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -35,6 +36,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/courses" element={<CourseCatalog showNavbar />} />
           <Route path="/courses/:courseId" element={<CourseDetail />} />
+          <Route path="/courses/:courseId/lessons/:lessonId" element={<LearningWorkspace />} />
+          <Route path="/courses/:courseId/lessons/:lessonId/quizzes/:quizId" element={<LearningWorkspace />} />
           <Route
             path="/dashboard"
             element={

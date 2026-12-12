@@ -1,0 +1,420 @@
+import mongoose from "mongoose";
+import Course from "../models/Course.js";
+import Enrollment from "../models/Enrollment.js";
+import {
+  Announcement,
+  Discussion,
+  LessonBookmark,
+  LessonNote,
+  Quiz,
+  QuizAttempt,
+} from "../models/Learning.js";
+
+function object(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validId(value) {
+  return mongoose.isObjectIdOrHexString(value);
+}
+
+function text(value, label, max, required = false) {
+  if (typeof value !== "string" || (required && !value.trim()) || value.trim().length > max) {
+    return { error: `${label} noto‘g‘ri.` };
+  }
+  return { value: value.trim() };
+}
+
+async function ownedCourse(req, courseId) {
+  if (!validId(courseId)) return null;
+  const filter = { _id: courseId };
+  if (req.user.role !== "admin") filter.teacher = req.user.id;
+  return Course.findOne(filter);
+}
+
+async function enrolledCourse(req, courseId) {
+  if (!validId(courseId)) return null;
+  const [course, enrollment] = await Promise.all([
+    Course.findById(courseId),
+    Enrollment.findOne({ student: req.user.id, course: courseId }),
+  ]);
+  return course && course.status !== "draft" && enrollment ? { course, enrollment } : null;
+}
+
+function findLesson(course, lessonId) {
+  for (const module of course.curriculum || []) {
+    const lesson = (module.lessons || []).find((item) => String(item._id) === String(lessonId));
+    if (lesson) return lesson;
+  }
+  return null;
+}
+
+function publicQuiz(quiz) {
+  const value = typeof quiz.toObject === "function" ? quiz.toObject() : { ...quiz };
+  value.questions = (value.questions || []).map((question) => {
+    const safe = { ...question };
+    delete safe.correctAnswerIndex;
+    delete safe.correctBooleanAnswer;
+    if (Array.isArray(safe.options)) {
+      safe.options = safe.options.map(({ text, _id }) => ({ text, _id }));
+    }
+    return safe;
+  });
+  return value;
+}
+
+// PATCH /api/learning/courses/:courseId/lessons/:lessonId
+export async function updateLesson(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message: "Kurs topilmadi." });
+    const lesson = findLesson(course, req.params.lessonId);
+    if (!lesson) return res.status(404).json({ message: "Dars topilmadi." });
+    if (!object(req.body) || Object.keys(req.body).some((key) =>
+      !["title","description","durationMinutes","learningObjectives","content","videoUrl","resources","practiceInstructions","takeaways","status"].includes(key))) {
+      return res.status(400).json({ message: "So‘rovda ruxsat etilmagan dars maydoni bor." });
+    }
+    if (Object.hasOwn(req.body, "title")) {
+      const result = text(req.body.title, "Dars sarlavhasi", 160, true);
+      if (result.error) return res.status(400).json({ message: result.error });
+      lesson.title = result.value;
+    }
+    for (const [field, max] of [["description",1200],["content",10000],["practiceInstructions",5000],["videoUrl",500]]) {
+      if (Object.hasOwn(req.body, field)) {
+        const result = text(req.body[field] || "", field, max);
+        if (result.error) return res.status(400).json({ message: result.error });
+        lesson[field] = result.value;
+      }
+    }
+    if (Object.hasOwn(req.body, "status")) {
+      if (!["draft","published"].includes(req.body.status)) return res.status(400).json({ message: "Dars holati noto‘g‘ri." });
+      lesson.status = req.body.status;
+    }
+    if (Object.hasOwn(req.body, "durationMinutes")) {
+      const duration = Number(req.body.durationMinutes);
+      if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return res.status(400).json({ message: "Dars davomiyligi noto‘g‘ri." });
+      lesson.durationMinutes = duration;
+    }
+    for (const field of ["learningObjectives","takeaways"]) {
+      if (Object.hasOwn(req.body, field)) {
+        if (!Array.isArray(req.body[field]) || req.body[field].length > 20) return res.status(400).json({ message: "Ro‘yxat 20 ta elementdan oshmasligi kerak." });
+        lesson[field] = req.body[field].map((item) => String(item).trim()).filter(Boolean);
+      }
+    }
+    if (Object.hasOwn(req.body, "resources")) {
+      if (!Array.isArray(req.body.resources) || req.body.resources.length > 30) return res.status(400).json({ message: "Resurslar 30 tadan oshmasligi kerak." });
+      const resources = [];
+      for (const item of req.body.resources) {
+        if (!object(item)) return res.status(400).json({ message: "Har bir resurs obyekt bo‘lishi kerak." });
+        const name = text(item.name, "Resurs nomi", 160, true);
+        const url = text(item.url, "Resurs URL", 2000, true);
+        if (name.error || url.error) return res.status(400).json({ message: name.error || url.error });
+        try {
+          const parsed = new URL(url.value);
+          if (!["http:","https:"].includes(parsed.protocol)) throw new Error();
+        } catch {
+          return res.status(400).json({ message: "Resurs URL http yoki https bo‘lishi kerak." });
+        }
+        resources.push({ name:name.value, description:String(item.description || "").trim().slice(0,600), type:String(item.type || "link").trim().slice(0,60), url:url.value });
+      }
+      lesson.resources = resources;
+    }
+    await course.save();
+    return res.json({ lesson });
+  } catch (error) { return next(error); }
+}
+
+// POST/PATCH /api/learning/courses/:courseId/quizzes
+export async function saveQuiz(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message: "Kurs topilmadi." });
+    const title = text(req.body?.title, "Quiz sarlavhasi", 160, true);
+    if (title.error) return res.status(400).json({ message: title.error });
+    const passingScore = Number(req.body.passingScore ?? 70);
+    const maxAttempts = Number(req.body.maxAttempts ?? 3);
+    if (!Number.isInteger(passingScore) || passingScore < 0 || passingScore > 100) return res.status(400).json({ message: "O‘tish balli noto‘g‘ri." });
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) return res.status(400).json({ message: "Urinishlar soni noto‘g‘ri." });
+    const status = req.body.status === "published" ? "published" : "draft";
+    const lessonId = req.body.lesson ? String(req.body.lesson) : null;
+    if (lessonId && !findLesson(course, lessonId)) return res.status(400).json({ message: "Dars topilmadi." });
+    const questions = [];
+    if (Array.isArray(req.body.questions)) {
+      for (const [index, item] of req.body.questions.entries()) {
+        if (!object(item) || typeof item.text !== "string" || !item.text.trim()) return res.status(400).json({ message: "Savol matni bo‘lishi shart." });
+        if (!["single","multiple","boolean"].includes(item.type)) return res.status(400).json({ message: "Savol turi noto‘g‘ri." });
+        const points = Number(item.points ?? 1);
+        if (!Number.isFinite(points) || points < 0 || points > 1000) return res.status(400).json({ message: "Savol balli noto‘g‘ri." });
+        const question = { text:item.text.trim(), type:item.type, explanation:String(item.explanation || "").trim().slice(0,2000), points, order:index };
+        if (item.type === "boolean") {
+          if (typeof item.correctBooleanAnswer !== "boolean") return res.status(400).json({ message: "To‘g‘ri rost/yolg‘on javob tanlanishi shart." });
+          question.correctBooleanAnswer = item.correctBooleanAnswer;
+          question.options = [{ text:"To‘g‘ri", isCorrect:item.correctBooleanAnswer }, { text:"Yolg‘on", isCorrect:!item.correctBooleanAnswer }];
+        } else {
+          if (!Array.isArray(item.options) || item.options.length < 2) return res.status(400).json({ message: "Har bir savolda kamida ikkita variant bo‘lishi kerak." });
+          const correctIndexes = item.type === "single"
+            ? (typeof item.correctAnswerIndex === "number" ? [item.correctAnswerIndex] : [])
+            : (Array.isArray(item.correctAnswerIndexes) ? item.correctAnswerIndexes : []);
+          if (!correctIndexes.length) return res.status(400).json({ message: "To‘g‘ri javob tanlanishi shart." });
+          question.options = item.options.map((option, optionIndex) => ({
+            text:String(typeof option === "string" ? option : option.text || "").trim(),
+            isCorrect:correctIndexes.includes(optionIndex),
+          }));
+          if (question.options.some((option) => !option.text)) return res.status(400).json({ message: "Variant matni bo‘lishi shart." });
+          if (item.type === "single") question.correctAnswerIndex = correctIndexes[0];
+        }
+        questions.push(question);
+      }
+    }
+    if (!questions.length) return res.status(400).json({ message: "Quizda kamida bitta savol bo‘lishi kerak." });
+    const data = {
+      course:course._id, lesson:lessonId || null, teacher:req.user.id, title:title.value,
+      description:String(req.body.description || "").trim().slice(0,3000),
+      passingScore, maxAttempts, allowRetry:req.body.allowRetry !== false,
+      timeLimitMinutes:req.body.timeLimitMinutes ? Number(req.body.timeLimitMinutes) : null,
+      status, questions,
+    };
+    const quiz = req.params.quizId
+      ? await Quiz.findOneAndUpdate({ _id:req.params.quizId, course:course._id, teacher:req.user.role === "admin" ? { $exists:true } : req.user.id }, data, { new:true, runValidators:true })
+      : await Quiz.create(data);
+    if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+    return res.status(req.params.quizId ? 200 : 201).json({ quiz });
+  } catch (error) { return next(error); }
+}
+
+export async function listTeacherQuizzes(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const quizzes = await Quiz.find({ course:course._id }).sort({ updatedAt:-1 });
+    return res.json({ quizzes });
+  } catch (error) { return next(error); }
+}
+
+export async function listStudentQuizzes(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const quizzes = await Quiz.find({ course:access.course._id, status:"published" }).sort({ createdAt:-1 });
+    const quizIds = quizzes.map((quiz) => quiz._id);
+    const attempts = await QuizAttempt.find({ student:req.user.id, quiz:{ $in:quizIds } }).sort({ submittedAt:-1 });
+    return res.json({ quizzes:quizzes.map(publicQuiz), attempts });
+  } catch (error) { return next(error); }
+}
+
+export async function getStudentQuiz(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
+    if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+    const attempts = await QuizAttempt.find({ quiz:quiz._id, student:req.user.id }).sort({ submittedAt:-1 });
+    return res.json({ quiz:publicQuiz(quiz), attempts });
+  } catch (error) { return next(error); }
+}
+
+export async function submitQuiz(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
+    if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+    const previous = await QuizAttempt.countDocuments({ quiz:quiz._id, student:req.user.id });
+    if (previous >= quiz.maxAttempts) return res.status(409).json({ message:"Maksimal urinishlar soni oshib ketdi." });
+    if (!Array.isArray(req.body?.answers) || req.body.answers.length !== quiz.questions.length) return res.status(400).json({ message:"Barcha savollarga javob berilishi kerak." });
+    let earned = 0, total = 0;
+    const results = quiz.questions.map((question, index) => {
+      total += question.points;
+      let correct;
+      const answer = req.body.answers[index];
+      if (question.type === "single") {
+        correct = Number(answer) === question.correctAnswerIndex;
+      } else if (question.type === "boolean") {
+        correct = typeof answer === "boolean" && answer === question.correctBooleanAnswer;
+      } else {
+        const selected = Array.isArray(answer) ? answer.map(Number).sort((a,b)=>a-b) : [];
+        const expected = question.options.map((option, optionIndex)=>option.isCorrect ? optionIndex : null).filter((value)=>value!==null).sort((a,b)=>a-b);
+        correct = selected.length === expected.length && selected.every((value, position)=>value===expected[position]);
+      }
+      if (correct) earned += question.points;
+      return { questionId:question._id, correct, answer, explanation:question.explanation, correctAnswer: question.type==="multiple" ? question.options.map((option,index)=>option.isCorrect?index:null).filter(v=>v!==null) : question.type==="boolean" ? question.correctBooleanAnswer : question.correctAnswerIndex };
+    });
+    const score = total ? Math.round((earned / total) * 100) : 0;
+    const attempt = await QuizAttempt.create({
+      quiz:quiz._id, course:quiz.course, student:req.user.id, answers:req.body.answers,
+      results, earnedPoints:earned, totalPoints:total, score, passed:score >= quiz.passingScore,
+    });
+    return res.status(201).json({ attempt });
+  } catch (error) { return next(error); }
+}
+
+export async function quizAnalytics(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const quizzes = await Quiz.find({ course:course._id }).sort({ createdAt:-1 });
+    const report = [];
+    for (const quiz of quizzes) {
+      const attempts = await QuizAttempt.find({ quiz:quiz._id }).populate("student","name email").sort({ submittedAt:-1 });
+      const studentIds = new Set(attempts.map((attempt)=>String(attempt.student?._id || attempt.student)));
+      report.push({
+        quiz:{ id:quiz._id,title:quiz.title,status:quiz.status },
+        attemptedStudents:studentIds.size,
+        averageScore:attempts.length ? Math.round(attempts.reduce((sum,attempt)=>sum+attempt.score,0)/attempts.length) : 0,
+        passRate:attempts.length ? Math.round(attempts.filter((attempt)=>attempt.passed).length/attempts.length*100) : 0,
+        attempts,
+      });
+    }
+    return res.json({ report });
+  } catch (error) { return next(error); }
+}
+
+export async function deleteQuiz(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const filter = { _id:req.params.quizId, course:course._id };
+    if (req.user.role !== "admin") filter.teacher = req.user.id;
+    const quiz = await Quiz.findOneAndDelete(filter);
+    if (!quiz) return res.status(404).json({ message:"Quiz topilmadi." });
+    await QuizAttempt.deleteMany({ quiz:quiz._id });
+    return res.json({ message:"Quiz o‘chirildi." });
+  } catch (error) { return next(error); }
+}
+
+export async function listAnnouncements(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const announcements = await Announcement.find({ course:access.course._id }).populate("teacher","name").sort({ pinned:-1, createdAt:-1 });
+    return res.json({ announcements });
+  } catch (error) { return next(error); }
+}
+
+export async function saveAnnouncement(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const title = text(req.body?.title, "E’lon sarlavhasi", 160, true);
+    const message = text(req.body?.message, "E’lon matni", 5000, true);
+    if (title.error || message.error) return res.status(400).json({ message:title.error || message.error });
+    const data = { course:course._id, teacher:req.user.id, title:title.value, message:message.value, pinned:req.body.pinned === true };
+    const announcement = req.params.announcementId
+      ? await Announcement.findOneAndUpdate({ _id:req.params.announcementId, course:course._id, teacher:req.user.role==="admin"?{$exists:true}:req.user.id }, data, { new:true, runValidators:true })
+      : await Announcement.create(data);
+    if (!announcement) return res.status(404).json({ message:"E’lon topilmadi." });
+    return res.status(req.params.announcementId ? 200 : 201).json({ announcement });
+  } catch (error) { return next(error); }
+}
+
+export async function deleteAnnouncement(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const filter = { _id:req.params.announcementId, course:course._id };
+    if (req.user.role !== "admin") filter.teacher = req.user.id;
+    const removed = await Announcement.findOneAndDelete(filter);
+    if (!removed) return res.status(404).json({ message:"E’lon topilmadi." });
+    return res.json({ message:"E’lon o‘chirildi." });
+  } catch (error) { return next(error); }
+}
+
+export async function listDiscussion(req, res, next) {
+  try {
+    const course = req.user.role === "student"
+      ? (await enrolledCourse(req, req.params.courseId))?.course
+      : await ownedCourse(req, req.params.courseId);
+    if (!course || !findLesson(course, req.params.lessonId)) return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
+    const discussions = await Discussion.find({ course:req.params.courseId, lesson:req.params.lessonId, removed:false }).populate("author","name role").sort({ createdAt:1 });
+    return res.json({ discussions });
+  } catch (error) { return next(error); }
+}
+
+export async function createDiscussion(req, res, next) {
+  try {
+    const course = req.user.role === "student"
+      ? (await enrolledCourse(req, req.params.courseId))?.course
+      : await ownedCourse(req, req.params.courseId);
+    if (!course || !findLesson(course, req.params.lessonId)) return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
+    const body = text(req.body?.body, "Xabar", 3000, true);
+    if (body.error) return res.status(400).json({ message:body.error });
+    if (req.body.parent) {
+      if (!validId(req.body.parent)) return res.status(400).json({ message:"Javob ID raqami noto‘g‘ri." });
+      const parent = await Discussion.findOne({ _id:req.body.parent, course:req.params.courseId, lesson:req.params.lessonId, removed:false });
+      if (!parent) return res.status(404).json({ message:"Javob beriladigan xabar topilmadi." });
+    }
+    const discussion = await Discussion.create({
+      course:req.params.courseId, lesson:req.params.lessonId, author:req.user.id,
+      body:body.value, parent:req.body.parent || null,
+    });
+    await discussion.populate("author","name role");
+    return res.status(201).json({ discussion });
+  } catch (error) { return next(error); }
+}
+
+export async function removeDiscussion(req, res, next) {
+  try {
+    const course = await ownedCourse(req, req.params.courseId);
+    if (!course) return res.status(404).json({ message:"Kurs topilmadi." });
+    const discussion = await Discussion.findOneAndUpdate(
+      { _id:req.params.discussionId, course:course._id },
+      { removed:true },
+      { new:true },
+    );
+    if (!discussion) return res.status(404).json({ message:"Muloqot topilmadi." });
+    return res.json({ message:"Muloqot o‘chirildi." });
+  } catch (error) { return next(error); }
+}
+
+export async function listNotes(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
+    const notes = await LessonNote.find({ student:req.user.id, course:req.params.courseId }).sort({ updatedAt:-1 });
+    return res.json({ notes });
+  } catch (error) { return next(error); }
+}
+
+export async function saveNote(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access || !findLesson(access.course, req.params.lessonId)) return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
+    const body = text(req.body?.body, "Qayd", 10000, true);
+    if (body.error) return res.status(400).json({ message:body.error });
+    const note = req.params.noteId
+      ? await LessonNote.findOneAndUpdate({ _id:req.params.noteId, student:req.user.id, course:req.params.courseId, lesson:req.params.lessonId }, { body:body.value }, { new:true, runValidators:true })
+      : await LessonNote.create({ student:req.user.id, course:req.params.courseId, lesson:req.params.lessonId, body:body.value });
+    if (!note) return res.status(404).json({ message:"Qayd topilmadi." });
+    return res.status(req.params.noteId ? 200 : 201).json({ note });
+  } catch (error) { return next(error); }
+}
+
+export async function deleteNote(req, res, next) {
+  try {
+    const note = await LessonNote.findOneAndDelete({ _id:req.params.noteId, student:req.user.id });
+    if (!note) return res.status(404).json({ message:"Qayd topilmadi." });
+    return res.json({ message:"Qayd o‘chirildi." });
+  } catch (error) { return next(error); }
+}
+
+export async function toggleBookmark(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access || !findLesson(access.course, req.params.lessonId)) return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
+    const filter = { student:req.user.id, course:req.params.courseId, lesson:req.params.lessonId };
+    const existing = await LessonBookmark.findOne(filter);
+    if (existing) {
+      await existing.deleteOne();
+      return res.json({ bookmarked:false });
+    }
+    await LessonBookmark.create(filter);
+    return res.status(201).json({ bookmarked:true });
+  } catch (error) { return next(error); }
+}
+
+export async function listBookmarks(req, res, next) {
+  try {
+    const bookmarks = await LessonBookmark.find({ student:req.user.id }).populate("course","title coverImage").sort({ updatedAt:-1 });
+    return res.json({ bookmarks });
+  } catch (error) { return next(error); }
+}

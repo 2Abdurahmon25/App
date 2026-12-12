@@ -387,7 +387,11 @@ export default function CourseDetail() {
                                   : false;
                                 return (
                                   <li key={`${title}-${lessonIndex}`}>
-                                    <span>{title}</span>
+                                    {lessonId && currentEnrollment.enrolled ? (
+                                      <Link to={`/courses/${courseId}/lessons/${lessonId}`}>{title}</Link>
+                                    ) : (
+                                      <span>{title}</span>
+                                    )}
                                     {lesson?.description && <p>{lesson.description}</p>}
                                     {lesson?.durationMinutes && (
                                       <small>{lesson.durationMinutes} daqiqa</small>

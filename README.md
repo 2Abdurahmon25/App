@@ -216,6 +216,31 @@ The admin-only workspace at `/admin/dashboard` shows platform statistics and pag
 | `GET /api/admin/teachers` | Search and paginate teacher accounts, including each teacher's course count |
 | `GET /api/admin/courses` | Search/filter courses with `status`, `search`, `page`, and `limit` query parameters |
 
+## Learning content, quizzes, and student tools
+
+The learning API is available below `/api/learning`. Teacher and admin routes require bearer authentication and ownership checks; student routes additionally require an active course enrollment.
+
+| Method and path | Role | Purpose |
+| --- | --- | --- |
+| `PATCH /courses/:courseId/lessons/:lessonId` | Teacher/admin | Update rich lesson content, resources, objectives, and publication state |
+| `GET /courses/:courseId/quizzes/manage` | Teacher/admin | List quizzes owned for a course |
+| `POST /courses/:courseId/quizzes` | Teacher/admin | Create a quiz |
+| `PATCH /courses/:courseId/quizzes/:quizId` | Teacher/admin | Update a quiz |
+| `DELETE /courses/:courseId/quizzes/:quizId` | Teacher/admin | Delete a quiz and its attempts |
+| `GET /courses/:courseId/quizzes` | Student | List published quizzes for an enrolled course |
+| `GET /courses/:courseId/quizzes/:quizId` | Student | Read a published quiz without answer keys |
+| `POST /courses/:courseId/quizzes/:quizId/attempts` | Student | Submit answers for server-side scoring |
+| `GET /courses/:courseId/quiz-analytics` | Teacher/admin | View attempt, pass, and per-student analytics |
+| `GET,POST,PATCH,DELETE /courses/:courseId/announcements...` | Teacher/admin | Manage course announcements |
+| `GET /courses/:courseId/announcements` | Student | Read announcements for enrolled courses |
+| `GET,POST /courses/:courseId/lessons/:lessonId/discussions` | Student/teacher/admin | Read or create lesson questions and replies |
+| `DELETE /courses/:courseId/discussions/:discussionId` | Teacher/admin | Remove inappropriate course discussions |
+| `GET,POST,PATCH,DELETE /courses/:courseId/.../notes` | Student | Manage private lesson notes |
+| `POST /courses/:courseId/lessons/:lessonId/bookmark` | Student | Add or remove a lesson bookmark |
+| `GET /bookmarks` | Student | List the student's bookmarked lessons |
+
+Quiz answer keys are stored in MongoDB but omitted from normal quiz responses. Submission scores and pass/fail results are calculated by the server. Attempt limits, retry settings, published-state checks, course enrollment, and course ownership are enforced on the API.
+
 ## Enrollment system
 
 All course enrollments in EduFlow are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.

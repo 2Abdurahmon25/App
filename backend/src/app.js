@@ -9,6 +9,7 @@ import courseRoutes from "./routes/courseRoutes.js";
 import enrollmentRoutes from "./routes/enrollmentRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import learningRoutes from "./routes/learningRoutes.js";
 import Course from "./models/Course.js";
 import Enrollment from "./models/Enrollment.js";
 import User from "./models/User.js";
@@ -31,6 +32,7 @@ app.use("/api/courses", courseRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/teacher", teacherRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/learning", learningRoutes);
 app.use("/course-covers", express.static(courseCoverDirectory, {
   dotfiles: "deny",
   index: false,
