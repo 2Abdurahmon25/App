@@ -582,6 +582,41 @@ export async function createCourse(req, res, next) {
   }
 }
 
+function mergeCurriculumPreservingLessonIds(existingModules, incomingModules) {
+  if (!Array.isArray(incomingModules)) return incomingModules;
+
+  return incomingModules.map((incomingModule, moduleIndex) => {
+    const existingModule = existingModules?.find(
+      (module) => module.title === incomingModule.title,
+    ) || existingModules?.[moduleIndex];
+    const incomingLessons = Array.isArray(incomingModule.lessons)
+      ? incomingModule.lessons
+      : [];
+
+    return {
+      ...incomingModule,
+      lessons: incomingLessons.map((incomingLesson, lessonIndex) => {
+        const existingLesson = existingModule?.lessons?.find(
+          (lesson) => lesson.title === incomingLesson.title,
+        ) || existingModule?.lessons?.[lessonIndex];
+        if (!existingLesson) return incomingLesson;
+
+        return {
+          ...incomingLesson,
+          _id: existingLesson._id,
+          videoUrl: incomingLesson.videoUrl || existingLesson.videoUrl || "",
+          content: incomingLesson.content || existingLesson.content || "",
+          learningObjectives: incomingLesson.learningObjectives || existingLesson.learningObjectives || [],
+          practiceInstructions: incomingLesson.practiceInstructions || existingLesson.practiceInstructions || "",
+          takeaways: incomingLesson.takeaways || existingLesson.takeaways || [],
+          resources: incomingLesson.resources || existingLesson.resources || [],
+          status: incomingLesson.status || existingLesson.status || "draft",
+        };
+      }),
+    };
+  });
+}
+
 async function updateCourseFields(req, res, next, partial) {
   const { courseId } = req.params;
   if (!isValidCourseId(courseId)) {
@@ -607,6 +642,12 @@ async function updateCourseFields(req, res, next, partial) {
     previousCover = existingCourse.coverImage;
 
     const courseData = { ...validated.courseData };
+    if (Array.isArray(courseData.curriculum)) {
+      courseData.curriculum = mergeCurriculumPreservingLessonIds(
+        existingCourse.curriculum,
+        courseData.curriculum,
+      );
+    }
     if (validated.instructorId) {
       const instructor = await findInstructor(validated.instructorId);
       if (!instructor) {

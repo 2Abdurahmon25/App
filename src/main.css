@@ -1,8 +1,8 @@
 :root {
-  /* Color Palette — Alabaster & Deep Lapis */
-  --bg-canvas: #f8f9fa;
-  --bg-surface: #ffffff;
-  --bg-sunken: #eef1f5;
+  /* Color Palette — Soft White & Forest Green */
+  --bg-canvas: #f7faf8;
+  --bg-surface: #fbfcfb;
+  --bg-sunken: #edf3ef;
   --ink-primary: #101828;
   --ink-secondary: #475467;
   --ink-muted: #667085;
@@ -10,8 +10,8 @@
   --accent-primary-hover: #1c4937;
   --accent-primary-active: #15382a;
   --accent-tint: #eaf2ec;
-  --accent-warm: #d9822b;
-  --accent-warm-tint: #fdf4e7;
+  --accent-warm: #245c45;
+  --accent-warm-tint: #eaf2ec;
   --border-subtle: #e2e6ec;
   --border-strong: #cdd4df;
 

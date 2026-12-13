@@ -4,7 +4,7 @@ import Navbar from "../components/Navbar.jsx";
 import useAuth from "../context/useAuth.js";
 import { getCourse } from "../api/courses.js";
 import {
-  createDiscussion, deleteNote,   getDiscussions,
+  createDiscussion, deleteNote, getBookmarks, getDiscussions,
   startQuiz,
   getNotes, getQuiz, saveNote, submitQuiz, toggleBookmark,
 } from "../api/learning.js";
@@ -37,6 +37,7 @@ export default function LearningWorkspace() {
   const [notes, setNotes] = useState([]);
   const [activeNoteId, setActiveNoteId] = useState("");
   const [bookmarked, setBookmarked] = useState(false);
+  const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
 
   useEffect(()=> {
     let active=true;
@@ -49,12 +50,19 @@ export default function LearningWorkspace() {
   useEffect(()=> {
     if (!course || quizId || user?.role !== "student") return;
     let active=true;
-    Promise.all([getNotes(request,courseId), getDiscussions(request,courseId,lessonId)])
-      .then(([noteData,discussionData])=>{
+    Promise.all([
+      getNotes(request,courseId),
+      getDiscussions(request,courseId,lessonId),
+      getBookmarks(request),
+    ])
+      .then(([noteData,discussionData,bookmarkData])=>{
         if (!active) return;
         const lessonNotes=(noteData.notes || []).filter((note)=>String(note.lesson)===String(lessonId));
         setNotes(lessonNotes);
         setDiscussion(discussionData.discussions || []);
+        setBookmarked((bookmarkData.bookmarks || []).some(
+          (bookmark) => String(bookmark.lesson) === String(lessonId),
+        ));
       }).catch((requestError)=>active && setError(requestError.message));
     return ()=>{ active=false; };
   },[course,courseId,lessonId,quizId,request,user?.role]);
@@ -105,10 +113,26 @@ export default function LearningWorkspace() {
   }
 
   async function handleSubmitQuiz() {
+    if (isSubmittingQuiz) return;
+    const unanswered = quiz?.questions?.some((question, index) => {
+      const answer = answers[index];
+      if (question.type === "multiple") {
+        return !Array.isArray(answer) || answer.length === 0;
+      }
+      return answer === null || answer === undefined;
+    });
+    if (unanswered) {
+      setError("Iltimos, barcha savollarga javob bering.");
+      return;
+    }
+
+    setError("");
+    setIsSubmittingQuiz(true);
     try {
       const data=await submitQuiz(request,courseId,quizId,answers);
       setQuizAttempt(data.attempt);
     } catch (requestError) { setError(requestError.message); }
+    finally { setIsSubmittingQuiz(false); }
   }
 
   function handleQuizAnswer(questionIndex, question, optionIndex, booleanAnswer) {
@@ -150,7 +174,9 @@ export default function LearningWorkspace() {
                   ))}
                 </fieldset>
               ))}
-              <button className="learning-primary" type="submit">Testni topshirish</button>
+              <button className="learning-primary" type="submit" disabled={isSubmittingQuiz}>
+                {isSubmittingQuiz ? "Topshirilmoqda…" : "Testni topshirish"}
+              </button>
             </form>
           ) : (
             <section className="quiz-result" role="status"><h2>{quizAttempt.passed?"Tabriklaymiz — o‘tildi":"Qayta urinib ko‘ring"}</h2><p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} ball</p>

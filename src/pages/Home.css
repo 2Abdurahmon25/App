@@ -198,8 +198,10 @@
 
 /* About Band */
 .home-about {
-  background: var(--accent-primary);
-  color: #ffffff;
+  background: #edf4ef;
+  color: var(--ink-primary);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .home-about-inner {
@@ -219,19 +221,20 @@
   font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1.12;
-  color: #ffffff;
+  color: var(--ink-primary);
 }
 
 .home-about-copy p {
   max-width: 48ch;
   margin: 20px 0 28px;
-  color: rgba(255, 255, 255, 0.84);
+  color: var(--ink-secondary);
   font-size: 16px;
   line-height: 1.75;
 }
 
 .home-about-btn {
-  background: #ffffff;
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary);
   color: var(--accent-primary);
 }
 
@@ -246,9 +249,9 @@
 
 .home-pillar {
   padding: 20px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-surface);
 }
 
 .home-pillar strong {
@@ -256,14 +259,14 @@
   margin-bottom: 4px;
   font-size: 15px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--ink-primary);
 }
 
 .home-pillar span {
   display: block;
   font-size: 14px;
   line-height: 1.55;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--ink-secondary);
 }
 
 /* Final CTA */

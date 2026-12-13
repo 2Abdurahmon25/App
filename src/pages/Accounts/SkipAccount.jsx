@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import "./AuthPages.css";
@@ -18,6 +18,10 @@ export default function SkipAccount() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  if (import.meta.env.MODE === "production") {
+    return <Navigate to="/create-account" replace />;
+  }
 
   function fillSampleData() {
     const stamp = Date.now().toString().slice(-5);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import "./AuthPages.css";
@@ -9,12 +9,23 @@ export default function VerifyEmail() {
   const [email, setEmail] = useState(
     () => sessionStorage.getItem("verificationEmail") || ""
   );
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
   const { verifyEmail, resendVerification } = useAuth();
-  const [state, setState] = useState(token ? "loading" : "failure");
+  const registrationEmailSent = location.state?.emailSent === true;
+  const registrationEmailFailed = location.state?.emailSent === false;
+  const [state, setState] = useState(
+    token ? "loading" : registrationEmailSent ? "sent" : "failure"
+  );
   const [message, setMessage] = useState(
-    token ? "" : "Tasdiqlash havolasi yo‘q. Yangi havola so‘rash uchun elektron pochta manzilingizni kiriting."
+    token
+      ? ""
+      : typeof location.state?.emailMessage === "string"
+        ? location.state.emailMessage
+        : registrationEmailFailed
+          ? "Tasdiqlash xatini yuborib bo‘lmadi. Quyida qayta so‘rashingiz mumkin."
+          : "Tasdiqlash havolasi yo‘q. Yangi havola so‘rash uchun elektron pochta manzilingizni kiriting."
   );
   const [isResending, setIsResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);

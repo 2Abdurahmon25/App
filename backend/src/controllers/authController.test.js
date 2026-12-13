@@ -417,6 +417,32 @@ test("registration, email verification, and invalid/expired links work through t
   });
 });
 
+test("registration reports failure when SMTP rejects the recipient", async (t) => {
+  users.length = 0;
+  sentEmails.length = 0;
+  const originalSendMail = transporter.sendMail;
+  t.after(() => {
+    transporter.sendMail = originalSendMail;
+  });
+  transporter.sendMail = async (message) => {
+    sentEmails.push(message);
+    return { accepted: [], rejected: [message.to], responseCode: 550 };
+  };
+
+  const registration = await post("/api/auth/register", {
+    name: "Rejected Recipient",
+    email: "rejected@example.com",
+    password: "examplepassword",
+  });
+  const result = await readJson(registration);
+
+  assert.equal(registration.status, 201);
+  assert.equal(result.emailSent, false);
+  assert.match(result.message, /yuborib bo‘lmadi/i);
+  assert.equal(users[0].emailVerificationTokenHash, undefined);
+  assert.equal(users[0].emailVerificationExpiresAt, undefined);
+});
+
 test("login, bearer authentication, refresh rotation, and logout are enforced", async () => {
   users.length = 0;
   const registration = await post("/api/auth/register", {

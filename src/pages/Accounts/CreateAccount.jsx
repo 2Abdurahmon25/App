@@ -78,9 +78,15 @@ export default function Signup() {
     setFeedback({ type: "", message: "" });
 
     try {
-      await register({ name, email, password: form.password });
+      const result = await register({ name, email, password: form.password });
       sessionStorage.setItem("verificationEmail", email);
-      navigate("/verify-email", { replace: true });
+      navigate("/verify-email", {
+        replace: true,
+        state: {
+          emailSent: result?.emailSent,
+          emailMessage: result?.message,
+        },
+      });
     } catch (requestError) {
       setFeedback({
         type: "error",
@@ -185,11 +191,13 @@ export default function Signup() {
             Kirish
           </Link>
         </p>
-        <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account">
-            Hisob yaratishni o‘tkazib yuborish (Test)
-          </Link>
-        </p>
+        {import.meta.env.MODE !== "production" && (
+          <p className="auth-footer">
+            <Link className="auth-link" to="/skip-account">
+              Hisob yaratishni o‘tkazib yuborish (Test)
+            </Link>
+          </p>
+        )}
       </section>
     </div>
   );

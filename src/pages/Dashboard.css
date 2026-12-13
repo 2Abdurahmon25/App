@@ -1,6 +1,6 @@
 .dashboard-page {
   min-height: 100vh;
-  background: #f7f7f3;
+  background: #f7faf8;
   color: var(--ink-primary);
 }
 
@@ -13,7 +13,7 @@
   flex-direction: column;
   padding: 27px 17px 16px;
   border-right: 1px solid var(--border-subtle);
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .dashboard-brand {
@@ -151,7 +151,7 @@
 
 .dashboard-logout:hover:not(:disabled) {
   border-color: #e6e9e4;
-  background: #f7f7f3;
+  background: #f7faf8;
   color: var(--ink-primary);
 }
 
@@ -253,7 +253,7 @@
   padding: 16px 17px 13px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .dashboard-stat-card > span {
@@ -312,7 +312,7 @@
   padding: 19px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
   scroll-margin-top: 20px;
 }
 
@@ -794,7 +794,7 @@
     place-items: center;
     border: 1px solid var(--border-subtle);
     border-radius: 4px;
-    background: #fff;
+    background: #fbfcfb;
     color: var(--ink-primary);
     font-size: 15px;
     cursor: pointer;

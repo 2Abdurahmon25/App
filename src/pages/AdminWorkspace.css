@@ -1,6 +1,6 @@
 .admin-workspace-page {
   min-height: 100vh;
-  background: #f7f7f3;
+  background: #f7faf8;
   color: var(--ink-primary);
 }
 
@@ -92,7 +92,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .admin-stat-card span,
@@ -135,7 +135,7 @@
 
 .admin-workspace-tabs button.is-active {
   border-color: var(--border-subtle);
-  background: #fff;
+  background: #fbfcfb;
   color: var(--accent-primary);
   font-weight: 650;
 }
@@ -144,7 +144,7 @@
   padding: 22px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .admin-workspace-panel h2 {
@@ -172,7 +172,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: var(--accent-primary);
   font: inherit;
   font-size: 12px;
@@ -204,7 +204,7 @@
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: var(--ink-primary);
   font: inherit;
   font-size: 12px;
@@ -295,7 +295,7 @@
   padding: 7px 10px;
   border: 1px solid currentColor;
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: inherit;
   font: inherit;
   font-size: 11px;

@@ -1,6 +1,6 @@
 .teacher-page {
   min-height: 100vh;
-  background: #f7f7f3;
+  background: #f7faf8;
   color: var(--ink-primary);
 }
 
@@ -79,7 +79,7 @@
   padding: 22px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
   color: var(--ink-secondary);
   font-size: 13px;
 }
@@ -96,7 +96,7 @@
   padding: 7px 10px;
   border: 1px solid currentColor;
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: inherit;
   cursor: pointer;
 }
@@ -113,7 +113,7 @@
   padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .teacher-stat-card span,
@@ -141,7 +141,7 @@
   padding: 22px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .teacher-section-heading {
@@ -298,7 +298,7 @@
   min-height: 40px;
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: var(--ink-primary);
   font: inherit;
   font-size: 12px;
@@ -353,7 +353,7 @@
   padding: 7px 10px;
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  background: #fff;
+  background: #fbfcfb;
   color: var(--ink-secondary);
   font: inherit;
   cursor: pointer;
@@ -418,7 +418,7 @@
 .teacher-detail-enrollment {
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
   padding: 18px;
 }
 
@@ -459,7 +459,7 @@
   padding: 18px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fff;
+  background: #fbfcfb;
 }
 
 .teacher-analytics-card strong {

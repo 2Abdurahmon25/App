@@ -129,12 +129,27 @@ async function sendAccountEmail({ to, subject, text }) {
   }
 
   try {
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: process.env.EMAIL_USER.trim(),
       to,
       subject,
       text,
     });
+
+    const recipientAccepted = Array.isArray(info.accepted)
+      && info.accepted.some(
+        (address) => typeof address === "string"
+          && address.toLowerCase() === to.toLowerCase(),
+      );
+    if (!recipientAccepted) {
+      console.error("Account email recipient was not accepted:", {
+        responseCode: info.responseCode,
+        acceptedRecipients: Array.isArray(info.accepted) ? info.accepted.length : 0,
+        rejectedRecipients: Array.isArray(info.rejected) ? info.rejected.length : 0,
+      });
+      return false;
+    }
+
     return true;
   } catch (error) {
     console.error("Account email delivery failed:", {

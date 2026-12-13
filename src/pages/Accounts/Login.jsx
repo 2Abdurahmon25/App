@@ -35,7 +35,12 @@ export default function Login() {
     try {
       await login({ email: normalizedEmail, password, rememberMe });
       const returnTo = location.state?.from?.pathname;
-      navigate(returnTo?.startsWith("/") ? returnTo : "/dashboard", { replace: true });
+      const search = location.state?.from?.search || "";
+      const hash = location.state?.from?.hash || "";
+      navigate(
+        returnTo?.startsWith("/") ? `${returnTo}${search}${hash}` : "/dashboard",
+        { replace: true },
+      );
     } catch (requestError) {
       setError(requestError.message || "Tizimga kirib bo‘lmadi.");
       const emailNeedsVerification = requestError.code === "EMAIL_NOT_VERIFIED";
@@ -137,11 +142,13 @@ export default function Login() {
           Edu’da yangimisiz?{" "}
           <Link className="auth-link" to="/create-account">Hisob yarating</Link>
         </p>
-        <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account" state={location.state}>
-            Hisob yaratishni o‘tkazib yuborish (Test)
-          </Link>
-        </p>
+        {import.meta.env.MODE !== "production" && (
+          <p className="auth-footer">
+            <Link className="auth-link" to="/skip-account" state={location.state}>
+              Hisob yaratishni o‘tkazib yuborish (Test)
+            </Link>
+          </p>
+        )}
         {needsVerification && (
           <p className="auth-footer">
             <Link className="auth-link" to="/verify-email">
