@@ -5,7 +5,7 @@ import CourseCard from "../components/CourseCard.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getCourses } from "../api/courses.js";
-import { getStudentDashboard } from "../api/enrollments.js";
+import { getStudentDashboard, unenrollCourse } from "../api/enrollments.js";
 import {
   getCourseCoverImage,
   formatCourseDate,
@@ -30,6 +30,7 @@ export default function Dashboard() {
     recentQuizResults: [],
     recentAnnouncements: [],
     bookmarkedLessons: [],
+    courseResources: [],
     error: "",
   });
   const [coursesState, setCoursesState] = useState({
@@ -40,6 +41,9 @@ export default function Dashboard() {
   const [enrollmentRetry, setEnrollmentRetry] = useState(0);
   const [courseRetry, setCourseRetry] = useState(0);
   const [selectedCertificate, setSelectedCertificate] = useState(null);
+  const [showAllEnrollments, setShowAllEnrollments] = useState(false);
+  const [unenrollingCourseId, setUnenrollingCourseId] = useState("");
+  const [unenrollError, setUnenrollError] = useState("");
   const isStudent = user?.role === "student";
   const enrollments = useMemo(
     () => isStudent ? enrollmentsState.items : [],
@@ -68,6 +72,7 @@ export default function Dashboard() {
             recentQuizResults: Array.isArray(data.recentQuizResults) ? data.recentQuizResults : [],
             recentAnnouncements: Array.isArray(data.recentAnnouncements) ? data.recentAnnouncements : [],
             bookmarkedLessons: Array.isArray(data.bookmarkedLessons) ? data.bookmarkedLessons : [],
+            courseResources: Array.isArray(data.courseResources) ? data.courseResources : [],
             error: "",
           });
         }
@@ -84,6 +89,7 @@ export default function Dashboard() {
             recentQuizResults: [],
             recentAnnouncements: [],
             bookmarkedLessons: [],
+            courseResources: [],
             error: requestError.message || t("dashboard.loadFailed"),
           });
         }
@@ -160,6 +166,24 @@ export default function Dashboard() {
     setCourseRetry((count) => count + 1);
   }
 
+  async function handleUnenroll(courseId) {
+    if (unenrollingCourseId) return;
+    setUnenrollingCourseId(String(courseId));
+    setUnenrollError("");
+    try {
+      await unenrollCourse(request, courseId);
+      setEnrollmentsState((current) => ({
+        ...current,
+        status: "loading",
+      }));
+      setEnrollmentRetry((count) => count + 1);
+    } catch (requestError) {
+      setUnenrollError(requestError.message || t("dashboard.unenrollFailed"));
+    } finally {
+      setUnenrollingCourseId("");
+    }
+  }
+
   return (
     <div className="dashboard-page">
       <DashboardSidebar />
@@ -225,6 +249,7 @@ export default function Dashboard() {
                 </div>
                 <Link to="/courses">{t("dashboard.courseLibrary")} <span aria-hidden="true">→</span></Link>
               </div>
+              {unenrollError && <p className="dashboard-alert" role="alert">{unenrollError}</p>}
 
               {enrollmentStatus === "loading" && (
                 <p className="dashboard-panel-state" role="status">{t("dashboard.loadingCourses")}</p>
@@ -237,7 +262,7 @@ export default function Dashboard() {
               )}
               {enrollmentStatus === "ready" && enrollments.length > 0 && (
                 <div className="dashboard-enrolled-list">
-                  {enrollments.slice(0, 4).map((enrollment) => {
+                  {enrollments.slice(0, showAllEnrollments ? undefined : 4).map((enrollment) => {
                     const course = enrollment.course;
                     if (!course) return null;
                     const courseId = course._id || course.id;
@@ -277,16 +302,42 @@ export default function Dashboard() {
                             <span style={{ width: `${enrollment.progressPercent}%` }} />
                           </div>
                         </div>
-                        <Link
-                          className="dashboard-course-open"
-                          to={`/courses/${encodeURIComponent(courseId)}`}
-                        >
-                          {t("dashboard.open")} <span aria-hidden="true">↗</span>
-                        </Link>
+                        <div className="dashboard-course-actions">
+                          <Link
+                            className="dashboard-course-open"
+                            to={`/courses/${encodeURIComponent(courseId)}`}
+                          >
+                            {t("dashboard.open")} <span aria-hidden="true">↗</span>
+                          </Link>
+                          <button
+                            className="dashboard-unenroll-button"
+                            type="button"
+                            disabled={Boolean(unenrollingCourseId)}
+                            onClick={() => {
+                              if (window.confirm(t("dashboard.unenrollConfirm"))) {
+                                handleUnenroll(courseId);
+                              }
+                            }}
+                          >
+                            {unenrollingCourseId === String(courseId)
+                              ? t("dashboard.unenrolling")
+                              : t("dashboard.unenroll")}
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
                 </div>
+              )}
+              {enrollmentStatus === "ready" && enrollments.length > 4 && (
+                <button
+                  type="button"
+                  className="dashboard-show-all"
+                  aria-expanded={showAllEnrollments}
+                  onClick={() => setShowAllEnrollments((current) => !current)}
+                >
+                  {showAllEnrollments ? t("dashboard.showFewer") : t("dashboard.showAllCourses")}
+                </button>
               )}
             </section>
 
@@ -430,7 +481,7 @@ export default function Dashboard() {
                 <div className="dashboard-learning-list">
                   {enrollmentsState.bookmarkedLessons.slice(0, 5).map((bookmark)=>(
                     <Link key={bookmark._id} className="dashboard-learning-row" to={`/courses/${encodeURIComponent(bookmark.course?._id||bookmark.course)}/lessons/${encodeURIComponent(bookmark.lesson)}`}>
-                      <span>{t("dashboard.saved")}</span><div><strong>{t("dashboard.lesson")} {String(bookmark.lesson).slice(-4)}</strong><small>{bookmark.course?.title || t("dashboard.course")}</small></div><b>{t("dashboard.open")}</b>
+                      <span>{t("dashboard.saved")}</span><div><strong>{bookmark.lessonTitle || t("dashboard.lesson")}</strong><small>{bookmark.course?.title || t("dashboard.course")}</small></div><b>{t("dashboard.open")}</b>
                     </Link>
                   ))}
                 </div>
@@ -512,27 +563,52 @@ export default function Dashboard() {
             )}
           </section>
 
-          <section className="dashboard-tools-panel" aria-label={t("dashboard.otherServices")}>
+          <section className="dashboard-panel" id="resources">
             <div className="dashboard-section-heading">
               <div>
-                <span className="dashboard-section-kicker">{t("dashboard.personalArea")}</span>
-                <h2>{t("dashboard.otherServices")}</h2>
+                <span className="dashboard-section-kicker">{t("dashboard.courseMaterials")}</span>
+                <h2>{t("dashboard.resources")}</h2>
               </div>
             </div>
-            <div className="dashboard-tools-grid">
-              {[
-                ["messages", "✉", t("dashboard.messages"), t("dashboard.messagesUnavailable")],
-                ["grades", "✓", t("dashboard.grades"), t("dashboard.gradesUnavailable")],
-                ["resources", "▧", t("dashboard.resources"), t("dashboard.resourcesUnavailable")],
-                ["help", "?", t("dashboard.help"), t("dashboard.helpUnavailable")],
-              ].map(([section, icon, title, description]) => (
-                <article className="dashboard-tool-card" id={section} key={section}>
-                  <span aria-hidden="true">{icon}</span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                  </div>
-                </article>
+            {enrollmentStatus === "loading" ? (
+              <p className="dashboard-panel-state" role="status">{t("dashboard.resourcesLoading")}</p>
+            ) : enrollmentsState.courseResources.length ? (
+              <div className="dashboard-learning-list">
+                {enrollmentsState.courseResources.slice(0, 8).map((resource, index) => (
+                  <a
+                    className="dashboard-learning-row"
+                    key={`${resource.lessonId}-${resource.url}-${index}`}
+                    href={resource.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <span>{resource.type || t("dashboard.resource")}</span>
+                    <div>
+                      <strong>{resource.name || resource.lessonTitle}</strong>
+                      <small>{resource.courseTitle} · {resource.lessonTitle}</small>
+                    </div>
+                    <b aria-hidden="true">↗</b>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <EmptyState>{t("dashboard.noResources")}</EmptyState>
+            )}
+          </section>
+
+          <section className="dashboard-panel" id="help">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-section-kicker">{t("dashboard.help")}</span>
+                <h2>{t("dashboard.faqTitle")}</h2>
+              </div>
+            </div>
+            <div className="dashboard-faq">
+              {["enroll", "progress", "quiz", "certificate"].map((item) => (
+                <details key={item}>
+                  <summary>{t(`dashboard.faq.${item}.question`)}</summary>
+                  <p>{t(`dashboard.faq.${item}.answer`)}</p>
+                </details>
               ))}
             </div>
           </section>

@@ -58,6 +58,10 @@ const lessonSchema = new mongoose.Schema({
     enum: ["draft", "published"],
     default: "draft",
   },
+  isFreePreview: {
+    type: Boolean,
+    default: false,
+  },
   order: {
     type: Number,
     min: 0,

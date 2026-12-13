@@ -53,6 +53,27 @@ export async function enrollInCourse(req, res, next) {
   }
 }
 
+// DELETE /api/enrollments/:courseId
+export async function unenrollCourse(req, res, next) {
+  const { courseId } = req.params;
+  if (!isValidCourseId(courseId)) {
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
+  }
+
+  try {
+    const enrollment = await Enrollment.findOneAndDelete({
+      student: req.user.id,
+      course: courseId,
+    });
+    if (!enrollment) {
+      return res.status(404).json({ message: "Kursga yozilish topilmadi." });
+    }
+    return res.json({ message: "Kursdan chiqdingiz." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // GET /api/enrollments/my
 export async function getMyEnrollments(req, res, next) {
   try {
@@ -285,13 +306,34 @@ export async function getStudentDashboard(req, res, next) {
     if (mongoose.connection.readyState === 1) {
       learningData = await Promise.all([
         Quiz.find({ course:{ $in:courseIds }, status:"published" }).populate("course","title").sort({ updatedAt:-1 }).limit(12),
-        QuizAttempt.find({ student:req.user.id, status:"submitted" }).populate("quiz","title passingScore").populate("course","title").sort({ submittedAt:-1 }).limit(8),
+        QuizAttempt.find({ student:req.user.id, course:{ $in:courseIds }, status:"submitted" }).populate("quiz","title passingScore lesson").populate("course","title").sort({ submittedAt:-1 }),
         Announcement.find({ course:{ $in:courseIds } }).populate("course","title").populate("teacher","name").sort({ pinned:-1, createdAt:-1 }).limit(8),
         LessonBookmark.find({ student:req.user.id }).populate("course","title coverImage").sort({ updatedAt:-1 }).limit(12),
       ]);
     }
     const [availableQuizzes, recentAttempts, announcements, bookmarks] = learningData;
     const visibleBookmarks = await filterPublishedBookmarks(bookmarks);
+    const courseResources = [];
+    for (const enrollment of enrollments) {
+      if (!enrollment.course) continue;
+      for (const module of enrollment.course.curriculum || []) {
+        for (const lesson of module.lessons || []) {
+          if (lesson.status !== "published") continue;
+          for (const resource of lesson.resources || []) {
+            const resourceData = typeof resource.toObject === "function"
+              ? resource.toObject()
+              : resource;
+            courseResources.push({
+              ...resourceData,
+              courseId: enrollment.course._id,
+              courseTitle: enrollment.course.title,
+              lessonId: lesson._id,
+              lessonTitle: lesson.title,
+            });
+          }
+        }
+      }
+    }
 
     return res.json({
       stats: {
@@ -307,8 +349,10 @@ export async function getStudentDashboard(req, res, next) {
       enrollments: normalizedEnrollments,
       availableQuizzes: availableQuizzes.map(publicQuiz),
       recentQuizResults:recentAttempts,
+      quizResults:recentAttempts,
       recentAnnouncements:announcements,
       bookmarkedLessons:visibleBookmarks,
+      courseResources,
     });
   } catch (error) {
     return next(error);

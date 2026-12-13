@@ -10,7 +10,14 @@ import {
   enrollInCourse,
   getEnrollmentStatus,
   toggleLessonProgress,
+  unenrollCourse,
 } from "../api/enrollments.js";
+import {
+  deleteMyCourseReview,
+  getCourseReviews,
+  saveCourseReview,
+} from "../api/learning.js";
+import { formatCourseDate } from "../utils/course.js";
 import {
   getCourseCoverImage,
   getCourseDifficulty,
@@ -61,7 +68,7 @@ export default function CourseDetail() {
   const { courseId } = useParams();
   const location = useLocation();
   const { user, accessToken, isLoading: isAuthLoading, request } = useAuth();
-  const { t } = usePreferences();
+  const { language, t } = usePreferences();
   const [result, setResult] = useState({ courseId: null, status: "loading" });
   const [enrollmentState, setEnrollmentState] = useState({
     courseId: null,
@@ -76,6 +83,14 @@ export default function CourseDetail() {
   const [progressError, setProgressError] = useState("");
   const [courseQuizzes, setCourseQuizzes] = useState([]);
   const [courseQuizzesError, setCourseQuizzesError] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [reviewsStatus, setReviewsStatus] = useState("idle");
+  const [reviewError, setReviewError] = useState("");
+  const [reviewMessage, setReviewMessage] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [isUnenrolling, setIsUnenrolling] = useState(false);
 
   const currentResult = result.courseId === courseId
     ? result
@@ -193,6 +208,44 @@ export default function CourseDetail() {
   const currentEnrollment = enrollmentState.courseId === courseId
     ? enrollmentState
     : { status: "loading", enrolled: false, enrollment: null, error: "" };
+  const currentUserId = String(user?._id || user?.id || "");
+  useEffect(() => {
+    if (currentResult.status !== "ready" || course?.status !== "published") {
+      setReviews([]);
+      setReviewsStatus("idle");
+      setReviewError("");
+      return undefined;
+    }
+
+    let active = true;
+    setReviewsStatus("loading");
+    getCourseReviews(request, courseId)
+      .then((data) => {
+        if (active) {
+          const nextReviews = Array.isArray(data.reviews) ? data.reviews : [];
+          const existingReview = nextReviews.find(
+            (review) => String(review.student?._id || review.student) === currentUserId,
+          );
+          setReviews(nextReviews);
+          if (existingReview) {
+            setReviewRating(existingReview.rating);
+            setReviewComment(existingReview.comment || "");
+          }
+          setReviewsStatus("ready");
+          setReviewError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setReviewsStatus("error");
+          setReviewError(requestError.message || t("courseDetail.reviewsLoadFailed"));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [course?.status, courseId, currentResult.status, currentUserId, request, t]);
+
   useEffect(() => {
     if (!isStudent || !currentEnrollment.enrolled) {
       setCourseQuizzes([]);
@@ -242,7 +295,9 @@ export default function CourseDetail() {
         getCourseDuration(course, t),
         getCourseDifficulty(course, t),
         course.studentCount != null ? `${course.studentCount} ${t("course.students")}` : "",
-        course.rating != null ? `★ ${course.rating}` : "",
+        course.rating != null
+          ? `★ ${course.rating}${course.ratingCount ? ` (${course.ratingCount})` : ""}`
+          : "",
       ].filter(Boolean)
     : [];
 
@@ -295,6 +350,74 @@ export default function CourseDetail() {
       setUpdatingLessonId("");
     }
   }
+
+  async function handleUnenroll() {
+    if (isUnenrolling) return;
+    setIsUnenrolling(true);
+    try {
+      await unenrollCourse(request, courseId);
+      setEnrollmentState({
+        courseId,
+        status: "ready",
+        enrolled: false,
+        enrollment: null,
+        error: "",
+      });
+      setCourseQuizzes([]);
+    } catch (requestError) {
+      setEnrollmentState((previous) => ({
+        ...previous,
+        error: requestError.message || t("courseDetail.unenrollFailed"),
+      }));
+    } finally {
+      setIsUnenrolling(false);
+    }
+  }
+
+  async function handleSaveReview(event) {
+    event.preventDefault();
+    if (isSavingReview) return;
+    setIsSavingReview(true);
+    setReviewError("");
+    setReviewMessage("");
+    try {
+      const data = await saveCourseReview(request, courseId, {
+        rating: Number(reviewRating),
+        comment: reviewComment,
+      });
+      setReviews((previous) => [
+        data.review,
+        ...previous.filter((review) => String(review._id) !== String(data.review._id)),
+      ]);
+      setReviewComment(data.review.comment || "");
+      setReviewRating(data.review.rating);
+      setReviewMessage(t("courseDetail.reviewSaved"));
+    } catch (requestError) {
+      setReviewError(requestError.message || t("courseDetail.reviewSaveFailed"));
+    } finally {
+      setIsSavingReview(false);
+    }
+  }
+
+  async function handleDeleteReview() {
+    setReviewError("");
+    setReviewMessage("");
+    try {
+      await deleteMyCourseReview(request, courseId);
+      setReviews((previous) => previous.filter(
+        (review) => String(review.student?._id || review.student) !== currentUserId,
+      ));
+      setReviewComment("");
+      setReviewRating(5);
+      setReviewMessage(t("courseDetail.reviewDeleted"));
+    } catch (requestError) {
+      setReviewError(requestError.message || t("courseDetail.reviewDeleteFailed"));
+    }
+  }
+
+  const myReview = reviews.find(
+    (review) => String(review.student?._id || review.student) === currentUserId,
+  );
 
   return (
     <div className="course-detail-page">
@@ -390,6 +513,79 @@ export default function CourseDetail() {
                   )}
                 </section>
 
+                <section className="course-detail-section course-reviews" aria-labelledby="course-reviews-title">
+                  <span className="course-detail-eyebrow">{t("courseDetail.reviewsEyebrow")}</span>
+                  <h2 id="course-reviews-title">{t("courseDetail.reviewsTitle")}</h2>
+                  {reviewError && <p className="course-enrollment-error" role="alert">{reviewError}</p>}
+                  {reviewMessage && <p className="course-review-success" role="status">{reviewMessage}</p>}
+                  {reviewsStatus === "loading" && (
+                    <p className="course-detail-unavailable" role="status">{t("courseDetail.reviewsLoading")}</p>
+                  )}
+                  {reviewsStatus === "error" && (
+                    <p className="course-detail-unavailable">{reviewError}</p>
+                  )}
+                  {reviewsStatus === "ready" && reviews.length === 0 && (
+                    <p className="course-detail-unavailable">{t("courseDetail.noReviews")}</p>
+                  )}
+                  {reviewsStatus === "ready" && reviews.length > 0 && (
+                    <div className="course-review-list">
+                      {reviews.map((review) => (
+                        <article className="course-review-card" key={review._id}>
+                          <div>
+                            <strong>{review.student?.name || t("courseDetail.reviewer")}</strong>
+                            <span aria-label={`${review.rating} / 5`}>
+                              {"★".repeat(Math.max(0, Math.min(5, review.rating)))}
+                              {"☆".repeat(Math.max(0, 5 - review.rating))}
+                            </span>
+                          </div>
+                          <time>{formatCourseDate(review.updatedAt || review.createdAt, language, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}</time>
+                          {review.comment && <p>{review.comment}</p>}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  {isStudent && currentEnrollment.enrolled && (
+                    <form className="course-review-form" onSubmit={handleSaveReview}>
+                      <h3>{myReview ? t("courseDetail.editReview") : t("courseDetail.addReview")}</h3>
+                      <label>
+                        {t("courseDetail.rating")}
+                        <select
+                          required
+                          min="1"
+                          max="5"
+                          value={reviewRating}
+                          onChange={(event) => setReviewRating(Number(event.target.value))}
+                        >
+                          {[5, 4, 3, 2, 1].map((rating) => (
+                            <option key={rating} value={rating}>{rating} / 5</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        {t("courseDetail.reviewComment")}
+                        <textarea
+                          maxLength={1000}
+                          rows={3}
+                          value={reviewComment}
+                          onChange={(event) => setReviewComment(event.target.value)}
+                        />
+                      </label>
+                      <Button type="submit" disabled={isSavingReview}>
+                        {isSavingReview ? t("settings.saving") : t("courseDetail.saveReview")}
+                      </Button>
+                      {myReview && (
+                        <button className="course-review-delete" type="button" onClick={handleDeleteReview}>
+                          {t("courseDetail.deleteReview")}
+                        </button>
+                      )}
+                    </form>
+                  )}
+                </section>
+
                 <section className="course-detail-section course-curriculum">
                   <span className="course-detail-eyebrow">{t("courseDetail.curriculum")}</span>
                   <h2>{t("courseDetail.curriculumTitle")}</h2>
@@ -414,10 +610,18 @@ export default function CourseDetail() {
                                   : false;
                                 return (
                                   <li key={`${title}-${lessonIndex}`}>
-                                    {lessonId && currentEnrollment.enrolled ? (
+                                    {lessonId && (
+                                      currentEnrollment.enrolled
+                                      || (course.status === "published"
+                                        && lesson?.status === "published"
+                                        && lesson?.isFreePreview === true)
+                                    ) ? (
                                       <Link to={`/courses/${courseId}/lessons/${lessonId}`}>{title}</Link>
                                     ) : (
                                       <span>{title}</span>
+                                    )}
+                                    {lesson?.isFreePreview === true && lesson?.status === "published" && (
+                                      <span className="course-preview-badge">{t("courseDetail.freePreview")}</span>
                                     )}
                                     {lesson?.description && <p>{lesson.description}</p>}
                                     {lesson?.durationMinutes && (
@@ -533,6 +737,18 @@ export default function CourseDetail() {
                               ))}
                             </div>
                           )}
+                          <button
+                            className="course-unenroll-button"
+                            type="button"
+                            disabled={isUnenrolling}
+                            onClick={() => {
+                              if (window.confirm(t("courseDetail.unenrollConfirm"))) {
+                                handleUnenroll();
+                              }
+                            }}
+                          >
+                            {isUnenrolling ? t("courseDetail.unenrolling") : t("courseDetail.unenroll")}
+                          </button>
                         </div>
                       ) : currentEnrollment.status === "error" ? (
                         <button

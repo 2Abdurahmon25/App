@@ -5,6 +5,7 @@ import Enrollment from "../models/Enrollment.js";
 import { publicQuiz } from "../services/learningSanitizers.js";
 import {
   Announcement,
+  CourseReview,
   Discussion,
   LessonBookmark,
   LessonNote,
@@ -159,6 +160,63 @@ async function expireAttempt(attempt, expectedSubmissionStartedAt) {
 
 export { publicQuiz };
 
+export async function listCourseReviews(req, res, next) {
+  if (!validId(req.params.courseId)) {
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
+  }
+  try {
+    const course = await Course.findOne({ _id: req.params.courseId, status: "published" });
+    if (!course) return res.status(404).json({ message: "Kurs topilmadi." });
+    const reviews = await CourseReview.find({ course: course._id })
+      .populate("student", "name")
+      .sort({ createdAt: -1 });
+    return res.json({ reviews });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function saveCourseReview(req, res, next) {
+  if (!validId(req.params.courseId)) {
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
+  }
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message: "Kursga yozilgan talabalar sharh qoldirishi mumkin." });
+    const { rating, comment = "" } = req.body || {};
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: "Reyting 1 dan 5 gacha butun son bo‘lishi kerak." });
+    }
+    if (typeof comment !== "string" || comment.trim().length > 1000) {
+      return res.status(400).json({ message: "Sharh 1000 belgidan oshmasligi kerak." });
+    }
+    const review = await CourseReview.findOneAndUpdate(
+      { course: access.course._id, student: req.user.id },
+      { $set: { rating, comment: comment.trim() } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    ).populate("student", "name");
+    return res.json({ review });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteMyCourseReview(req, res, next) {
+  if (!validId(req.params.courseId)) {
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
+  }
+  try {
+    const review = await CourseReview.findOneAndDelete({
+      course: req.params.courseId,
+      student: req.user.id,
+    });
+    if (!review) return res.status(404).json({ message: "Sharh topilmadi." });
+    return res.json({ message: "Sharh o‘chirildi." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // PATCH /api/learning/courses/:courseId/lessons/:lessonId
 export async function updateLesson(req, res, next) {
   try {
@@ -167,7 +225,7 @@ export async function updateLesson(req, res, next) {
     const lesson = findLesson(course, req.params.lessonId);
     if (!lesson) return res.status(404).json({ message: "Dars topilmadi." });
     if (!object(req.body) || Object.keys(req.body).some((key) =>
-      !["title","description","durationMinutes","learningObjectives","content","videoUrl","resources","practiceInstructions","takeaways","status"].includes(key))) {
+      !["title","description","durationMinutes","learningObjectives","content","videoUrl","resources","practiceInstructions","takeaways","status","isFreePreview"].includes(key))) {
       return res.status(400).json({ message: "So‘rovda ruxsat etilmagan dars maydoni bor." });
     }
     if (Object.hasOwn(req.body, "title")) {
@@ -193,6 +251,12 @@ export async function updateLesson(req, res, next) {
     if (Object.hasOwn(req.body, "status")) {
       if (!["draft","published"].includes(req.body.status)) return res.status(400).json({ message: "Dars holati noto‘g‘ri." });
       lesson.status = req.body.status;
+    }
+    if (Object.hasOwn(req.body, "isFreePreview")) {
+      if (typeof req.body.isFreePreview !== "boolean") {
+        return res.status(400).json({ message: "Bepul ko‘rish holati boolean bo‘lishi kerak." });
+      }
+      lesson.isFreePreview = req.body.isFreePreview;
     }
     if (Object.hasOwn(req.body, "durationMinutes")) {
       if (req.body.durationMinutes === null || req.body.durationMinutes === "") {
@@ -371,22 +435,28 @@ export async function getStudentQuiz(req, res, next) {
         status:"active",
       }),
     ]);
-    const submittedCount = await QuizAttempt.countDocuments({
+    const attemptsUsed = await QuizAttempt.countDocuments({
       quiz:quiz._id,
       student:req.user.id,
       status:{ $in:["submitted","expired"] },
     });
-    if (submittedCount >= quiz.maxAttempts || (!quiz.allowRetry && submittedCount > 0)) {
-      return res.status(409).json({ message:"Bu quiz uchun boshqa urinish mumkin emas." });
-    }
+    const limitReason = attemptsUsed >= quiz.maxAttempts
+      ? "maxAttempts"
+      : !quiz.allowRetry && attemptsUsed > 0
+        ? "retryDisabled"
+        : null;
+    const canStart = !limitReason;
     return res.json({
       quiz:publicQuiz(quiz),
       attempts,
-      activeAttempt:activeAttempt ? {
+      activeAttempt:canStart && activeAttempt ? {
         id:activeAttempt._id,
         startedAt:activeAttempt.startedAt,
         status:activeAttempt.status,
       } : null,
+      canStart,
+      limitReason,
+      attemptsUsed,
     });
   } catch (error) { return next(error); }
 }
@@ -398,6 +468,32 @@ export async function startQuiz(req, res, next) {
     const quiz = await Quiz.findOne({ _id:req.params.quizId, course:req.params.courseId, status:"published" });
     if (!quiz || !quizHasPublishedLesson(access.course, quiz)) {
       return res.status(404).json({ message:"Quiz topilmadi." });
+    }
+
+    let existing = await QuizAttempt.findOne({
+      quiz:quiz._id,
+      student:req.user.id,
+      status:"active",
+    });
+    if (existing) {
+      const startedAt = existing.startedAt ? new Date(existing.startedAt) : null;
+      const invalidStart = !startedAt || Number.isNaN(startedAt.getTime());
+      const timeExpired = Boolean(
+        quiz.timeLimitMinutes
+        && startedAt
+        && !Number.isNaN(startedAt.getTime())
+        && Date.now() - startedAt.getTime() >= quiz.timeLimitMinutes * 60_000,
+      );
+      if (invalidStart || timeExpired) {
+        const expiredAttempt = await expireAttempt(
+          existing,
+          existing.submissionStartedAt || undefined,
+        );
+        if (!expiredAttempt) {
+          return res.status(409).json({ message:"Quiz urinish parallel ravishda yangilandi; qayta urinib ko‘ring." });
+        }
+        existing = null;
+      }
     }
 
     const submittedCount = await QuizAttempt.countDocuments({
@@ -412,11 +508,6 @@ export async function startQuiz(req, res, next) {
       return res.status(409).json({ message:"Bu quiz qayta topshirishga ruxsat bermaydi." });
     }
 
-    const existing = await QuizAttempt.findOne({
-      quiz:quiz._id,
-      student:req.user.id,
-      status:"active",
-    });
     if (existing) {
       if (existing.submissionStartedAt) {
         const leaseStartedAt = new Date(existing.submissionStartedAt);
@@ -433,16 +524,6 @@ export async function startQuiz(req, res, next) {
         if (attemptsUsed >= quiz.maxAttempts || (!quiz.allowRetry && attemptsUsed > 0)) {
           await expireAttempt(existing, leaseStartedAt);
           return res.status(409).json({ message:"Quiz urinishlariga ruxsat berilmaydi." });
-        }
-
-        const startedAt = existing.startedAt ? new Date(existing.startedAt) : null;
-        if (!startedAt || Number.isNaN(startedAt.getTime())) {
-          await expireAttempt(existing, leaseStartedAt);
-          return res.status(409).json({ message:"Urinishning boshlanish vaqti yaroqsiz." });
-        }
-        if (quiz.timeLimitMinutes && (Date.now() - startedAt.getTime()) > quiz.timeLimitMinutes * 60_000) {
-          await expireAttempt(existing, leaseStartedAt);
-          return res.status(410).json({ message:"Quizning vaqt limiti tugadi." });
         }
 
         const recovered = await QuizAttempt.findOneAndUpdate(

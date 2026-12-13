@@ -4,6 +4,7 @@ import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
 import {
   Announcement,
+  CourseReview,
   Discussion,
   LessonBookmark,
   LessonNote,
@@ -114,7 +115,7 @@ function validateCurriculum(value) {
           (key) => ![
             "_id", "title", "description", "durationMinutes", "learningObjectives",
             "content", "videoUrl", "resources", "practiceInstructions",
-            "takeaways", "status", "order",
+            "takeaways", "status", "order", "isFreePreview",
           ].includes(key),
         )
       ) {
@@ -137,7 +138,9 @@ function validateCurriculum(value) {
         title: lessonTitle.value,
         description: lessonDescription.value,
       };
-      if (lesson.durationMinutes !== undefined && lesson.durationMinutes !== "") {
+      if (lesson.durationMinutes === null) {
+        normalizedLesson.durationMinutes = null;
+      } else if (lesson.durationMinutes !== undefined && lesson.durationMinutes !== "") {
         const duration = Number(lesson.durationMinutes);
         if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
           return { error: "Dars davomiyligi 1 dan 1440 minutgacha butun son bo‘lishi kerak." };
@@ -206,6 +209,12 @@ function validateCurriculum(value) {
           return { error: "Dars holati draft yoki published bo‘lishi kerak." };
         }
         normalizedLesson.status = lesson.status;
+      }
+      if (lesson.isFreePreview !== undefined) {
+        if (typeof lesson.isFreePreview !== "boolean") {
+          return { error: "Darsning bepul ko‘rish holati boolean bo‘lishi kerak." };
+        }
+        normalizedLesson.isFreePreview = lesson.isFreePreview;
       }
       if (lesson.videoUrl !== undefined && lesson.videoUrl) {
         try {
@@ -457,6 +466,30 @@ export async function listCourses(req, res, next) {
         : countMap.get(String(doc._id)) || 0;
       return obj;
     });
+    const ratingRows = courseIds.length && mongoose.connection.readyState === 1
+      ? await CourseReview.aggregate([
+          { $match: { course: { $in: courseIds } } },
+          {
+            $group: {
+              _id: "$course",
+              averageRating: { $avg: "$rating" },
+              ratingCount: { $sum: 1 },
+            },
+          },
+        ])
+      : [];
+    const ratingMap = new Map(ratingRows.map((row) => [
+      String(row._id),
+      {
+        averageRating: Math.round(row.averageRating * 10) / 10,
+        ratingCount: row.ratingCount,
+      },
+    ]));
+    for (const item of courses) {
+      const rating = ratingMap.get(String(item._id));
+      item.averageRating = rating?.averageRating ?? null;
+      item.ratingCount = rating?.ratingCount ?? 0;
+    }
 
     const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
 
@@ -512,7 +545,13 @@ export async function getCourse(req, res, next) {
 
   try {
     const course = await Course.findById(courseId).populate("teacher", "name");
-    if (!course || course.status === "draft") {
+    const isAdmin = req.user?.role === "admin";
+    const isOwner = Boolean(
+      req.user?.id
+      && course
+      && String(course.teacher?._id || course.teacher) === String(req.user.id),
+    );
+    if (!course || (course.status === "draft" && !isAdmin && !isOwner)) {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
 
@@ -520,11 +559,6 @@ export async function getCourse(req, res, next) {
     const enrollmentCount = isDbConnected
       ? await Enrollment.countDocuments({ course: courseId })
       : 0;
-    const isAdmin = req.user?.role === "admin";
-    const isOwner = Boolean(
-      req.user?.id &&
-      String(course.teacher?._id || course.teacher) === String(req.user.id),
-    );
     const isEnrolled = isDbConnected && req.user?.id
       ? Boolean(await Enrollment.exists({ student: req.user.id, course: courseId }))
       : false;
@@ -533,6 +567,22 @@ export async function getCourse(req, res, next) {
     let courseObj = typeof course.toObject === "function" ? course.toObject() : { ...course };
     courseObj.enrollmentCount = enrollmentCount;
     courseObj.hasContentAccess = hasContentAccess;
+    const [rating] = isDbConnected
+      ? await CourseReview.aggregate([
+          { $match: { course: course._id } },
+          {
+            $group: {
+              _id: null,
+              averageRating: { $avg: "$rating" },
+              ratingCount: { $sum: 1 },
+            },
+          },
+        ])
+      : [];
+    courseObj.averageRating = rating
+      ? Math.round(rating.averageRating * 10) / 10
+      : null;
+    courseObj.ratingCount = rating?.ratingCount || 0;
 
     if (!hasContentAccess) {
       courseObj = sanitizePublicCourse(courseObj);
@@ -650,7 +700,6 @@ async function updateCourseFields(req, res, next, partial) {
   let coverFilename;
   let updateCommitted = false;
   let previousCover;
-  let session;
   try {
     const existingCourse = await Course.findOne(filter);
     if (!existingCourse) {
@@ -679,26 +728,37 @@ async function updateCourseFields(req, res, next, partial) {
 
     let course;
     if (validated.instructorId) {
-      session = await mongoose.startSession();
-      await session.withTransaction(async () => {
+      const previousTeacher = existingCourse.teacher;
+      const updatedModels = [];
+      try {
+        await Announcement.updateMany(
+          { course: existingCourse._id },
+          { $set: { teacher: courseData.teacher } },
+        );
+        updatedModels.push(Announcement);
+        await Quiz.updateMany(
+          { course: existingCourse._id },
+          { $set: { teacher: courseData.teacher } },
+        );
+        updatedModels.push(Quiz);
         course = await Course.findOneAndUpdate(
           filter,
           { $set: courseData },
-          { new: true, runValidators: true, session },
+          { new: true, runValidators: true },
         );
-        if (!course) return;
-
-        await Quiz.updateMany(
-          { course: course._id },
-          { $set: { teacher: course.teacher } },
-          { session },
-        );
-        await Announcement.updateMany(
-          { course: course._id },
-          { $set: { teacher: course.teacher } },
-          { session },
-        );
-      });
+      } catch (error) {
+        await Promise.all(updatedModels.map((model) => model.updateMany(
+          { course: existingCourse._id },
+          { $set: { teacher: previousTeacher } },
+        )));
+        throw error;
+      }
+      if (!course) {
+        await Promise.all(updatedModels.map((model) => model.updateMany(
+          { course: existingCourse._id },
+          { $set: { teacher: previousTeacher } },
+        )));
+      }
     } else {
       course = await Course.findOneAndUpdate(
         filter,
@@ -724,8 +784,6 @@ async function updateCourseFields(req, res, next, partial) {
       return res.status(400).json({ message: error.message });
     }
     return next(error);
-  } finally {
-    if (session) await session.endSession();
   }
 }
 
@@ -746,27 +804,21 @@ export async function deleteCourse(req, res, next) {
     return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
   }
 
-  let session;
   try {
-    session = await mongoose.startSession();
-    let course;
-    await session.withTransaction(async () => {
-      course = await Course.findOneAndDelete(
-        ownerFilter(req, courseId),
-        { session },
-      );
-      if (course) {
-        await Quiz.deleteMany({ course: courseId }, { session });
-        await QuizAttempt.deleteMany({ course: courseId }, { session });
-        await Announcement.deleteMany({ course: courseId }, { session });
-        await Discussion.deleteMany({ course: courseId }, { session });
-        await LessonNote.deleteMany({ course: courseId }, { session });
-        await LessonBookmark.deleteMany({ course: courseId }, { session });
-        await Enrollment.deleteMany({ course: courseId }, { session });
-      }
-    });
+    const course = await Course.findOne(ownerFilter(req, courseId));
 
     if (!course) {
+      return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+    await Enrollment.deleteMany({ course: courseId });
+    await Quiz.deleteMany({ course: courseId });
+    await QuizAttempt.deleteMany({ course: courseId });
+    await Announcement.deleteMany({ course: courseId });
+    await Discussion.deleteMany({ course: courseId });
+    await LessonNote.deleteMany({ course: courseId });
+    await LessonBookmark.deleteMany({ course: courseId });
+    const deletedCourse = await Course.findOneAndDelete(ownerFilter(req, courseId));
+    if (!deletedCourse) {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
     if (isStoredCourseCover(course.coverImage)) {
@@ -776,7 +828,5 @@ export async function deleteCourse(req, res, next) {
     return res.json({ message: "Kurs o‘chirildi." });
   } catch (error) {
     return next(error);
-  } finally {
-    if (session) await session.endSession();
   }
 }

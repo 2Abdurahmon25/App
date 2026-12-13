@@ -38,6 +38,7 @@ const originalMethods = {
   courseFindById: Course.findById,
   enrollmentFindOne: Enrollment.findOne,
   enrollmentFind: Enrollment.find,
+  enrollmentFindOneAndDelete: Enrollment.findOneAndDelete,
   enrollmentCreate: Enrollment.create,
 };
 
@@ -138,6 +139,15 @@ before(async () => {
         entry.course === String(filter.course),
     ) || null;
 
+  Enrollment.findOneAndDelete = async (filter) => {
+    const index = enrollments.findIndex(
+      (entry) =>
+        entry.student === String(filter.student)
+        && entry.course === String(filter.course),
+    );
+    return index < 0 ? null : enrollments.splice(index, 1)[0];
+  };
+
   Enrollment.find = (filter) => {
     const matched = enrollments.filter(
       (entry) => entry.student === String(filter.student),
@@ -200,6 +210,7 @@ after(async () => {
   Course.findById = originalMethods.courseFindById;
   Enrollment.findOne = originalMethods.enrollmentFindOne;
   Enrollment.find = originalMethods.enrollmentFind;
+  Enrollment.findOneAndDelete = originalMethods.enrollmentFindOneAndDelete;
   Enrollment.create = originalMethods.enrollmentCreate;
 
   await new Promise((resolve) => server.close(resolve));
@@ -348,6 +359,47 @@ test("student can enroll, status updates, duplicates are rejected, and students 
   const studentBMyBody = await studentBMyRes.json();
   assert.equal(studentBMyBody.enrollments.length, 1);
   assert.equal(studentBMyBody.enrollments[0].course._id, courseBId);
+});
+
+test("students can only unenroll from their own valid course enrollment", async () => {
+  enrollments.length = 0;
+  const enroll = await request(`/api/enrollments/${courseAId}`, {
+    method: "POST",
+    id: studentAId,
+  });
+  assert.equal(enroll.status, 201);
+
+  const otherStudent = await request(`/api/enrollments/${courseAId}`, {
+    method: "DELETE",
+    id: studentBId,
+  });
+  assert.equal(otherStudent.status, 404);
+  assert.equal(enrollments.length, 1);
+
+  const teacherDelete = await request(`/api/enrollments/${courseAId}`, {
+    method: "DELETE",
+    id: teacherId,
+  });
+  assert.equal(teacherDelete.status, 403);
+
+  const invalid = await request("/api/enrollments/not-an-object-id", {
+    method: "DELETE",
+    id: studentAId,
+  });
+  assert.equal(invalid.status, 400);
+
+  const removed = await request(`/api/enrollments/${courseAId}`, {
+    method: "DELETE",
+    id: studentAId,
+  });
+  assert.equal(removed.status, 200);
+  assert.equal(enrollments.length, 0);
+
+  const repeated = await request(`/api/enrollments/${courseAId}`, {
+    method: "DELETE",
+    id: studentAId,
+  });
+  assert.equal(repeated.status, 404);
 });
 
 test("lesson progress is idempotent, reversible, and reflected in dashboard stats", async () => {

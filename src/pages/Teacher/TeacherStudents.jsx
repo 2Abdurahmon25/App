@@ -90,6 +90,9 @@ export default function TeacherStudents() {
     () => `${pagination.total} ${t("teacher.enrolledStudents")}`,
     [pagination.total, t],
   );
+  const currentDetail = String(
+    detail?.student?._id || detail?.student?.id || "",
+  ) === String(studentId || "") ? detail : null;
 
   return (
     <div className="teacher-page">
@@ -111,15 +114,18 @@ export default function TeacherStudents() {
             </div>
           )}
 
-          {studentId && detail ? (
+          {studentId && currentDetail ? (
             <section className="teacher-detail-grid">
+              <Link className="teacher-detail-back" to="/teacher/students">
+                ← {t("teacher.backToStudents")}
+              </Link>
               <article className="teacher-detail-card">
-                <span className="teacher-student-avatar">{getInitials(detail.student.name)}</span>
-                <h2>{detail.student.name}</h2>
-                <p>{detail.student.email}</p>
+                <span className="teacher-student-avatar">{getInitials(currentDetail.student.name)}</span>
+                <h2>{currentDetail.student.name}</h2>
+                <p>{currentDetail.student.email}</p>
               </article>
               <div className="teacher-detail-enrollments">
-                {detail.enrollments.map((entry) => (
+                {currentDetail.enrollments.map((entry) => (
                   <article className="teacher-detail-enrollment" key={entry.id}>
                     <strong>{entry.courseTitle}</strong>
                     <span>
@@ -129,6 +135,15 @@ export default function TeacherStudents() {
                   </article>
                 ))}
               </div>
+            </section>
+          ) : studentId ? (
+            <section className="teacher-section">
+              {error
+                ? <p className="teacher-empty-inline">{t("teacher.studentLoadFailed")}</p>
+                : <p className="teacher-state" role="status">{t("teacher.studentLoading")}</p>}
+              <Link className="teacher-detail-back" to="/teacher/students">
+                ← {t("teacher.backToStudents")}
+              </Link>
             </section>
           ) : (
             <section className="teacher-section">

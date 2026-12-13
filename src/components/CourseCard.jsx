@@ -25,6 +25,7 @@ export default function CourseCard({ course, enrolled = false }) {
   const duration = getCourseDuration(course, t);
   const studentCount = course.studentCount ?? course.enrollmentCount;
   const rating = course.rating ?? course.averageRating;
+  const ratingCount = course.ratingCount ?? 0;
   const metadata = [
     lessonCount != null ? `${lessonCount} ${t("course.lessons")}` : "",
     duration || "",
@@ -53,8 +54,11 @@ export default function CourseCard({ course, enrolled = false }) {
       <div className="course-card-content">
         <div className="course-card-heading">
           <h3>{course.title}</h3>
-          <span className="course-card-rating" aria-label={rating != null ? `Reyting: ${rating}` : undefined}>
-            {rating != null ? `★ ${rating}` : ""}
+          <span
+            className="course-card-rating"
+            aria-label={rating != null ? `${t("course.ratingLabel")}: ${rating}` : undefined}
+          >
+            {rating != null ? `★ ${rating}${ratingCount ? ` (${ratingCount})` : ""}` : ""}
           </span>
         </div>
         <p className="course-card-description">{course.description}</p>

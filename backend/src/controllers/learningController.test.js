@@ -12,7 +12,7 @@ const [
   { default: Course },
   { default: Enrollment },
   { default: User },
-  { Announcement, LessonBookmark, Quiz, QuizAttempt },
+  { Announcement, CourseReview, LessonBookmark, Quiz, QuizAttempt },
   { getTeacherStudents },
   { signAccessToken },
 ] = await Promise.all([
@@ -39,6 +39,7 @@ const users=new Map();
 let server,baseUrl;
 let quiz;
 let submittedAttempts=[];
+const courseReviews=[];
 let activeAttempt=null;
 let expiredAttempts=0;
 let failCountOnce=false;
@@ -122,6 +123,30 @@ before(async()=>{
     sort(){return this;},
     limit(){return Promise.resolve([]);},
   });
+  CourseReview.find=()=>({
+    populate(){return this;},
+    sort(){return this;},
+    then(resolve,reject){return Promise.resolve(courseReviews).then(resolve,reject);},
+  });
+  CourseReview.findOneAndUpdate=(filter,update)=>({
+    populate(){
+      let review=courseReviews.find((item)=>
+        String(item.course)===String(filter.course)
+        && String(item.student)===String(filter.student));
+      if(!review){
+        review={_id:"64b100000000000000000080",course:filter.course,student:filter.student};
+        courseReviews.push(review);
+      }
+      Object.assign(review,update.$set);
+      return Promise.resolve(review);
+    },
+  });
+  CourseReview.findOneAndDelete=async(filter)=>{
+    const index=courseReviews.findIndex((item)=>
+      String(item.course)===String(filter.course)
+      && String(item.student)===String(filter.student));
+    return index<0?null:courseReviews.splice(index,1)[0];
+  };
   LessonBookmark.find=()=>({
     populate(){return this;},
     sort(){return this;},
@@ -206,6 +231,49 @@ test("quiz fetch protects answer keys and enforces enrollment",async()=>{
   const data=await response.json();
   assert.equal(data.quiz.questions[0].correctAnswerIndex,undefined);
   assert.equal(data.quiz.questions[0].options[0].isCorrect,undefined);
+});
+
+test("course reviews are public, enrollment-gated, validated, and removable by their author",async()=>{
+  courseReviews.length=0;
+  const publicReviews=await request(`/api/learning/courses/${courseId}/reviews`);
+  assert.equal(publicReviews.status,200);
+  assert.deepEqual((await publicReviews.json()).reviews,[]);
+
+  const deniedRole=await request(`/api/learning/courses/${courseId}/reviews`,{
+    method:"POST",
+    id:teacherId,
+    body:{rating:5,comment:"Helpful"},
+  });
+  assert.equal(deniedRole.status,403);
+
+  const invalid=await request(`/api/learning/courses/${courseId}/reviews`,{
+    method:"POST",
+    id:studentId,
+    body:{rating:6,comment:"Out of range"},
+  });
+  assert.equal(invalid.status,400);
+
+  const saved=await request(`/api/learning/courses/${courseId}/reviews`,{
+    method:"POST",
+    id:studentId,
+    body:{rating:5,comment:"  Helpful course  "},
+  });
+  assert.equal(saved.status,200);
+  assert.equal((await saved.json()).review.comment,"Helpful course");
+  assert.equal(courseReviews.length,1);
+
+  const listed=await request(`/api/learning/courses/${courseId}/reviews`);
+  assert.equal((await listed.json()).reviews.length,1);
+  const removed=await request(`/api/learning/courses/${courseId}/reviews/mine`,{
+    method:"DELETE",
+    id:studentId,
+  });
+  assert.equal(removed.status,200);
+  const missing=await request(`/api/learning/courses/${courseId}/reviews/mine`,{
+    method:"DELETE",
+    id:studentId,
+  });
+  assert.equal(missing.status,404);
 });
 
 test("students cannot access quizzes or learning tools attached to draft lessons",async()=>{
@@ -331,7 +399,7 @@ test("timed abandoned attempts expire and count toward retry limits",async()=>{
   activeAttempt.submissionStartedAt=new Date(Date.now()-3*60_000);
 
   const recovered=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
-  assert.equal(recovered.status,410);
+  assert.equal(recovered.status,409);
   assert.equal(expiredAttempts,1);
   const retry=await request(`/api/learning/courses/${courseId}/quizzes/${quizId}/start`,{method:"POST",id:studentId});
   assert.equal(retry.status,409);

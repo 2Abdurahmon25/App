@@ -174,6 +174,8 @@ export default function CourseManagement() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isPublishingAll, setIsPublishingAll] = useState(false);
+  const [publishError, setPublishError] = useState("");
   const [deleteCandidate, setDeleteCandidate] = useState("");
   const [deleteError, setDeleteError] = useState("");
 
@@ -532,9 +534,10 @@ export default function CourseManagement() {
               ...lesson,
               title: lesson.title.trim(),
               description: lesson.description.trim(),
-              ...(lesson.durationMinutes
-                ? { durationMinutes: Number(lesson.durationMinutes) }
-                : {}),
+              durationMinutes: lesson.durationMinutes === ""
+                || lesson.durationMinutes == null
+                ? null
+                : Number(lesson.durationMinutes),
             })),
         })),
       ...(isAdmin ? { instructorId: form.instructorId } : {}),
@@ -575,6 +578,32 @@ export default function CourseManagement() {
     }
   }
 
+  async function handlePublishAll() {
+    const drafts = courses.filter((course) => course.status === "draft");
+    if (!drafts.length || isPublishingAll) return;
+
+    setIsPublishingAll(true);
+    setPublishError("");
+    setSuccessMessage("");
+    let failed = false;
+    for (const course of drafts) {
+      try {
+        await updateCourse(request, course._id, { status: "published" });
+      } catch {
+        failed = true;
+      }
+    }
+
+    setIsLoading(true);
+    setReloadCount((count) => count + 1);
+    setIsPublishingAll(false);
+    if (failed) {
+      setPublishError(t("courseManagement.publishSomeFailed"));
+    } else {
+      setSuccessMessage(t("courseManagement.publishedAll"));
+    }
+  }
+
   const previewImage = coverPreview || (
     editingCourse?.coverImage ? getCourseCoverImage(editingCourse) : ""
   );
@@ -599,6 +628,9 @@ export default function CourseManagement() {
 
         {successMessage && (
           <p className="course-management-success" role="status">{successMessage}</p>
+        )}
+        {publishError && (
+          <p className="course-management-error" role="alert">{publishError}</p>
         )}
 
         {isAdmin && instructorError && (
@@ -983,6 +1015,19 @@ export default function CourseManagement() {
                             )}
                           />
                         </label>
+                        <label className="course-management-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={lesson.isFreePreview === true}
+                            onChange={(event) => updateLesson(
+                              moduleIndex,
+                              lessonIndex,
+                              "isFreePreview",
+                              event.target.checked,
+                            )}
+                          />
+                          <span>{t("courseManagement.freePreview")}</span>
+                        </label>
                       </div>
                     ))}
 
@@ -1017,7 +1062,23 @@ export default function CourseManagement() {
               <span className="course-management-eyebrow">{t("courseManagement.courses")}</span>
               <h2 id="managed-courses-title">{t("courseManagement.managedCourses")}</h2>
             </div>
-            {!isLoading && !loadError && <span>{courses.length} {t("courseManagement.courseCount")}</span>}
+            {!isLoading && !loadError && (
+              <div className="course-management-list-actions">
+                <span>{courses.length} {t("courseManagement.courseCount")}</span>
+                {courses.some((course) => course.status === "draft") && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handlePublishAll}
+                    disabled={isPublishingAll}
+                  >
+                    {isPublishingAll
+                      ? t("courseManagement.publishingAll")
+                      : t("courseManagement.publishAll")}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           {isLoading && <p className="course-management-state" role="status">{t("courseManagement.loading")}</p>}
@@ -1125,13 +1186,9 @@ export default function CourseManagement() {
                               <span aria-hidden="true">…</span>
                             </summary>
                             <div>
-                              {course.status !== "draft" ? (
-                                <Link to={`/courses/${encodeURIComponent(course._id)}`}>
-                                  {t("courseManagement.view")}
-                                </Link>
-                              ) : (
-                                <span>Qoralama nashr qilinmagan</span>
-                              )}
+                              <Link to={`/courses/${encodeURIComponent(course._id)}`}>
+                                {t("courseManagement.preview")}
+                              </Link>
                             </div>
                           </details>
                         </div>

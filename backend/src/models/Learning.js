@@ -87,9 +87,18 @@ const bookmarkSchema = new mongoose.Schema({
 }, { timestamps: true });
 bookmarkSchema.index({ student: 1, course: 1, lesson: 1 }, { unique: true });
 
+const courseReviewSchema = new mongoose.Schema({
+  course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: true, index: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  rating: { type: Number, required: true, min: 1, max: 5, validate: Number.isInteger },
+  comment: { type: String, trim: true, maxlength: 1000, default: "" },
+}, { timestamps: true });
+courseReviewSchema.index({ course: 1, student: 1 }, { unique: true });
+
 export const Quiz = mongoose.model("Quiz", quizSchema);
 export const QuizAttempt = mongoose.model("QuizAttempt", attemptSchema);
 export const Announcement = mongoose.model("Announcement", announcementSchema);
 export const Discussion = mongoose.model("Discussion", discussionSchema);
 export const LessonNote = mongoose.model("LessonNote", noteSchema);
 export const LessonBookmark = mongoose.model("LessonBookmark", bookmarkSchema);
+export const CourseReview = mongoose.model("CourseReview", courseReviewSchema);

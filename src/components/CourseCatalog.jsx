@@ -178,6 +178,7 @@ export default function CourseCatalog({ showNavbar = false }) {
           }}>
             <option value="newest">{t("catalog.newest")}</option>
             <option value="oldest">{t("catalog.oldest")}</option>
+            <option value="popular">{t("catalog.popular")}</option>
             <option value="title">{t("catalog.titleSort")}</option>
           </select>
         </label>

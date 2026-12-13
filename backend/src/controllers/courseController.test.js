@@ -713,7 +713,7 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(lessonBookmarks.length, 0);
 });
 
-test("public course responses omit private lessons, resources, videos, and teacher email", async () => {
+test("public course responses expose only safe content from published free-preview lessons", async () => {
   courses.length = 0;
   const created = await request("/api/courses", {
     method: "POST",
@@ -728,10 +728,21 @@ test("public course responses omit private lessons, resources, videos, and teach
             title: "Published lesson",
             description: "Public summary",
             status: "published",
+            isFreePreview: true,
             content: "Private lesson body",
             videoUrl: "https://private.example/video",
             practiceInstructions: "Internal practice",
-            resources: [{ name: "Internal resource", url: "https://private.example/resource" }],
+            resources: [
+              { name: "Preview resource", url: "https://private.example/resource" },
+              { name: "Unsafe resource", url: "https://user:pass@private.example/unsafe-resource" },
+            ],
+          },
+          {
+            title: "Published locked lesson",
+            status: "published",
+            content: "Private lesson body",
+            videoUrl: "https://private.example/locked-video",
+            resources: [{ name: "Private resource", url: "https://private.example/locked-resource" }],
           },
           {
             title: "Draft lesson",
@@ -748,17 +759,20 @@ test("public course responses omit private lessons, resources, videos, and teach
   const catalog = await request("/api/courses");
   const catalogCourse = (await catalog.json()).courses[0];
   assert.equal(catalogCourse.teacher.email, undefined);
-  assert.equal(catalogCourse.curriculum[0].lessons.length, 1);
-  assert.equal(catalogCourse.curriculum[0].lessons[0].content, undefined);
-  assert.equal(catalogCourse.curriculum[0].lessons[0].videoUrl, undefined);
-  assert.equal(catalogCourse.curriculum[0].lessons[0].resources, undefined);
-  assert.equal(catalogCourse.curriculum[0].lessons[0].practiceInstructions, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons.length, 2);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].content, "Private lesson body");
+  assert.equal(catalogCourse.curriculum[0].lessons[0].videoUrl, "https://private.example/video");
+  assert.equal(catalogCourse.curriculum[0].lessons[0].resources.length, 1);
+  assert.equal(catalogCourse.curriculum[0].lessons[0].resources[0].name, "Preview resource");
+  assert.equal(catalogCourse.curriculum[0].lessons[1].content, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons[1].videoUrl, undefined);
+  assert.equal(catalogCourse.curriculum[0].lessons[1].resources, undefined);
 
   const detail = await request(`/api/courses/${courseId}`);
   const detailCourse = (await detail.json()).course;
   assert.equal(detailCourse.teacher.email, undefined);
-  assert.equal(detailCourse.curriculum[0].lessons.length, 1);
-  assert.equal(detailCourse.curriculum[0].lessons[0].content, undefined);
+  assert.equal(detailCourse.curriculum[0].lessons.length, 2);
+  assert.equal(detailCourse.curriculum[0].lessons[0].content, "Private lesson body");
 });
 
 test("public catalog filtering and pagination are applied before returning courses", async () => {

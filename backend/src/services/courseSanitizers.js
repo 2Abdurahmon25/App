@@ -4,6 +4,18 @@ function toPlainObject(value) {
   return typeof value?.toObject === "function" ? value.toObject() : { ...value };
 }
 
+function safeHttpUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value.trim());
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export function publishedLessons(course) {
   return (course?.curriculum || []).flatMap((module) =>
     (module.lessons || []).filter((lesson) => lesson.status === "published"),
@@ -26,14 +38,39 @@ export function sanitizePublicCourse(course) {
     description: module.description || "",
     lessons: (module.lessons || [])
       .filter((lesson) => lesson.status === "published")
-      .map((lesson) => ({
-        ...(lesson._id ? { _id: lesson._id } : {}),
-        title: lesson.title,
-        description: lesson.description || "",
-        ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}),
-        ...(lesson.status ? { status: lesson.status } : {}),
-        ...(lesson.order !== undefined ? { order: lesson.order } : {}),
-      })),
+      .map((lesson) => {
+        const preview = lesson.isFreePreview === true;
+        const resources = preview
+          ? (lesson.resources || []).flatMap((resource) => {
+              const url = safeHttpUrl(resource.url);
+              return url
+                ? [{
+                    name: resource.name,
+                    description: resource.description || "",
+                    type: resource.type || "link",
+                    url,
+                  }]
+                : [];
+            })
+          : undefined;
+        return {
+          ...(lesson._id ? { _id: lesson._id } : {}),
+          title: lesson.title,
+          description: lesson.description || "",
+          ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}),
+          ...(lesson.status ? { status: lesson.status } : {}),
+          ...(lesson.order !== undefined ? { order: lesson.order } : {}),
+          isFreePreview: preview,
+          ...(preview ? {
+            videoUrl: safeHttpUrl(lesson.videoUrl),
+            content: lesson.content || "",
+            learningObjectives: lesson.learningObjectives || [],
+            practiceInstructions: lesson.practiceInstructions || "",
+            takeaways: lesson.takeaways || [],
+            resources,
+          } : {}),
+        };
+      }),
   }));
 
   return value;
@@ -79,11 +116,18 @@ export async function filterPublishedBookmarks(bookmarks) {
     .select("_id curriculum");
   const lessonIdsByCourse = new Map(courses.map((course) => [
     String(course._id),
-    new Set(publishedLessons(course).map((lesson) => String(lesson._id))),
+    new Map(publishedLessons(course).map((lesson) => [
+      String(lesson._id),
+      lesson.title,
+    ])),
   ]));
 
-  return bookmarks.filter((bookmark) =>
-    lessonIdsByCourse.get(String(bookmark.course?._id || bookmark.course))
-      ?.has(String(bookmark.lesson)),
-  );
+  return bookmarks.flatMap((bookmark) => {
+    const lessonTitle = lessonIdsByCourse
+      .get(String(bookmark.course?._id || bookmark.course))
+      ?.get(String(bookmark.lesson));
+    return lessonTitle
+      ? [{ ...toPlainObject(bookmark), lessonTitle }]
+      : [];
+  });
 }

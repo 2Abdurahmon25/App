@@ -1,45 +1,69 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
+import SafeMarkdown from "../components/SafeMarkdown.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getCourse } from "../api/courses.js";
 import {
-  createDiscussion, deleteNote, getBookmarks, getDiscussions,
+  createDiscussion,
+  deleteDiscussion,
+  deleteNote,
+  getBookmarks,
+  getCourseQuizzes,
+  getDiscussions,
+  getNotes,
+  getQuiz,
+  saveNote,
   startQuiz,
-  getNotes, getQuiz, saveNote, submitQuiz, toggleBookmark,
+  submitQuiz,
+  toggleBookmark,
 } from "../api/learning.js";
+import {
+  getEnrollmentStatus,
+  toggleLessonProgress,
+} from "../api/enrollments.js";
+import { formatCourseDate } from "../utils/course.js";
 import "./LearningWorkspace.css";
 
 function findLesson(course, lessonId) {
-  for (let moduleIndex=0; moduleIndex<(course?.curriculum || []).length; moduleIndex+=1) {
-    const lessons=(course.curriculum[moduleIndex].lessons || []);
-    const lessonIndex=lessons.findIndex((item)=>String(item._id)===String(lessonId));
-    if (lessonIndex>=0) return { lesson:lessons[lessonIndex], module:course.curriculum[moduleIndex], moduleIndex, lessonIndex };
+  for (let moduleIndex = 0; moduleIndex < (course?.curriculum || []).length; moduleIndex += 1) {
+    const lessons = course.curriculum[moduleIndex].lessons || [];
+    const lessonIndex = lessons.findIndex((item) => String(item._id) === String(lessonId));
+    if (lessonIndex >= 0) {
+      return {
+        lesson: lessons[lessonIndex],
+        module: course.curriculum[moduleIndex],
+        moduleIndex,
+        lessonIndex,
+      };
+    }
   }
   return null;
 }
 
 function allLessons(course) {
-  return (course?.curriculum || []).flatMap((module)=>module.lessons || []).filter((lesson)=>lesson.status !== "draft");
+  return (course?.curriculum || [])
+    .flatMap((module) => module.lessons || [])
+    .filter((lesson) => lesson.status !== "draft");
+}
+
+function getSafeExternalUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value.trim());
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
 }
 
 function getLessonVideo(videoUrl) {
-  if (typeof videoUrl !== "string" || !videoUrl.trim()) return null;
-
-  let url;
-  try {
-    url = new URL(videoUrl.trim());
-  } catch {
-    return { type: "invalid" };
-  }
-  if (
-    !["http:", "https:"].includes(url.protocol)
-    || url.username
-    || url.password
-  ) {
-    return { type: "invalid" };
-  }
+  const href = getSafeExternalUrl(videoUrl);
+  if (!href) return videoUrl ? { type: "invalid" } : null;
+  const url = new URL(href);
 
   if (/\.(mp4|webm)$/i.test(url.pathname)) {
     return { type: "video", src: url.href };
@@ -112,195 +136,1048 @@ function LessonVideo({ videoUrl, t }) {
   );
 }
 
+function getDiscussionTree(discussions) {
+  const nodes = discussions.map((item) => ({ ...item, replies: [] }));
+  const byId = new Map(nodes.map((item) => [String(item._id), item]));
+  const roots = [];
+  for (const item of nodes) {
+    const parent = item.parent ? byId.get(String(item.parent)) : null;
+    if (parent) parent.replies.push(item);
+    else roots.push(item);
+  }
+  return roots;
+}
+
 export default function LearningWorkspace() {
   const { courseId, lessonId, quizId } = useParams();
   const { request, accessToken, user } = useAuth();
-  const { t } = usePreferences();
-  const [course, setCourse] = useState(null);
-  const [error, setError] = useState("");
-  const [quiz, setQuiz] = useState(null);
-  const [quizAttempt, setQuizAttempt] = useState(null);
-  const [answers, setAnswers] = useState([]);
-  const [discussion, setDiscussion] = useState([]);
+  const { language, t } = usePreferences();
+  const navigate = useNavigate();
+  const [actionError, setActionError] = useState("");
+  const [courseData, setCourseData] = useState({
+    courseId: "",
+    status: "loading",
+    course: null,
+    error: "",
+  });
+  const [quizState, setQuizState] = useState({ key: "", status: "idle" });
+  const [lessonData, setLessonData] = useState({
+    key: "",
+    discussion: [],
+    notes: [],
+    bookmarked: false,
+  });
   const [discussionText, setDiscussionText] = useState("");
+  const [replyTarget, setReplyTarget] = useState("");
+  const [replyText, setReplyText] = useState("");
   const [noteText, setNoteText] = useState("");
-  const [notes, setNotes] = useState([]);
   const [activeNoteId, setActiveNoteId] = useState("");
-  const [bookmarked, setBookmarked] = useState(false);
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
+  const [isUpdatingProgress, setIsUpdatingProgress] = useState(false);
+  const [enrollmentData, setEnrollmentData] = useState({ key: "", status: "idle" });
+  const [timerNowValue, setTimerNowValue] = useState(0);
+  const [timerExpired, setTimerExpired] = useState(false);
+  const timeoutHandledAttempt = useRef("");
+  const currentUserId = String(user?._id || user?.id || "");
+  const enrollmentKey = `${courseId}:${currentUserId}`;
+  const quizKey = `${enrollmentKey}:${quizId || ""}`;
+  const lessonDataKey = `${enrollmentKey}:${lessonId || ""}`;
+  const currentCourseData = courseData.courseId === courseId
+    ? courseData
+    : { status: "loading", course: null, error: "" };
+  const course = currentCourseData.course;
+  const loadError = currentCourseData.error;
+  const currentEnrollmentData = enrollmentData.key === enrollmentKey
+    ? enrollmentData
+    : { status: user?.role === "student" && course ? "loading" : "idle" };
+  const enrollmentStatus = currentEnrollmentData.status;
+  const enrollment = currentEnrollmentData.enrollment || null;
+  const courseQuizzes = currentEnrollmentData.courseQuizzes || [];
+  const currentQuizData = quizState.key === quizKey
+    ? quizState
+    : { key: quizKey, status: quizId ? "loading" : "idle" };
+  const {
+    quiz,
+    quizAttempt,
+    activeAttempt,
+    attempts = [],
+    attemptsUsed = 0,
+    canStartQuiz = false,
+    limitReason = "",
+    answers = [],
+  } = currentQuizData;
+  const quizLoading = Boolean(quizId && canTakeQuiz && currentQuizData.status === "loading");
+  const currentLessonData = lessonData.key === lessonDataKey
+    ? lessonData
+    : { key: lessonDataKey, discussion: [], notes: [], bookmarked: false };
+  const { discussion, notes, bookmarked } = currentLessonData;
+  const timerNow = timerNowValue
+    || (activeAttempt?.startedAt ? new Date(activeAttempt.startedAt).getTime() : 0);
 
-  useEffect(()=> {
-    let active=true;
-    getCourse(courseId, undefined, accessToken).then((data)=>{
-      if (active) setCourse(data);
-    }).catch((requestError)=>active && setError(requestError.message));
-    return ()=>{ active=false; };
-  },[courseId,accessToken]);
+  const updateQuizData = useCallback((updater) => {
+    setQuizState((current) => {
+      const base = current.key === quizKey
+        ? current
+        : { key: quizKey, status: "ready", attempts: [], answers: [] };
+      const next = typeof updater === "function" ? updater(base) : { ...base, ...updater };
+      return { ...next, key: quizKey };
+    });
+  }, [quizKey]);
 
-  useEffect(()=> {
-    if (!course || quizId || user?.role !== "student") return;
-    let active=true;
-    Promise.all([
-      getNotes(request,courseId),
-      getDiscussions(request,courseId,lessonId),
-      getBookmarks(request),
-    ])
-      .then(([noteData,discussionData,bookmarkData])=>{
+  const updateLessonData = useCallback((updater) => {
+    setLessonData((current) => {
+      const base = current.key === lessonDataKey
+        ? current
+        : { key: lessonDataKey, discussion: [], notes: [], bookmarked: false };
+      return { ...updater(base), key: lessonDataKey };
+    });
+  }, [lessonDataKey]);
+
+  useEffect(() => {
+    let active = true;
+    getCourse(courseId, undefined, accessToken)
+      .then((data) => {
+        if (active) {
+          setCourseData({ courseId, status: "ready", course: data, error: "" });
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setCourseData({
+            courseId,
+            status: "error",
+            course: null,
+            error: requestError.message || t("learning.courseNotFound"),
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [courseId, accessToken, t]);
+
+  useEffect(() => {
+    if (user?.role !== "student" || !course) return undefined;
+
+    let active = true;
+    getEnrollmentStatus(request, courseId)
+      .then(async (data) => {
         if (!active) return;
-        const lessonNotes=(noteData.notes || []).filter((note)=>String(note.lesson)===String(lessonId));
-        setNotes(lessonNotes);
-        setDiscussion(discussionData.discussions || []);
-        setBookmarked((bookmarkData.bookmarks || []).some(
-          (bookmark) => String(bookmark.lesson) === String(lessonId),
-        ));
-      }).catch((requestError)=>active && setError(requestError.message));
-    return ()=>{ active=false; };
-  },[course,courseId,lessonId,quizId,request,user?.role]);
+        if (!data.enrolled) {
+          setEnrollmentData({
+            key: enrollmentKey,
+            status: "ready",
+            enrollment: null,
+            courseQuizzes: [],
+          });
+          return;
+        }
+        try {
+          const quizzes = await getCourseQuizzes(request, courseId);
+          if (active) {
+            setEnrollmentData({
+              key: enrollmentKey,
+              status: "ready",
+              enrollment: data.enrollment,
+              courseQuizzes: quizzes.quizzes || [],
+            });
+          }
+        } catch (requestError) {
+          if (active) {
+            setEnrollmentData({
+              key: enrollmentKey,
+              status: "ready",
+              enrollment: data.enrollment,
+              courseQuizzes: [],
+            });
+            setActionError(requestError.message);
+          }
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setEnrollmentData({
+            key: enrollmentKey,
+            status: "error",
+            enrollment: null,
+            courseQuizzes: [],
+          });
+          setActionError(requestError.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [course, courseId, enrollmentKey, request, user?.role]);
 
-  useEffect(()=> {
-    if (!quizId) return undefined;
-    let active=true;
-    Promise.all([
-      getQuiz(request,courseId,quizId),
-      startQuiz(request,courseId,quizId),
-    ]).then(([data])=>{
-      if (active) { setQuiz(data.quiz); setAnswers(data.quiz.questions.map(()=>null)); }
-    }).catch((requestError)=>active && setError(requestError.message));
-    return ()=>{ active=false; };
-  },[courseId,quizId,request]);
+  const teacherId = String(course?.teacher?._id || course?.teacher || "");
+  const isEnrolledStudent = user?.role === "student"
+    && enrollmentStatus === "ready"
+    && Boolean(enrollment);
+  const isCourseOwner = user?.role === "teacher" && teacherId === currentUserId;
+  const canDiscuss = Boolean(isEnrolledStudent || isCourseOwner || user?.role === "admin");
+  const canTakeQuiz = Boolean(isEnrolledStudent);
 
-  const lessonInfo=useMemo(()=>course ? findLesson(course,lessonId) : null,[course,lessonId]);
-  const lessonList=useMemo(()=>allLessons(course),[course]);
-  const lessonIndex=lessonList.findIndex((item)=>String(item._id)===String(lessonId));
-  const previousLesson=lessonIndex>0?lessonList[lessonIndex-1]:null;
-  const nextLesson=lessonIndex>=0&&lessonIndex<lessonList.length-1?lessonList[lessonIndex+1]:null;
+  useEffect(() => {
+    if (!course || !lessonId || !canDiscuss) return undefined;
 
-  async function handlePostDiscussion() {
-    if (!discussionText.trim()) return;
+    let active = true;
+    const requests = [getDiscussions(request, courseId, lessonId)];
+    if (isEnrolledStudent) {
+      requests.push(getNotes(request, courseId), getBookmarks(request));
+    }
+    Promise.all(requests)
+      .then(([discussionData, noteData, bookmarkData]) => {
+        if (!active) return;
+        setLessonData({
+          key: lessonDataKey,
+          discussion: discussionData.discussions || [],
+          notes: isEnrolledStudent
+            ? (noteData?.notes || []).filter((note) => String(note.lesson) === String(lessonId))
+            : [],
+          bookmarked: isEnrolledStudent && (bookmarkData?.bookmarks || []).some(
+            (bookmark) => String(bookmark.lesson) === String(lessonId),
+          ),
+        });
+      })
+      .catch((requestError) => {
+        if (active) setActionError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canDiscuss, course, courseId, isEnrolledStudent, lessonDataKey, lessonId, request]);
+
+  useEffect(() => {
+    if (!quizId || !canTakeQuiz) return undefined;
+    let active = true;
+
+    function applyQuizDetails(data) {
+      setQuizState({
+        key: quizKey,
+        status: "ready",
+        quiz: data.quiz,
+        quizAttempt: null,
+        attempts: data.attempts || [],
+        attemptsUsed: data.attemptsUsed || 0,
+        canStartQuiz: data.canStart !== false,
+        limitReason: data.limitReason || "",
+        activeAttempt: data.activeAttempt || null,
+        answers: data.quiz.questions.map(() => null),
+      });
+      setActionError("");
+      setTimerExpired(false);
+      setTimerNowValue(Date.now());
+    }
+
+    async function loadQuiz() {
+      try {
+        const data = await getQuiz(request, courseId, quizId);
+        if (!active) return;
+        applyQuizDetails(data);
+        if (data.activeAttempt || data.canStart === false) return;
+        try {
+          const started = await startQuiz(request, courseId, quizId);
+          if (!active) return;
+          setQuizState((current) => current.key === quizKey
+            ? { ...current, activeAttempt: started.activeAttempt }
+            : current);
+        } catch (startError) {
+          if (startError.status !== 409) throw startError;
+          const refreshed = await getQuiz(request, courseId, quizId);
+          if (!active) return;
+          applyQuizDetails(refreshed);
+          if (!refreshed.activeAttempt) {
+            setQuizState((current) => current.key === quizKey
+              ? {
+                  ...current,
+                  canStartQuiz: false,
+                  limitReason: refreshed.limitReason || "attemptConflict",
+                }
+              : current);
+          }
+        }
+      } catch (requestError) {
+        if (active) {
+          setQuizState({ key: quizKey, status: "error" });
+          setActionError(requestError.message);
+        }
+      }
+    }
+
+    loadQuiz();
+    return () => {
+      active = false;
+    };
+  }, [canTakeQuiz, courseId, quizId, quizKey, request]);
+
+  const lessonInfo = useMemo(
+    () => course ? findLesson(course, lessonId) : null,
+    [course, lessonId],
+  );
+  const lessonList = useMemo(() => allLessons(course), [course]);
+  const lessonIndex = lessonList.findIndex((item) => String(item._id) === String(lessonId));
+  const previousLesson = lessonIndex > 0 ? lessonList[lessonIndex - 1] : null;
+  const nextLesson = lessonIndex >= 0 && lessonIndex < lessonList.length - 1
+    ? lessonList[lessonIndex + 1]
+    : null;
+  const completedLessons = new Set((enrollment?.completedLessons || []).map(String));
+  const discussionTree = useMemo(() => getDiscussionTree(discussion), [discussion]);
+  const activeAttemptId = String(activeAttempt?.id || activeAttempt?._id || "");
+  const deadline = activeAttempt?.startedAt && quiz?.timeLimitMinutes
+    ? new Date(activeAttempt.startedAt).getTime() + quiz.timeLimitMinutes * 60_000
+    : null;
+  const remainingSeconds = deadline == null
+    ? null
+    : Math.max(0, Math.ceil((deadline - timerNow) / 1000));
+  const timerText = remainingSeconds == null
+    ? ""
+    : `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`;
+  const hasUnansweredQuestion = Boolean(quiz?.questions?.some((question, index) => {
+    const answer = answers[index];
+    return question.type === "multiple"
+      ? !Array.isArray(answer) || answer.length === 0
+      : answer === null || answer === undefined;
+  }));
+  const canRetakeAfterTimeout = Boolean(
+    quiz?.allowRetry
+    && attemptsUsed + 1 < quiz.maxAttempts,
+  );
+
+  const handleSubmitQuiz = useCallback(async () => {
+    if (isSubmittingQuiz) return;
+    if (!quiz || hasUnansweredQuestion) {
+      setActionError(t("learning.answerAll"));
+      return;
+    }
+
+    setActionError("");
+    setIsSubmittingQuiz(true);
     try {
-      const data=await createDiscussion(request,courseId,lessonId,discussionText);
-      setDiscussion((items)=>[...items,data.discussion]);
+      const data = await submitQuiz(request, courseId, quizId, answers);
+      const nextAttemptsUsed = attemptsUsed + 1;
+      const mayRetry = quiz.allowRetry && nextAttemptsUsed < quiz.maxAttempts;
+      updateQuizData((current) => ({
+        ...current,
+        quizAttempt: data.attempt,
+        attempts: [data.attempt, ...(current.attempts || [])],
+        attemptsUsed: nextAttemptsUsed,
+        activeAttempt: null,
+        canStartQuiz: mayRetry,
+        limitReason: mayRetry ? "" : quiz.allowRetry ? "maxAttempts" : "retryDisabled",
+      }));
+      setTimerExpired(false);
+    } catch (requestError) {
+      if (requestError.status === 410) {
+        updateQuizData((current) => ({
+          ...current,
+          activeAttempt: null,
+          attemptsUsed: current.attemptsUsed + 1,
+          canStartQuiz: canRetakeAfterTimeout,
+          limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
+        }));
+        setTimerExpired(true);
+      } else {
+        setActionError(requestError.message);
+      }
+    } finally {
+      setIsSubmittingQuiz(false);
+    }
+  }, [
+    answers,
+    attemptsUsed,
+    canRetakeAfterTimeout,
+    courseId,
+    hasUnansweredQuestion,
+    isSubmittingQuiz,
+    quiz,
+    quizId,
+    request,
+    t,
+    updateQuizData,
+  ]);
+
+  useEffect(() => {
+    if (!activeAttemptId || deadline == null) return undefined;
+    function tick() {
+      const now = Date.now();
+      setTimerNowValue(now);
+      if (now < deadline || timeoutHandledAttempt.current === activeAttemptId) return;
+      timeoutHandledAttempt.current = activeAttemptId;
+      if (hasUnansweredQuestion) {
+        updateQuizData((current) => ({
+          ...current,
+          activeAttempt: null,
+          attemptsUsed: current.attemptsUsed + 1,
+          canStartQuiz: canRetakeAfterTimeout,
+          limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
+        }));
+        setTimerExpired(true);
+      } else {
+        handleSubmitQuiz();
+      }
+    }
+
+    const firstTick = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(firstTick);
+      window.clearInterval(interval);
+    };
+  }, [
+    activeAttemptId,
+    canRetakeAfterTimeout,
+    deadline,
+    handleSubmitQuiz,
+    hasUnansweredQuestion,
+    updateQuizData,
+  ]);
+
+  function handleQuizAnswer(questionIndex, question, optionIndex, booleanAnswer) {
+    updateQuizData((current) => ({
+      ...current,
+      answers: current.answers.map((item, index) => {
+        if (index !== questionIndex) return item;
+        if (typeof booleanAnswer === "boolean") return booleanAnswer;
+        if (question.type === "multiple") {
+          const selected = Array.isArray(item) ? [...item] : [];
+          return selected.includes(optionIndex)
+            ? selected.filter((value) => value !== optionIndex)
+            : [...selected, optionIndex];
+        }
+        return optionIndex;
+      }),
+    }));
+    setActionError("");
+  }
+
+  async function handleStartAttempt() {
+    if (!canStartQuiz || !quiz) return;
+    setActionError("");
+    try {
+      const data = await startQuiz(request, courseId, quizId);
+      updateQuizData((current) => ({
+        ...current,
+        activeAttempt: data.activeAttempt,
+        answers: quiz.questions.map(() => null),
+        quizAttempt: null,
+        canStartQuiz: false,
+        ...(timerExpired ? { attemptsUsed: current.attemptsUsed + 1 } : {}),
+      }));
+      setTimerExpired(false);
+      if (timeoutHandledAttempt.current === activeAttemptId) {
+        timeoutHandledAttempt.current = "";
+      }
+    } catch (requestError) {
+      if (requestError.status === 409) {
+        try {
+          const refreshed = await getQuiz(request, courseId, quizId);
+          updateQuizData((current) => ({
+            ...current,
+            attempts: refreshed.attempts || [],
+            attemptsUsed: refreshed.attemptsUsed || 0,
+            activeAttempt: refreshed.activeAttempt || null,
+            canStartQuiz: refreshed.canStart === true,
+            limitReason: refreshed.limitReason || "attemptConflict",
+          }));
+        } catch (refreshError) {
+          setActionError(refreshError.message);
+        }
+      } else {
+        setActionError(requestError.message);
+      }
+    }
+  }
+
+  async function handlePostDiscussion(parentId = "") {
+    const body = parentId ? replyText : discussionText;
+    if (!body.trim()) return;
+    try {
+      const data = await createDiscussion(request, courseId, lessonId, body, parentId);
+      updateLessonData((current) => ({
+        ...current,
+        discussion: [...current.discussion, data.discussion],
+      }));
       setDiscussionText("");
-    } catch (requestError) { setError(requestError.message); }
+      setReplyText("");
+      setReplyTarget("");
+      setActionError("");
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
+  }
+
+  async function handleDeleteDiscussion(discussionId) {
+    if (!window.confirm(t("learning.deleteDiscussionConfirm"))) return;
+    try {
+      await deleteDiscussion(request, courseId, discussionId);
+      updateLessonData((current) => {
+        const items = current.discussion;
+        const removedIds = new Set([String(discussionId)]);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const item of items) {
+            if (item.parent && removedIds.has(String(item.parent)) && !removedIds.has(String(item._id))) {
+              removedIds.add(String(item._id));
+              changed = true;
+            }
+          }
+        }
+        return {
+          ...current,
+          discussion: items.filter((item) => !removedIds.has(String(item._id))),
+        };
+      });
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
   }
 
   async function handleSaveNote() {
     if (!noteText.trim()) return;
     try {
-      const data=await saveNote(request,courseId,lessonId,noteText,activeNoteId);
-      setNotes((items)=>activeNoteId ? items.map((item)=>String(item._id)===activeNoteId?data.note:item) : [data.note,...items]);
-      setNoteText(""); setActiveNoteId("");
-    } catch (requestError) { setError(requestError.message); }
+      const data = await saveNote(request, courseId, lessonId, noteText, activeNoteId);
+      updateLessonData((current) => ({
+        ...current,
+        notes: activeNoteId
+          ? current.notes.map((item) => String(item._id) === activeNoteId ? data.note : item)
+          : [data.note, ...current.notes],
+      }));
+      setNoteText("");
+      setActiveNoteId("");
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
   }
 
   async function handleDeleteNote(noteId) {
     if (!window.confirm(t("learning.deleteNoteConfirm"))) return;
     try {
-      await deleteNote(request,courseId,noteId);
-      setNotes((items)=>items.filter((item)=>String(item._id)!==String(noteId)));
-      if (activeNoteId===noteId) { setActiveNoteId(""); setNoteText(""); }
-    } catch (requestError) { setError(requestError.message); }
-  }
-
-  async function handleSubmitQuiz() {
-    if (isSubmittingQuiz) return;
-    const unanswered = quiz?.questions?.some((question, index) => {
-      const answer = answers[index];
-      if (question.type === "multiple") {
-        return !Array.isArray(answer) || answer.length === 0;
+      await deleteNote(request, courseId, noteId);
+      updateLessonData((current) => ({
+        ...current,
+        notes: current.notes.filter((item) => String(item._id) !== String(noteId)),
+      }));
+      if (activeNoteId === noteId) {
+        setActiveNoteId("");
+        setNoteText("");
       }
-      return answer === null || answer === undefined;
-    });
-    if (unanswered) {
-      setError(t("learning.answerAll"));
-      return;
+    } catch (requestError) {
+      setActionError(requestError.message);
     }
+  }
 
-    setError("");
-    setIsSubmittingQuiz(true);
+  async function handleToggleBookmark() {
     try {
-      const data=await submitQuiz(request,courseId,quizId,answers);
-      setQuizAttempt(data.attempt);
-    } catch (requestError) { setError(requestError.message); }
-    finally { setIsSubmittingQuiz(false); }
+      const data = await toggleBookmark(request, courseId, lessonId);
+      updateLessonData((current) => ({ ...current, bookmarked: data.bookmarked }));
+    } catch (requestError) {
+      setActionError(requestError.message);
+    }
   }
 
-  function handleQuizAnswer(questionIndex, question, optionIndex, booleanAnswer) {
-    setAnswers((items)=>items.map((item,index)=>{
-      if (index !== questionIndex) return item;
-      if (typeof booleanAnswer === "boolean") return booleanAnswer;
-      if (question.type === "multiple") {
-        const selected=Array.isArray(item) ? [...item] : [];
-        return selected.includes(optionIndex)
-          ? selected.filter((value)=>value!==optionIndex)
-          : [...selected,optionIndex];
-      }
-      return optionIndex;
-    }));
+  async function handleToggleLessonProgress(completed) {
+    if (isUpdatingProgress) return false;
+    setIsUpdatingProgress(true);
+    setActionError("");
+    try {
+      const updatedEnrollment = await toggleLessonProgress(
+        request,
+        courseId,
+        lessonId,
+        completed,
+      );
+      setEnrollmentData((current) => current.key === enrollmentKey
+        ? { ...current, enrollment: updatedEnrollment }
+        : current);
+      return true;
+    } catch (requestError) {
+      setActionError(requestError.message);
+      return false;
+    } finally {
+      setIsUpdatingProgress(false);
+    }
   }
 
-  if (error) return <div className="learning-page"><Navbar/><main className="learning-shell"><p role="alert" className="learning-error">{error}</p></main></div>;
-  if (!course) return <div className="learning-page"><Navbar/><main className="learning-shell"><p role="status">{t("learning.loadingCourse")}</p></main></div>;
+  async function handleCompleteAndNext() {
+    const updated = await handleToggleLessonProgress(true);
+    if (updated && nextLesson) {
+      navigate(`/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(nextLesson._id)}`);
+    }
+  }
 
-  if (quizId) return (
-    <div className="learning-page"><Navbar/><main className="learning-shell quiz-shell">
-      <Link className="learning-back" to={lessonId ? `/courses/${courseId}/lessons/${lessonId}` : `/courses/${courseId}`}>
-        {lessonId ? t("learning.lessonBack") : t("learning.courseQuizBack")}
-      </Link>
-      {quiz ? (
-        <>
-          <header className="quiz-header"><p className="learning-eyebrow">{t("learning.quiz")}</p><h1>{quiz.title}</h1><p>{quiz.description}</p><div>{quiz.timeLimitMinutes?`${quiz.timeLimitMinutes} ${t("course.duration.minutes")} · `:""}{t("learning.quizPassing")} {quiz.passingScore}%</div></header>
-          {!quizAttempt ? (
-            <form onSubmit={(event)=>{event.preventDefault();handleSubmitQuiz();}} className="quiz-form">
-              {quiz.questions.map((question,index)=>(
-                <fieldset className="quiz-question" key={question._id}>
-                  <legend>{index+1}. {question.text} <span>{question.points} {t("learning.points")}</span></legend>
-                  {question.type==="boolean" ? [true,false].map((value)=>(
-                    <label key={String(value)}><input type="radio" name={`q${index}`} checked={answers[index]===value} onChange={()=>handleQuizAnswer(index,question,null,value)}/>{value?t("learning.true"):t("learning.false")}</label>
-                  )) : question.options.map((option,optionIndex)=>(
-                    <label key={option._id||optionIndex}>
-                      <input type={question.type==="multiple"?"checkbox":"radio"} name={`q${index}`} checked={question.type==="multiple"?Array.isArray(answers[index])&&answers[index].includes(optionIndex):answers[index]===optionIndex}
-                        onChange={()=>handleQuizAnswer(index,question,optionIndex)}/>
-                      {option.text}
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-              <button className="learning-primary" type="submit" disabled={isSubmittingQuiz}>
-                {isSubmittingQuiz ? t("learning.submittingQuiz") : t("learning.submitQuiz")}
+  function getLimitMessage() {
+    if (limitReason === "retryDisabled") return t("learning.retryDisabled");
+    if (limitReason === "attemptConflict") return t("learning.attemptConflict");
+    return t("learning.maxAttemptsReached");
+  }
+
+  function renderDiscussion(item, depth = 0) {
+    const roleLabel = item.author?.role === "teacher"
+      ? t("learning.roleTeacher")
+      : item.author?.role === "admin"
+        ? t("learning.roleAdmin")
+        : "";
+    return (
+      <article className={`discussion-comment${depth ? " is-reply" : ""}`} key={item._id}>
+        <header>
+          <strong>{item.author?.name || t("learning.user")}</strong>
+          {roleLabel && <span className="discussion-role-badge">{roleLabel}</span>}
+        </header>
+        <p>{item.body}</p>
+        {canDiscuss && (
+          <div className="discussion-actions">
+            <button type="button" onClick={() => {
+              setReplyTarget(String(item._id));
+              setReplyText("");
+            }}>
+              {t("learning.reply")}
+            </button>
+            {(user?.role === "teacher" || user?.role === "admin") && (
+              <button type="button" onClick={() => handleDeleteDiscussion(item._id)}>
+                {t("learning.delete")}
               </button>
-            </form>
+            )}
+          </div>
+        )}
+        {replyTarget === String(item._id) && (
+          <form className="discussion-reply-form" onSubmit={(event) => {
+            event.preventDefault();
+            handlePostDiscussion(String(item._id));
+          }}>
+            <textarea
+              value={replyText}
+              onChange={(event) => setReplyText(event.target.value)}
+              placeholder={t("learning.replyPlaceholder")}
+              maxLength={3000}
+              required
+            />
+            <button type="submit">{t("learning.sendReply")}</button>
+            <button type="button" onClick={() => setReplyTarget("")}>{t("shared.cancel")}</button>
+          </form>
+        )}
+        {item.replies.length > 0 && (
+          <div className="discussion-replies">
+            {item.replies.map((reply) => renderDiscussion(reply, depth + 1))}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="learning-page">
+        <Navbar />
+        <main className="learning-shell">
+          <p role="alert" className="learning-error">{loadError}</p>
+          <Link className="learning-back" to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link>
+        </main>
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="learning-page">
+        <Navbar />
+        <main className="learning-shell"><p role="status">{t("learning.loadingCourse")}</p></main>
+      </div>
+    );
+  }
+
+  if (quizId) {
+    return (
+      <div className="learning-page">
+        <Navbar />
+        <main className="learning-shell quiz-shell">
+          <Link className="learning-back" to={lessonId
+            ? `/courses/${courseId}/lessons/${lessonId}`
+            : `/courses/${courseId}`}
+          >
+            {lessonId ? t("learning.lessonBack") : t("learning.courseQuizBack")}
+          </Link>
+          {!canTakeQuiz ? (
+            <section className="quiz-header">
+              <h1>{t("learning.quizLockedTitle")}</h1>
+              <p>{t("learning.quizLockedText")}</p>
+              <Link className="learning-primary-link" to={`/courses/${courseId}`}>
+                {t("learning.enrollToUnlock")}
+              </Link>
+            </section>
+          ) : quizLoading ? (
+            <p role="status">{t("learning.loadingQuiz")}</p>
+          ) : quiz ? (
+            <>
+              <header className="quiz-header">
+                <p className="learning-eyebrow">{t("learning.quiz")}</p>
+                <h1>{quiz.title}</h1>
+                {quiz.description && <p>{quiz.description}</p>}
+                <div className="quiz-attempt-summary">
+                  {quiz.timeLimitMinutes
+                    ? `${quiz.timeLimitMinutes} ${t("course.duration.minutes")} · `
+                    : ""}
+                  {t("learning.quizPassing")} {quiz.passingScore}%
+                  <span>{t("learning.attemptCount")}: {attemptsUsed}/{quiz.maxAttempts}</span>
+                </div>
+                {activeAttempt && timerText && (
+                  <p className={`quiz-countdown${remainingSeconds < 60 ? " is-warning" : ""}`} role="timer">
+                    {t("learning.timeRemaining")}: <strong>{timerText}</strong>
+                  </p>
+                )}
+              </header>
+
+              {actionError && (
+                <div className="learning-action-alert" role="alert">
+                  <span>{actionError}</span>
+                  <button type="button" aria-label={t("shared.dismiss")} onClick={() => setActionError("")}>×</button>
+                </div>
+              )}
+
+              {timerExpired && (
+                <div className="learning-action-alert" role="alert">
+                  <span>{t("learning.timeExpired")}</span>
+                  {canRetakeAfterTimeout && (
+                    <button type="button" onClick={handleStartAttempt}>
+                      {t("learning.startNewAttempt")}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!quizAttempt && !timerExpired && !activeAttempt && !canStartQuiz && (
+                <p className="quiz-limit-message" role="status">{getLimitMessage()}</p>
+              )}
+
+              {!quizAttempt && activeAttempt && (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  handleSubmitQuiz();
+                }} className="quiz-form">
+                  {quiz.questions.map((question, index) => (
+                    <fieldset className="quiz-question" key={question._id || index}>
+                      <legend>
+                        {index + 1}. {question.text}
+                        <span>{question.points} {t("learning.points")}</span>
+                      </legend>
+                      {question.type === "boolean"
+                        ? [true, false].map((value) => (
+                            <label key={String(value)}>
+                              <input
+                                type="radio"
+                                name={`q${index}`}
+                                checked={answers[index] === value}
+                                onChange={() => handleQuizAnswer(index, question, null, value)}
+                              />
+                              {value ? t("learning.true") : t("learning.false")}
+                            </label>
+                          ))
+                        : question.options.map((option, optionIndex) => (
+                            <label key={option._id || optionIndex}>
+                              <input
+                                type={question.type === "multiple" ? "checkbox" : "radio"}
+                                name={`q${index}`}
+                                checked={question.type === "multiple"
+                                  ? Array.isArray(answers[index]) && answers[index].includes(optionIndex)
+                                  : answers[index] === optionIndex}
+                                onChange={() => handleQuizAnswer(index, question, optionIndex)}
+                              />
+                              {option.text}
+                            </label>
+                          ))}
+                    </fieldset>
+                  ))}
+                  <button className="learning-primary" type="submit" disabled={isSubmittingQuiz}>
+                    {isSubmittingQuiz ? t("learning.submittingQuiz") : t("learning.submitQuiz")}
+                  </button>
+                </form>
+              )}
+
+              {quizAttempt && (
+                <section className="quiz-result" role="status">
+                  <h2>{quizAttempt.passed ? t("learning.quizPassed") : t("learning.quizRetry")}</h2>
+                  <p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} {t("learning.points")}</p>
+                  <div>
+                    {(quizAttempt.results || []).map((result, index) => (
+                      <p key={result.questionId}>
+                        <strong>{index + 1}. {result.correct
+                          ? t("learning.correct")
+                          : t("learning.incorrect")}</strong>
+                        {result.explanation && <span> — {result.explanation}</span>}
+                      </p>
+                    ))}
+                  </div>
+                  {quiz.allowRetry && canStartQuiz && (
+                    <button type="button" className="learning-primary" onClick={handleStartAttempt}>
+                      {t("learning.retakeQuiz")}
+                    </button>
+                  )}
+                </section>
+              )}
+
+              {attempts.length > 0 && (
+                <section className="quiz-attempt-history">
+                  <h2>{t("learning.pastAttempts")}</h2>
+                  <ul>
+                    {attempts.map((attempt) => (
+                      <li key={attempt._id}>
+                        <span>{formatCourseDate(attempt.submittedAt, language, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}</span>
+                        <strong>{attempt.score}%</strong>
+                        <span className={attempt.passed ? "is-passed" : "is-failed"}>
+                          {attempt.passed ? t("learning.passed") : t("learning.failed")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
           ) : (
-            <section className="quiz-result" role="status"><h2>{quizAttempt.passed?t("learning.quizPassed"):t("learning.quizRetry")}</h2><p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} {t("learning.points")}</p>
-              <div>{quizAttempt.results.map((result,index)=><p key={result.questionId}><strong>{index+1}. {result.correct?t("learning.correct"):t("learning.incorrect")}</strong>{result.explanation&&<span> — {result.explanation}</span>}</p>)}</div>
+            <p role="status">{t("learning.loadingQuiz")}</p>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  if (!lessonInfo) {
+    return (
+      <div className="learning-page">
+        <Navbar />
+        <main className="learning-shell">
+          <p>{t("learning.courseNotFound")}</p>
+          <Link className="learning-back" to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link>
+        </main>
+      </div>
+    );
+  }
+
+  const { lesson } = lessonInfo;
+  const hasFullAccess = course.hasContentAccess === true || isEnrolledStudent;
+  const isPublicPreview = lesson.status === "published" && lesson.isFreePreview === true;
+  const isLocked = !hasFullAccess && !isPublicPreview;
+  const linkedQuizzes = courseQuizzes.filter(
+    (item) => String(item.lesson) === String(lessonId),
+  );
+  return (
+    <div className="learning-page">
+      <Navbar />
+      <main className="learning-shell">
+        {actionError && (
+          <div className="learning-action-alert" role="alert">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              aria-label={t("shared.dismiss")}
+              onClick={() => setActionError("")}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <div className={`learning-layout${isEnrolledStudent ? " has-tools" : ""}${canDiscuss ? " has-discussion" : ""}`}>
+          <aside className="lesson-sidebar">
+            <Link to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link>
+            <h2>{course.title}</h2>
+            {(course.curriculum || []).map((module, moduleIndex) => (
+              <section key={module._id || moduleIndex}>
+                <h3>{module.title}</h3>
+                {(module.lessons || [])
+                  .filter((item) => item.status !== "draft")
+                  .map((item) => {
+                    const completed = completedLessons.has(String(item._id));
+                    return (
+                      <Link
+                        key={item._id}
+                        className={String(item._id) === String(lessonId) ? "active" : ""}
+                        to={`/courses/${courseId}/lessons/${item._id}`}
+                      >
+                        <span>{item.title}</span>
+                        {completed && <span aria-label={t("learning.completed")} className="lesson-complete-check">✓</span>}
+                      </Link>
+                    );
+                  })}
+              </section>
+            ))}
+          </aside>
+
+          <article className="lesson-content">
+            {isPublicPreview && !hasFullAccess && (
+              <p className="lesson-preview-badge">{t("learning.freePreview")}</p>
+            )}
+            {isLocked ? (
+              <section className="lesson-locked" role="status">
+                <h1>{t("learning.lessonLockedTitle")}</h1>
+                <p>{t("learning.lessonLockedText")}</p>
+                <Link className="learning-primary-link" to={`/courses/${courseId}`}>
+                  {t("learning.enrollToUnlock")}
+                </Link>
+              </section>
+            ) : (
+              <>
+                <p className="learning-eyebrow">{t("learning.lesson")}</p>
+                <h1>{lesson.title}</h1>
+                {lesson.description && <p className="lesson-description">{lesson.description}</p>}
+                <LessonVideo videoUrl={lesson.videoUrl} t={t} />
+                {lesson.learningObjectives?.length > 0 && (
+                  <section>
+                    <h2>{t("learning.objectives")}</h2>
+                    <ul>{lesson.learningObjectives.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                  </section>
+                )}
+                {lesson.content && (
+                  <section className="lesson-rich-content">
+                    <SafeMarkdown>{lesson.content}</SafeMarkdown>
+                  </section>
+                )}
+                {lesson.practiceInstructions && (
+                  <section>
+                    <h2>{t("learning.practice")}</h2>
+                    <SafeMarkdown>{lesson.practiceInstructions}</SafeMarkdown>
+                  </section>
+                )}
+                {lesson.takeaways?.length > 0 && (
+                  <section>
+                    <h2>{t("learning.takeaways")}</h2>
+                    <ul>{lesson.takeaways.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                  </section>
+                )}
+                {lesson.resources?.length > 0 && (
+                  <section>
+                    <h2>{t("learning.resources")}</h2>
+                    <div className="resource-list">
+                      {lesson.resources.map((resource, index) => {
+                        const href = getSafeExternalUrl(resource.url);
+                        return href ? (
+                          <a key={resource._id || index} href={href} target="_blank" rel="noopener noreferrer">
+                            <strong>{resource.name}</strong>
+                            <span>{resource.description || resource.type}</span>
+                          </a>
+                        ) : null;
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {isEnrolledStudent && (
+                  <div className="lesson-completion-actions">
+                    <button
+                      type="button"
+                      aria-pressed={completedLessons.has(String(lessonId))}
+                      disabled={isUpdatingProgress}
+                      onClick={() => handleToggleLessonProgress(!completedLessons.has(String(lessonId)))}
+                    >
+                      {completedLessons.has(String(lessonId))
+                        ? t("learning.completedUndo")
+                        : t("learning.markComplete")}
+                    </button>
+                    {nextLesson && (
+                      <button
+                        type="button"
+                        disabled={isUpdatingProgress}
+                        onClick={handleCompleteAndNext}
+                      >
+                        {t("learning.completeAndNext")}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {isEnrolledStudent && linkedQuizzes.length > 0 && (
+                  <section className="lesson-linked-quizzes">
+                    <h2>{t("learning.lessonQuizzes")}</h2>
+                    {linkedQuizzes.map((item) => (
+                      <Link
+                        key={item._id}
+                        to={`/courses/${courseId}/lessons/${lessonId}/quizzes/${item._id}`}
+                      >
+                        {item.title}
+                      </Link>
+                    ))}
+                  </section>
+                )}
+
+                <div className="lesson-navigation">
+                  {previousLesson
+                    ? <Link to={`/courses/${courseId}/lessons/${previousLesson._id}`}>← {previousLesson.title}</Link>
+                    : <span />}
+                  {nextLesson
+                    ? <Link to={`/courses/${courseId}/lessons/${nextLesson._id}`}>{nextLesson.title} →</Link>
+                    : <span />}
+                </div>
+                {!hasFullAccess && (
+                  <div className="preview-enroll-cta">
+                    <p>{t("learning.enrollForFullCourse")}</p>
+                    <Link className="learning-primary-link" to={`/courses/${courseId}`}>
+                      {t("learning.enrollToUnlock")}
+                    </Link>
+                  </div>
+                )}
+              </>
+            )}
+          </article>
+
+          {isEnrolledStudent && !isLocked && (
+            <aside className="lesson-tools">
+              <button type="button" className="bookmark-button" onClick={handleToggleBookmark}>
+                {bookmarked ? t("learning.bookmarked") : t("learning.bookmark")}
+              </button>
+              <section>
+                <h2>{t("learning.notes")}</h2>
+                <textarea
+                  value={noteText}
+                  onChange={(event) => setNoteText(event.target.value)}
+                  placeholder={t("learning.notePlaceholder")}
+                />
+                <button type="button" onClick={handleSaveNote}>
+                  {activeNoteId ? t("learning.updateNote") : t("learning.save")}
+                </button>
+                {notes.map((note) => (
+                  <article key={note._id}>
+                    <p>{note.body}</p>
+                    <button type="button" onClick={() => {
+                      setActiveNoteId(note._id);
+                      setNoteText(note.body);
+                    }}>{t("learning.edit")}</button>
+                    <button type="button" onClick={() => handleDeleteNote(note._id)}>
+                      {t("learning.delete")}
+                    </button>
+                  </article>
+                ))}
+              </section>
+            </aside>
+          )}
+
+          {canDiscuss && !isLocked && (
+            <section className="lesson-discussion-panel">
+              <h2>{t("learning.discussion")}</h2>
+              {discussionTree.length === 0
+                ? <p>{t("learning.noDiscussion")}</p>
+                : discussionTree.map((item) => renderDiscussion(item))}
+              {isEnrolledStudent && (
+                <form onSubmit={(event) => {
+                  event.preventDefault();
+                  handlePostDiscussion();
+                }}>
+                  <textarea
+                    value={discussionText}
+                    onChange={(event) => setDiscussionText(event.target.value)}
+                    placeholder={t("learning.discussionPlaceholder")}
+                    maxLength={3000}
+                    required
+                  />
+                  <button type="submit">{t("learning.send")}</button>
+                </form>
+              )}
             </section>
           )}
-        </>
-      ) : <p>{t("learning.loadingQuiz")}</p>}
-    </main></div>
-  );
-
-  if (!lessonInfo) return <div className="learning-page"><Navbar/><main className="learning-shell"><p>{t("learning.courseNotFound")}</p></main></div>;
-  const { lesson }=lessonInfo;
-  return (
-    <div className="learning-page"><Navbar/><main className="learning-shell">
-      <div className="learning-layout">
-        <aside className="lesson-sidebar"><Link to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link><h2>{course.title}</h2>{(course.curriculum||[]).map((module,moduleIndex)=><section key={moduleIndex}><h3>{module.title}</h3>{(module.lessons||[]).filter((item)=>item.status!=="draft").map((item)=><Link key={item._id} className={String(item._id)===String(lessonId)?"active":""} to={`/courses/${courseId}/lessons/${item._id}`}>{item.title}</Link>)}</section>)}</aside>
-        <article className="lesson-content">
-          <p className="learning-eyebrow">{t("learning.lesson")}</p><h1>{lesson.title}</h1>{lesson.description&&<p className="lesson-description">{lesson.description}</p>}
-          {lesson.videoUrl && <LessonVideo videoUrl={lesson.videoUrl} t={t} />}
-          {lesson.learningObjectives?.length>0&&<section><h2>{t("learning.objectives")}</h2><ul>{lesson.learningObjectives.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
-          {lesson.content&&<section className="lesson-rich-content">{lesson.content.split("\n").map((line,index)=><p key={index}>{line}</p>)}</section>}
-          {lesson.practiceInstructions&&<section><h2>{t("learning.practice")}</h2><p>{lesson.practiceInstructions}</p></section>}
-          {lesson.takeaways?.length>0&&<section><h2>{t("learning.takeaways")}</h2><ul>{lesson.takeaways.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
-          {lesson.resources?.length>0&&<section><h2>{t("learning.resources")}</h2><div className="resource-list">{lesson.resources.map((resource,index)=><a key={index} href={resource.url} target="_blank" rel="noreferrer"><strong>{resource.name}</strong><span>{resource.description||resource.type}</span></a>)}</div></section>}
-          <div className="lesson-navigation">{previousLesson?<Link to={`/courses/${courseId}/lessons/${previousLesson._id}`}>← {previousLesson.title}</Link>:<span/>}{nextLesson?<Link to={`/courses/${courseId}/lessons/${nextLesson._id}`}>{nextLesson.title} →</Link>:<span/>}</div>
-        </article>
-        {user?.role==="student"&&<aside className="lesson-tools"><button type="button" className="bookmark-button" onClick={async()=>{const data=await toggleBookmark(request,courseId,lessonId);setBookmarked(data.bookmarked);}}>{bookmarked?t("learning.bookmarked"):t("learning.bookmark")}</button>
-          <section><h2>{t("learning.notes")}</h2><textarea value={noteText} onChange={(event)=>setNoteText(event.target.value)} placeholder={t("learning.notePlaceholder")}/><button type="button" onClick={handleSaveNote}>{activeNoteId?t("learning.updateNote"):t("learning.save")}</button>{notes.map((note)=><article key={note._id}><p>{note.body}</p><button type="button" onClick={()=>{setActiveNoteId(note._id);setNoteText(note.body);}}>{t("learning.edit")}</button><button type="button" onClick={()=>handleDeleteNote(note._id)}>{t("learning.delete")}</button></article>)}</section>
-          <section><h2>{t("learning.discussion")}</h2>{discussion.map((item)=><article key={item._id}><strong>{item.author?.name||t("learning.user")}</strong><p>{item.body}</p></article>)}<textarea value={discussionText} onChange={(event)=>setDiscussionText(event.target.value)} placeholder={t("learning.discussionPlaceholder")}/><button type="button" onClick={handlePostDiscussion}>{t("learning.send")}</button></section>
-        </aside>}
-      </div>
-    </main></div>
+        </div>
+      </main>
+    </div>
   );
 }

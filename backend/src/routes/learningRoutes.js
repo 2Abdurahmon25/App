@@ -4,16 +4,20 @@ import authorizeRoles from "../middleware/authorizeRoles.js";
 import {
   createDiscussion, deleteNote, deleteAnnouncement, getStudentQuiz,
   listAnnouncements, listBookmarks, listDiscussion, listNotes,
+  listCourseReviews,
   listStudentQuizzes, listTeacherQuizzes, quizAnalytics, removeDiscussion,
   saveAnnouncement, saveNote, saveQuiz, submitQuiz, toggleBookmark, deleteQuiz,
-  listManagedAnnouncements, startQuiz,
+  listManagedAnnouncements, startQuiz, saveCourseReview, deleteMyCourseReview,
   updateLesson,
 } from "../controllers/learningController.js";
 
 const router = Router();
+router.get("/courses/:courseId/reviews", listCourseReviews);
 router.use(authenticate);
 
 router.patch("/courses/:courseId/lessons/:lessonId", authorizeRoles("teacher","admin"), updateLesson);
+router.post("/courses/:courseId/reviews", authorizeRoles("student"), saveCourseReview);
+router.delete("/courses/:courseId/reviews/mine", authorizeRoles("student"), deleteMyCourseReview);
 
 router.get("/courses/:courseId/quizzes/manage", authorizeRoles("teacher","admin"), listTeacherQuizzes);
 router.post("/courses/:courseId/quizzes", authorizeRoles("teacher","admin"), saveQuiz);

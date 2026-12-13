@@ -10,6 +10,12 @@ export async function enrollInCourse(request, courseId) {
   return data.enrollment;
 }
 
+export async function unenrollCourse(request, courseId) {
+  return request(`/enrollments/${encodeURIComponent(courseId)}`, {
+    method: "DELETE",
+  });
+}
+
 export async function getMyEnrollments(request) {
   const data = await request("/enrollments/my");
 

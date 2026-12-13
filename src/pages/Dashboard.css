@@ -506,6 +506,12 @@
   text-decoration: underline;
 }
 
+.dashboard-course-actions {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+}
+
 .dashboard-chart-legend {
   display: inline-flex;
   align-items: center;
@@ -632,10 +638,65 @@
   gap: 10px;
   min-height: 58px;
   padding: 9px 10px;
-  border: 1px solid #edf0ea;
+  border: 1px solid var(--border-subtle);
   border-radius: 5px;
   color: inherit;
   text-decoration: none;
+}
+
+.dashboard-unenroll-button,
+.dashboard-show-all {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.dashboard-unenroll-button:hover {
+  border-color: var(--status-error-border);
+  color: var(--status-error-ink);
+}
+
+.dashboard-unenroll-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.dashboard-show-all {
+  display: block;
+  margin: 14px auto 0;
+  color: var(--accent-primary);
+}
+
+.dashboard-faq {
+  display: grid;
+  gap: 8px;
+}
+
+.dashboard-faq details {
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+}
+
+.dashboard-faq summary {
+  color: var(--ink-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dashboard-faq p {
+  margin: 10px 0 0;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .dashboard-learning-row>span,

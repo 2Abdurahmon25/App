@@ -38,6 +38,33 @@ export function createDiscussion(request, courseId, lessonId, body, parent) {
   });
 }
 
+export function deleteDiscussion(request, courseId, discussionId) {
+  return learningRequest(
+    request,
+    `/courses/${encodeURIComponent(courseId)}/discussions/${encodeURIComponent(discussionId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function getCourseReviews(request, courseId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/reviews`);
+}
+
+export function saveCourseReview(request, courseId, review) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/reviews`, {
+    method: "POST",
+    body: review,
+  });
+}
+
+export function deleteMyCourseReview(request, courseId) {
+  return learningRequest(
+    request,
+    `/courses/${encodeURIComponent(courseId)}/reviews/mine`,
+    { method: "DELETE" },
+  );
+}
+
 export function getNotes(request, courseId) {
   return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/notes`);
 }
