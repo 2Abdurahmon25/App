@@ -426,6 +426,47 @@
   white-space: nowrap;
 }
 
+.dashboard-sidebar-preferences {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.dashboard-sidebar-theme,
+.dashboard-sidebar-language {
+  display: flex;
+  gap: 4px;
+}
+
+.dashboard-sidebar-theme button,
+.dashboard-sidebar-language button {
+  min-height: 28px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dashboard-sidebar-theme button {
+  flex: 1;
+}
+
+.dashboard-sidebar-language button {
+  flex: 1;
+  padding: 3px 4px;
+}
+
+.dashboard-sidebar-theme button.is-active,
+.dashboard-sidebar-language button.is-active {
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
+  color: var(--accent-primary);
+}
+
 .dashboard-enrolled-copy p {
   margin: 0;
   color: var(--ink-muted);

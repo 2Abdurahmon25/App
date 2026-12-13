@@ -1,71 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import Button from "../components/Button.jsx";
+import { Link } from "react-router-dom";
+import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import CourseCard from "../components/CourseCard.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import { getCourses } from "../api/courses.js";
 import { getStudentDashboard } from "../api/enrollments.js";
 import {
   getCourseCoverImage,
+  formatCourseDate,
   getLocalizedCourseCategory,
 } from "../utils/course.js";
 import "./Dashboard.css";
-
-const navigation = [
-  { label: "Overview", section: "overview", icon: "◫" },
-  { label: "My Courses", section: "courses", icon: "▤" },
-  { label: "Explore Courses", to: "/courses", icon: "⌕" },
-  { label: "Quizzes", section: "quizzes", icon: "✓" },
-  { label: "Announcements", section: "announcements", icon: "✉" },
-  { label: "Bookmarks", section: "bookmarks", icon: "☆" },
-  { label: "Certificates", section: "certificates", icon: "◇" },
-  { label: "Settings", to: "/settings", icon: "⚙" },
-];
-const uzbekMonths = [
-  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
-  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
-];
-
-function getInitials(name) {
-  return String(name || "")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join("") || "S";
-}
-
-function formatEnrollmentDate(value) {
-  const date = new Date(value);
-  return `${date.getDate()} ${uzbekMonths[date.getMonth()]}`;
-}
-
-function formatActivityDate(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleDateString("uz-UZ", { day: "numeric", month: "short" });
-}
-
-function formatCertificateDate(value) {
-  if (!value) return "Sana ko‘rsatilmagan";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Sana ko‘rsatilmagan"
-    : date.toLocaleDateString("uz-UZ", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
-}
 
 function EmptyState({ children }) {
   return <p className="dashboard-empty-state">{children}</p>;
 }
 
 export default function Dashboard() {
-  const { user, request, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user, request } = useAuth();
+  const { language, t } = usePreferences();
   const [enrollmentsState, setEnrollmentsState] = useState({
     status: user?.role === "student" ? "loading" : "idle",
     items: [],
@@ -85,13 +39,7 @@ export default function Dashboard() {
   });
   const [enrollmentRetry, setEnrollmentRetry] = useState(0);
   const [courseRetry, setCourseRetry] = useState(0);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState("");
-  const [isNavOpen, setIsNavOpen] = useState(false);
   const [selectedCertificate, setSelectedCertificate] = useState(null);
-  const [activeSection, setActiveSection] = useState(
-    () => window.location.hash.slice(1) || "overview",
-  );
   const isStudent = user?.role === "student";
   const enrollments = useMemo(
     () => isStudent ? enrollmentsState.items : [],
@@ -108,7 +56,7 @@ export default function Dashboard() {
       .then((data) => {
         if (active) {
           if (!Array.isArray(data?.enrollments) || !data?.stats) {
-            throw new Error("Server talaba paneli ma’lumotlarini noto‘g‘ri yubordi.");
+            throw new Error(t("dashboard.invalidResponse"));
           }
           setEnrollmentsState({
             status: "ready",
@@ -136,7 +84,7 @@ export default function Dashboard() {
             recentQuizResults: [],
             recentAnnouncements: [],
             bookmarkedLessons: [],
-            error: requestError.message || "Kurslarni yuklab bo‘lmadi.",
+            error: requestError.message || t("dashboard.loadFailed"),
           });
         }
       });
@@ -144,7 +92,7 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [isStudent, request, enrollmentRetry]);
+  }, [isStudent, request, enrollmentRetry, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -161,7 +109,7 @@ export default function Dashboard() {
           setCoursesState({
             status: "error",
             items: [],
-            error: requestError.message || "Kurslarni yuklab bo‘lmadi.",
+            error: requestError.message || t("dashboard.loadFailed"),
           });
         }
       });
@@ -170,30 +118,7 @@ export default function Dashboard() {
       active = false;
       controller.abort();
     };
-  }, [courseRetry]);
-
-  useEffect(() => {
-    function updateActiveSection() {
-      setActiveSection(window.location.hash.slice(1) || "overview");
-      setIsNavOpen(false);
-    }
-
-    window.addEventListener("hashchange", updateActiveSection);
-    return () => window.removeEventListener("hashchange", updateActiveSection);
-  }, []);
-
-  async function handleLogout() {
-    setIsLoggingOut(true);
-    setLogoutError("");
-    try {
-      await logout();
-      navigate("/login", { replace: true });
-    } catch (requestError) {
-      setLogoutError(requestError.message || "Hisobdan chiqib bo‘lmadi.");
-    } finally {
-      setIsLoggingOut(false);
-    }
-  }
+  }, [courseRetry, t]);
 
   const enrolledCourseIds = useMemo(
     () => new Set(enrollments.map((entry) => String(entry.course?._id))),
@@ -216,7 +141,7 @@ export default function Dashboard() {
     1,
     ...weeklyActivity.map((day) => day.lessonsCompleted),
   );
-  const displayName = user?.name || "Hisob egasi";
+  const displayName = user?.name || t("dashboard.accountOwner");
   const enrollmentStatus = isStudent
     ? enrollmentsState.status === "idle" ? "loading" : enrollmentsState.status
     : "idle";
@@ -237,128 +162,36 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-page">
-      {isNavOpen && (
-        <button
-          type="button"
-          className="dashboard-sidebar-backdrop"
-          aria-label="Menyuni yopish"
-          onClick={() => setIsNavOpen(false)}
-        />
-      )}
-
-      <aside className={`dashboard-sidebar ${isNavOpen ? "is-open" : ""}`}>
-        <Link className="dashboard-brand" to="/" aria-label="Edu bosh sahifasi">
-          edu<span>.</span>
-        </Link>
-
-        <p className="dashboard-nav-label">LEARNING SPACE</p>
-        <nav className="dashboard-nav" aria-label="Talaba navigatsiyasi">
-          {navigation.map((item) => item.to ? (
-            <Link
-              key={item.label}
-              className={`dashboard-nav-link ${item.to === "/settings" ? "dashboard-settings-link" : ""}`}
-              to={item.to}
-              onClick={() => setIsNavOpen(false)}
-            >
-              <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
-          ) : (
-            <a
-              key={item.label}
-              className={`dashboard-nav-link ${activeSection === item.section ? "is-active" : ""}`}
-              href={`#${item.section}`}
-              onClick={() => {
-                setActiveSection(item.section);
-                setIsNavOpen(false);
-              }}
-            >
-              <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
-            </a>
-          ))}
-          {(user?.role === "teacher" || user?.role === "admin") && (
-            <Link
-              className="dashboard-nav-link"
-              to="/manage/courses"
-              onClick={() => setIsNavOpen(false)}
-            >
-              <span className="dashboard-nav-icon" aria-hidden="true">✎</span>
-              <span>Kurslarni boshqarish</span>
-            </Link>
-          )}
-        </nav>
-
-        <div className="dashboard-sidebar-footer">
-          <div className="dashboard-profile">
-            <span className="dashboard-avatar" aria-hidden="true">
-              {getInitials(displayName)}
-            </span>
-            <span className="dashboard-profile-copy">
-              <strong>{displayName}</strong>
-              <small>{user?.email || "Student account"}</small>
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            className="dashboard-logout"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-          >
-            <span aria-hidden="true">↪</span>
-            {isLoggingOut ? "Chiqilmoqda..." : "Hisobdan chiqish"}
-          </Button>
-          {logoutError && <p className="dashboard-logout-error" role="alert">{logoutError}</p>}
-        </div>
-      </aside>
+      <DashboardSidebar />
 
       <main className="dashboard-main">
-        <header className="dashboard-mobile-header">
-          <button
-            className="dashboard-menu-toggle"
-            type="button"
-            aria-label={isNavOpen ? "Menyuni yopish" : "Menyuni ochish"}
-            aria-expanded={isNavOpen}
-            onClick={() => setIsNavOpen((open) => !open)}
-          >
-            <span aria-hidden="true">☰</span>
-          </button>
-          <Link className="dashboard-brand" to="/">
-            edu<span>.</span>
-          </Link>
-          <span className="dashboard-mobile-avatar" aria-label={displayName}>
-            {getInitials(displayName)}
-          </span>
-        </header>
-
         <div className="dashboard-content">
           <section className="dashboard-welcome" id="overview">
             <div>
-              <span className="dashboard-eyebrow">STUDENT OVERVIEW</span>
-              <h1>Assalomu alaykum, {displayName.split(" ")[0]}.</h1>
-              <p>Bugun o‘rganish uchun yaxshi kun. Qaysi maqsad sari intilasiz?</p>
+              <span className="dashboard-eyebrow">{t("dashboard.overview")}</span>
+              <h1>{t("dashboard.greeting")} {displayName.split(" ")[0]}.</h1>
+              <p>{t("dashboard.welcomeText")}</p>
             </div>
             <Link className="dashboard-explore-button" to="/courses">
-              Kurslarni ko‘rish <span aria-hidden="true">→</span>
+              {t("dashboard.browseCourses")} <span aria-hidden="true">→</span>
             </Link>
           </section>
 
-          <section className="dashboard-stat-grid" aria-label="O‘qish ko‘rsatkichlari">
+          <section className="dashboard-stat-grid" aria-label={t("dashboard.learningStats")}>
             <article className="dashboard-stat-card">
-              <span>Yozilgan kurslar</span>
+              <span>{t("dashboard.enrolledCourses")}</span>
               <strong>
                 {enrollmentStatus === "ready" ? enrollmentsState.stats.totalEnrolled : "—"}
               </strong>
-              <small>Jami yozilishlar</small>
+              <small>{t("dashboard.totalEnrollments")}</small>
             </article>
             <article className="dashboard-stat-card">
-              <span>Tugatilgan kurslar</span>
+              <span>{t("dashboard.completedCourses")}</span>
               <strong>{enrollmentStatus === "ready" ? enrollmentsState.stats.completedCount : "—"}</strong>
-              <small>Haqiqiy yakunlangan darslar asosida</small>
+              <small>{t("dashboard.completedLessonsBasis")}</small>
             </article>
             <article className="dashboard-stat-card">
-              <span>Umumiy o‘zlashtirish</span>
+              <span>{t("dashboard.overallProgress")}</span>
               <strong>
                 {enrollmentStatus === "ready" && enrollmentsState.stats.overallProgress != null
                   ? `${enrollmentsState.stats.overallProgress}%`
@@ -367,9 +200,9 @@ export default function Dashboard() {
               <small>
                 {enrollmentStatus === "ready"
                   ? enrollmentsState.stats.totalLessons > 0
-                    ? `${enrollmentsState.stats.totalCompletedLessons} / ${enrollmentsState.stats.totalLessons} dars`
-                    : "Kurslarda darslar mavjud emas"
-                  : "Ma’lumot yuklanmoqda"}
+                    ? `${enrollmentsState.stats.totalCompletedLessons} / ${enrollmentsState.stats.totalLessons} ${t("dashboard.lessons")}`
+                    : t("dashboard.noLessons")
+                  : t("dashboard.loadingData")}
               </small>
             </article>
           </section>
@@ -378,7 +211,7 @@ export default function Dashboard() {
             <div className="dashboard-alert" role="alert">
               <span>{enrollmentsState.error}</span>
               <button type="button" onClick={retryEnrollments}>
-                Qayta urinish
+                {t("dashboard.retry")}
               </button>
             </div>
           )}
@@ -387,19 +220,19 @@ export default function Dashboard() {
             <section className="dashboard-panel dashboard-continue-panel" id="courses">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">SIZNING YO‘LINGIZ</span>
-                  <h2>O‘qishni davom ettiring</h2>
+                  <span className="dashboard-section-kicker">{t("dashboard.yourJourney")}</span>
+                  <h2>{t("dashboard.continueLearning")}</h2>
                 </div>
-                <Link to="/courses">Kurslar kutubxonasi <span aria-hidden="true">→</span></Link>
+                <Link to="/courses">{t("dashboard.courseLibrary")} <span aria-hidden="true">→</span></Link>
               </div>
 
               {enrollmentStatus === "loading" && (
-                <p className="dashboard-panel-state" role="status">Kurslaringiz yuklanmoqda…</p>
+                <p className="dashboard-panel-state" role="status">{t("dashboard.loadingCourses")}</p>
               )}
               {enrollmentStatus === "ready" && enrollments.length === 0 && (
                 <div className="dashboard-panel-state dashboard-empty-action">
-                  <p>Hali kursga yozilmagansiz. O‘zingizga mos kursni tanlang.</p>
-                  <Link className="dashboard-inline-button" to="/courses">Kurslarni ko‘rish</Link>
+                  <p>{t("dashboard.notEnrolled")}</p>
+                  <Link className="dashboard-inline-button" to="/courses">{t("dashboard.browseCourses")}</Link>
                 </div>
               )}
               {enrollmentStatus === "ready" && enrollments.length > 0 && (
@@ -409,7 +242,7 @@ export default function Dashboard() {
                     if (!course) return null;
                     const courseId = course._id || course.id;
                     const enrolledAt = enrollment.enrolledAt
-                      ? formatEnrollmentDate(enrollment.enrolledAt)
+                      ? formatCourseDate(enrollment.enrolledAt, language, { day: "numeric", month: "long" })
                       : "";
 
                     return (
@@ -417,24 +250,26 @@ export default function Dashboard() {
                         <Link
                           className="dashboard-enrolled-image"
                           to={`/courses/${encodeURIComponent(courseId)}`}
-                          aria-label={`${course.title} kursini ochish`}
+                          aria-label={`${course.title} — ${t("dashboard.open")}`}
                         >
                           <img src={getCourseCoverImage(course)} alt="" loading="lazy" />
                         </Link>
                         <div className="dashboard-enrolled-copy">
-                          <span>{getLocalizedCourseCategory(course)}</span>
+                          <span>{getLocalizedCourseCategory(course, t)}</span>
                           <h3>{course.title}</h3>
-                          <p>{enrolledAt ? `${enrolledAt} sanasida yozilgan` : "Faol yozilish"}</p>
+                          <p>{enrolledAt
+                            ? `${t("dashboard.enrolledOn")} ${enrolledAt}`
+                            : t("dashboard.activeEnrollment")}</p>
                         </div>
                         <div className="dashboard-enrolled-progress">
                           <span>
                             {enrollment.totalLessons > 0
-                              ? `${enrollment.completedLessonsCount} / ${enrollment.totalLessons} dars · ${enrollment.progressPercent}%`
-                              : "Kurs darslari kiritilmagan"}
+                              ? `${enrollment.completedLessonsCount} / ${enrollment.totalLessons} ${t("dashboard.lessons")} · ${enrollment.progressPercent}%`
+                              : t("dashboard.noCourseLessons")}
                           </span>
                           <div
                             role="progressbar"
-                            aria-label={`${course.title} kursi bo‘yicha rivojlanish`}
+                            aria-label={`${course.title} ${t("dashboard.progress")}`}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={enrollment.progressPercent}
@@ -446,7 +281,7 @@ export default function Dashboard() {
                           className="dashboard-course-open"
                           to={`/courses/${encodeURIComponent(courseId)}`}
                         >
-                          Ochish <span aria-hidden="true">↗</span>
+                          {t("dashboard.open")} <span aria-hidden="true">↗</span>
                         </Link>
                       </article>
                     );
@@ -458,20 +293,20 @@ export default function Dashboard() {
             <section className="dashboard-panel dashboard-activity-panel">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">SO‘NGGI 7 KUN</span>
-                  <h2>O‘qish faolligi</h2>
+                  <span className="dashboard-section-kicker">{t("dashboard.last7Days")}</span>
+                  <h2>{t("dashboard.activity")}</h2>
                 </div>
                 <span className="dashboard-chart-legend">
-                <i aria-hidden="true" /> Yakunlangan darslar
+                <i aria-hidden="true" /> {t("dashboard.completedLessonChart")}
                 </span>
               </div>
               {enrollmentStatus === "loading" ? (
-                <p className="dashboard-panel-state" role="status">Faollik yuklanmoqda…</p>
+                <p className="dashboard-panel-state" role="status">{t("dashboard.activityLoading")}</p>
               ) : enrollmentStatus === "error" ? (
-                <p className="dashboard-panel-state">Faollikni yuklab bo‘lmadi.</p>
+                <p className="dashboard-panel-state">{t("dashboard.activityFailed")}</p>
               ) : (
                 <>
-                  <div className="dashboard-chart" role="img" aria-label="So‘nggi yetti kundagi yakunlangan darslar">
+                  <div className="dashboard-chart" role="img" aria-label={t("dashboard.chartAlt")}>
                     {weeklyActivity.map((day) => (
                       <div className="dashboard-chart-column" key={day.dateKey}>
                         <span className="dashboard-chart-count">{day.lessonsCompleted || ""}</span>
@@ -481,27 +316,34 @@ export default function Dashboard() {
                             style={{ height: `${day.lessonsCompleted ? Math.max(12, (day.lessonsCompleted / highestDailyCount) * 100) : 0}%` }}
                           />
                         </div>
-                        <span className="dashboard-chart-day">{day.label}</span>
+                        <span className="dashboard-chart-day">
+                          {formatCourseDate(day.dateKey, language, {
+                            weekday: "short",
+                            timeZone: "UTC",
+                          })}
+                        </span>
                       </div>
                     ))}
                   </div>
                   <p className="dashboard-chart-note">
-                    Ko‘rsatkich yakunlangan darslarni aks ettiradi. Bekor qilingan yakunlar tarixda qayta ochish sifatida ko‘rsatiladi.
+                    {t("dashboard.chartNote")}
                   </p>
                   {enrollmentsState.recentActivity.length > 0 ? (
                     <ul className="dashboard-recent-activity">
                       {enrollmentsState.recentActivity.slice(0, 5).map((activity, index) => (
                         <li key={`${activity.lessonId}-${activity.completedAt}-${index}`}>
                           <span>
-                            {activity.action === "reopened" ? "Dars qayta ochildi" : "Dars yakunlandi"}
+                            {activity.action === "reopened"
+                              ? t("dashboard.reopenedLesson")
+                              : t("dashboard.completedLesson")}
                           </span>
                           <strong>{activity.courseTitle}</strong>
-                          <time>{formatActivityDate(activity.completedAt)}</time>
+                          <time>{formatCourseDate(activity.completedAt, language, { day: "numeric", month: "short" })}</time>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="dashboard-chart-note">Hali dars faolligi qayd etilmagan.</p>
+                    <p className="dashboard-chart-note">{t("dashboard.noActivity")}</p>
                   )}
                 </>
               )}
@@ -512,15 +354,15 @@ export default function Dashboard() {
             <section className="dashboard-panel" id="quizzes">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">BILIMNI SINANG</span>
-                  <h2>Mavjud quizlar</h2>
+                  <span className="dashboard-section-kicker">{t("dashboard.testKnowledge")}</span>
+                  <h2>{t("dashboard.availableQuizzes")}</h2>
                 </div>
                 <span className="dashboard-coming-soon">QUIZ</span>
               </div>
               {enrollmentStatus === "loading" ? (
-                <p className="dashboard-panel-state" role="status">Quizlar yuklanmoqda…</p>
+                <p className="dashboard-panel-state" role="status">{t("dashboard.quizLoading")}</p>
               ) : enrollmentsState.availableQuizzes.length === 0 ? (
-                <EmptyState>Yozilgan kurslarda hali e’lon qilingan quiz yo‘q.</EmptyState>
+                <EmptyState>{t("dashboard.noQuizzes")}</EmptyState>
               ) : (
                 <div className="dashboard-learning-list">
                   {enrollmentsState.availableQuizzes.slice(0, 5).map((quiz) => (
@@ -528,11 +370,11 @@ export default function Dashboard() {
                       key={quiz._id}
                       to={quiz.lesson
                         ? `/courses/${encodeURIComponent(quiz.course?._id || quiz.course)}/lessons/${encodeURIComponent(quiz.lesson)}/quizzes/${encodeURIComponent(quiz._id)}`
-                        : `/courses/${encodeURIComponent(quiz.course?._id || quiz.course)}`}
+                        : `/courses/${encodeURIComponent(quiz.course?._id || quiz.course)}/quizzes/${encodeURIComponent(quiz._id)}`}
                       className="dashboard-learning-row"
                     >
                       <span>QUIZ</span>
-                      <div><strong>{quiz.title}</strong><small>{quiz.course?.title || "Kurs"}</small></div>
+                      <div><strong>{quiz.title}</strong>                      <small>{quiz.course?.title || t("dashboard.course")}</small></div>
                       <b>{quiz.passingScore}%</b>
                     </Link>
                   ))}
@@ -543,23 +385,23 @@ export default function Dashboard() {
             <section className="dashboard-panel" id="announcements">
               <div className="dashboard-section-heading">
                 <div>
-                  <span className="dashboard-section-kicker">KURS YANGILIKLARI</span>
-                  <h2>E’lonlar</h2>
+                  <span className="dashboard-section-kicker">{t("dashboard.courseNews")}</span>
+                  <h2>{t("dashboard.announcements")}</h2>
                 </div>
-                <span className="dashboard-coming-soon">SO‘NGGI</span>
+                <span className="dashboard-coming-soon">{t("dashboard.latest")}</span>
               </div>
               {enrollmentStatus === "loading" ? (
-                <p className="dashboard-panel-state" role="status">E’lonlar yuklanmoqda…</p>
+                <p className="dashboard-panel-state" role="status">{t("dashboard.announcementsLoading")}</p>
               ) : enrollmentsState.recentAnnouncements.length === 0 ? (
-                <EmptyState>Kurslardan yangi e’lonlar yo‘q.</EmptyState>
+                <EmptyState>{t("dashboard.noAnnouncements")}</EmptyState>
               ) : (
                 <div className="dashboard-learning-list">
                   {enrollmentsState.recentAnnouncements.slice(0, 5).map((item) => (
                     <article key={item._id} className="dashboard-announcement-row">
-                      {item.pinned && <span>MAHKAMLANGAN</span>}
+                      {item.pinned && <span>{t("dashboard.pinned")}</span>}
                       <strong>{item.title}</strong>
                       <p>{item.message}</p>
-                      <small>{item.course?.title || "Kurs"} · {item.teacher?.name || "O‘qituvchi"} · {formatActivityDate(item.createdAt)}</small>
+                      <small>{item.course?.title || t("dashboard.course")} · {item.teacher?.name || t("dashboard.teacher")} · {formatCourseDate(item.createdAt, language, { day: "numeric", month: "short" })}</small>
                     </article>
                   ))}
                 </div>
@@ -569,13 +411,13 @@ export default function Dashboard() {
 
           <div className="dashboard-secondary-grid">
             <section className="dashboard-panel" id="quiz-results">
-              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">OXIRGI NATIJALAR</span><h2>Quiz natijalari</h2></div></div>
-              {enrollmentsState.recentQuizResults.length === 0 ? <EmptyState>Hali quiz topshirilmagan.</EmptyState> : (
+              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">{t("dashboard.latestResults")}</span><h2>{t("dashboard.quizResults")}</h2></div></div>
+              {enrollmentsState.recentQuizResults.length === 0 ? <EmptyState>{t("dashboard.noQuizAttempts")}</EmptyState> : (
                 <div className="dashboard-learning-list">
                   {enrollmentsState.recentQuizResults.slice(0, 5).map((attempt)=>(
                     <article key={attempt._id} className="dashboard-learning-row dashboard-result-row">
-                      <span>{attempt.passed?"O‘TDI":"O‘TMADI"}</span>
-                      <div><strong>{attempt.quiz?.title||"Quiz"}</strong><small>{attempt.course?.title||"Kurs"} · {formatActivityDate(attempt.submittedAt)}</small></div>
+                      <span>{attempt.passed ? t("dashboard.passed") : t("dashboard.failed")}</span>
+                      <div><strong>{attempt.quiz?.title || t("dashboard.quizzes")}</strong><small>{attempt.course?.title || t("dashboard.course")} · {formatCourseDate(attempt.submittedAt, language, { day: "numeric", month: "short" })}</small></div>
                       <b>{attempt.score}%</b>
                     </article>
                   ))}
@@ -583,12 +425,12 @@ export default function Dashboard() {
               )}
             </section>
             <section className="dashboard-panel" id="bookmarks">
-              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">SAQLANGAN</span><h2>Xatcho‘p darslar</h2></div></div>
-              {enrollmentsState.bookmarkedLessons.length === 0 ? <EmptyState>Saqlangan darslar yo‘q.</EmptyState> : (
+              <div className="dashboard-section-heading"><div><span className="dashboard-section-kicker">{t("dashboard.saved")}</span><h2>{t("dashboard.savedLessons")}</h2></div></div>
+              {enrollmentsState.bookmarkedLessons.length === 0 ? <EmptyState>{t("dashboard.noBookmarks")}</EmptyState> : (
                 <div className="dashboard-learning-list">
                   {enrollmentsState.bookmarkedLessons.slice(0, 5).map((bookmark)=>(
                     <Link key={bookmark._id} className="dashboard-learning-row" to={`/courses/${encodeURIComponent(bookmark.course?._id||bookmark.course)}/lessons/${encodeURIComponent(bookmark.lesson)}`}>
-                      <span>SAQLANGAN</span><div><strong>Dars {String(bookmark.lesson).slice(-4)}</strong><small>{bookmark.course?.title||"Kurs"}</small></div><b>Ochish</b>
+                      <span>{t("dashboard.saved")}</span><div><strong>{t("dashboard.lesson")} {String(bookmark.lesson).slice(-4)}</strong><small>{bookmark.course?.title || t("dashboard.course")}</small></div><b>{t("dashboard.open")}</b>
                     </Link>
                   ))}
                 </div>
@@ -599,28 +441,28 @@ export default function Dashboard() {
           <section className="dashboard-recommendations" id="recommendations">
             <div className="dashboard-section-heading">
               <div>
-                <span className="dashboard-section-kicker">YANGI IMKONIYATLAR</span>
-                <h2>Siz uchun tavsiya etilgan kurslar</h2>
+                <span className="dashboard-section-kicker">{t("dashboard.newOpportunities")}</span>
+                <h2>{t("dashboard.recommendedCourses")}</h2>
               </div>
-              <Link to="/courses">Barchasini ko‘rish <span aria-hidden="true">→</span></Link>
+              <Link to="/courses">{t("dashboard.viewAll")} <span aria-hidden="true">→</span></Link>
             </div>
 
             {coursesState.status === "loading" && (
-              <p className="dashboard-panel-state" role="status">Kurslar yuklanmoqda…</p>
+              <p className="dashboard-panel-state" role="status">{t("dashboard.recommendationsLoading")}</p>
             )}
             {coursesState.status === "error" && (
               <div className="dashboard-alert" role="alert">
                 <span>{coursesState.error}</span>
                 <button type="button" onClick={retryCourses}>
-                  Qayta urinish
+                  {t("dashboard.retry")}
                 </button>
               </div>
             )}
             {coursesState.status === "ready" && recommendations.length === 0 && (
               <EmptyState>
                 {coursesState.items.length
-                  ? "Barcha mavjud kurslarga yozilgansiz."
-                  : "Hozircha tavsiya qilinadigan kurslar yo‘q."}
+                  ? t("dashboard.alreadyEnrolledAll")
+                  : t("dashboard.noRecommendations")}
               </EmptyState>
             )}
             {coursesState.status === "ready" && recommendations.length > 0 && (
@@ -635,16 +477,16 @@ export default function Dashboard() {
           <section className="dashboard-panel dashboard-certificates-panel" id="certificates">
             <div className="dashboard-section-heading">
               <div>
-                <span className="dashboard-section-kicker">ERISHILGAN YUTUQLAR</span>
-                <h2>Sertifikatlar</h2>
+                <span className="dashboard-section-kicker">{t("dashboard.achievements")}</span>
+                <h2>{t("dashboard.certificates")}</h2>
               </div>
             </div>
             {enrollmentStatus === "loading" ? (
-              <p className="dashboard-panel-state" role="status">Sertifikatlar yuklanmoqda…</p>
+              <p className="dashboard-panel-state" role="status">{t("dashboard.certificatesLoading")}</p>
             ) : enrollmentStatus === "error" ? (
-              <p className="dashboard-panel-state">Sertifikatlarni yuklab bo‘lmadi.</p>
+              <p className="dashboard-panel-state">{t("dashboard.certificatesFailed")}</p>
             ) : completedEnrollments.length === 0 ? (
-              <EmptyState>Kursni yakunlaganingizda sertifikatlaringiz shu yerda ko‘rinadi.</EmptyState>
+              <EmptyState>{t("dashboard.certificateEmpty")}</EmptyState>
             ) : (
               <div className="dashboard-certificate-grid">
                 {completedEnrollments.map((enrollment) => (
@@ -654,15 +496,15 @@ export default function Dashboard() {
                   >
                     <span className="dashboard-certificate-icon" aria-hidden="true">◇</span>
                     <div>
-                      <span className="dashboard-certificate-label">YAKUNLANGAN KURS</span>
-                      <h3>{enrollment.course?.title || "Kurs"}</h3>
-                      <p>{formatCertificateDate(enrollment.completedAt)}</p>
+                      <span className="dashboard-certificate-label">{t("dashboard.completedCourse")}</span>
+                      <h3>{enrollment.course?.title || t("dashboard.course")}</h3>
+                      <p>{formatCourseDate(enrollment.completedAt, language, { year: "numeric", month: "long", day: "numeric" }) || t("dashboard.dateUnavailable")}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSelectedCertificate(enrollment)}
                     >
-                      Sertifikatni ko‘rish
+                      {t("dashboard.viewCertificate")}
                     </button>
                   </article>
                 ))}
@@ -670,19 +512,19 @@ export default function Dashboard() {
             )}
           </section>
 
-          <section className="dashboard-tools-panel" aria-label="Boshqa xizmatlar">
+          <section className="dashboard-tools-panel" aria-label={t("dashboard.otherServices")}>
             <div className="dashboard-section-heading">
               <div>
-                <span className="dashboard-section-kicker">SHAXSIY KABINET</span>
-                <h2>Boshqa xizmatlar</h2>
+                <span className="dashboard-section-kicker">{t("dashboard.personalArea")}</span>
+                <h2>{t("dashboard.otherServices")}</h2>
               </div>
             </div>
             <div className="dashboard-tools-grid">
               {[
-                ["messages", "✉", "Messages", "Xabarlar xizmati hozircha mavjud emas."],
-                ["grades", "✓", "Grades", "Baholash ma’lumotlari hali kiritilmagan."],
-                ["resources", "▧", "Resources", "O‘quv resurslari hali joylanmagan."],
-                ["help", "?", "Help & Support", "Yordam bo‘limi uchun aloqa ma’lumoti sozlanmagan."],
+                ["messages", "✉", t("dashboard.messages"), t("dashboard.messagesUnavailable")],
+                ["grades", "✓", t("dashboard.grades"), t("dashboard.gradesUnavailable")],
+                ["resources", "▧", t("dashboard.resources"), t("dashboard.resourcesUnavailable")],
+                ["help", "?", t("dashboard.help"), t("dashboard.helpUnavailable")],
               ].map(([section, icon, title, description]) => (
                 <article className="dashboard-tool-card" id={section} key={section}>
                   <span aria-hidden="true">{icon}</span>
@@ -711,27 +553,27 @@ export default function Dashboard() {
             aria-labelledby="certificate-title"
           >
             <div className="dashboard-certificate-actions">
-              <button type="button" onClick={() => setSelectedCertificate(null)}>Yopish</button>
-              <button type="button" onClick={() => window.print()}>Chop etish / PDF saqlash</button>
+              <button type="button" onClick={() => setSelectedCertificate(null)}>{t("dashboard.close")}</button>
+              <button type="button" onClick={() => window.print()}>{t("dashboard.printCertificate")}</button>
             </div>
             <article className="dashboard-certificate">
               <span className="dashboard-certificate-brand">edu<span>.</span></span>
-              <p className="dashboard-certificate-kicker">MUVAFFAQIYAT SERTIFIKATI</p>
-              <h2 id="certificate-title">Kursni muvaffaqiyatli yakunladi</h2>
-              <p className="dashboard-certificate-caption">Ushbu sertifikat quyidagiga taqdim etiladi</p>
-              <p className="dashboard-certificate-student">{user?.name || "Talaba"}</p>
-              <p className="dashboard-certificate-caption">quyidagi kursni tugatgani uchun</p>
+              <p className="dashboard-certificate-kicker">{t("dashboard.certificateTitle")}</p>
+              <h2 id="certificate-title">{t("dashboard.certificateCompleted")}</h2>
+              <p className="dashboard-certificate-caption">{t("dashboard.certificatePresented")}</p>
+              <p className="dashboard-certificate-student">{user?.name || t("dashboard.accountOwner")}</p>
+              <p className="dashboard-certificate-caption">{t("dashboard.certificateFor")}</p>
               <p className="dashboard-certificate-course">
-                {selectedCertificate.course?.title || "Kurs"}
+                {selectedCertificate.course?.title || t("dashboard.course")}
               </p>
               <div className="dashboard-certificate-details">
                 <span>
-                  <small>O‘qituvchi</small>
-                  <strong>{selectedCertificate.course?.teacher?.name || "Ko‘rsatilmagan"}</strong>
+                  <small>{t("dashboard.instructor")}</small>
+                  <strong>{selectedCertificate.course?.teacher?.name || t("dashboard.notSpecified")}</strong>
                 </span>
                 <span>
-                  <small>Tugallangan sana</small>
-                  <strong>{formatCertificateDate(selectedCertificate.completedAt)}</strong>
+                  <small>{t("dashboard.completedDate")}</small>
+                  <strong>{formatCourseDate(selectedCertificate.completedAt, language, { year: "numeric", month: "long", day: "numeric" }) || t("dashboard.dateUnavailable")}</strong>
                 </span>
               </div>
             </article>

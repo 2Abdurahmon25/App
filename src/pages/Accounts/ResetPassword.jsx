@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 
 export default function ResetPassword() {
   const { resetPassword } = useAuth();
+  const { t } = usePreferences();
   const [email, setEmail] = useState(
     () => sessionStorage.getItem("passwordResetEmail") || "",
   );
@@ -20,19 +22,19 @@ export default function ResetPassword() {
     event.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError("To‘g‘ri elektron pochta manzilini kiriting.");
+      setError(t("auth.invalidEmail"));
       return;
     }
     if (!/^\d{6}$/.test(code.trim())) {
-      setError("Elektron pochtangizga yuborilgan 6 xonali kodni kiriting.");
+      setError(t("auth.resetCodeRequired"));
       return;
     }
     if (password.length < 8) {
-      setError("Parol kamida 8 ta belgidan iborat bo‘lishi kerak.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("Parollar bir-biriga mos kelmadi.");
+      setError(t("auth.passwordMismatch"));
       return;
     }
 
@@ -43,7 +45,7 @@ export default function ResetPassword() {
       sessionStorage.removeItem("passwordResetEmail");
       setIsComplete(true);
     } catch (requestError) {
-      setError(requestError.message || "Parolni tiklab bo‘lmadi.");
+      setError(requestError.message || t("auth.resetFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -52,23 +54,23 @@ export default function ResetPassword() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="reset-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="reset-title">Yangi parol yarating</h1>
+        <h1 id="reset-title">{t("auth.resetTitle")}</h1>
         <p className="auth-description">
           {isComplete
-            ? "Parolingiz o‘zgartirildi. Yangi parolingiz bilan tizimga kiring."
-            : "Elektron pochtangizga yuborilgan 6 xonali kodni kiriting va yangi parol yarating."}
+            ? t("auth.resetNewPassword")
+            : t("auth.resetInstructions")}
         </p>
 
         {isComplete ? (
           <p className="auth-feedback success" role="status">
-            Parol tiklandi. <Link className="auth-link" to="/login">Kirish</Link>
+            {t("auth.resetComplete")} <Link className="auth-link" to="/login">{t("auth.signIn")}</Link>
           </p>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <label htmlFor="reset-email">Elektron pochta manzili</label>
+            <label htmlFor="reset-email">{t("auth.email")}</label>
             <input
               id="reset-email"
               name="email"
@@ -82,7 +84,7 @@ export default function ResetPassword() {
               disabled={isSubmitting}
               required
             />
-            <label htmlFor="reset-code">Tiklash kodi</label>
+            <label htmlFor="reset-code">{t("auth.sixDigitCode")}</label>
             <input
               id="reset-code"
               name="code"
@@ -99,7 +101,7 @@ export default function ResetPassword() {
               disabled={isSubmitting}
               required
             />
-            <label htmlFor="reset-password">Yangi parol</label>
+            <label htmlFor="reset-password">{t("settings.newPassword")}</label>
             <input
               id="reset-password"
               name="password"
@@ -113,7 +115,7 @@ export default function ResetPassword() {
               disabled={isSubmitting}
               required
             />
-            <label htmlFor="reset-confirm-password">Yangi parolni tasdiqlang</label>
+            <label htmlFor="reset-confirm-password">{t("auth.confirmPassword")}</label>
             <input
               id="reset-confirm-password"
               name="confirmPassword"
@@ -134,13 +136,13 @@ export default function ResetPassword() {
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
-              {isSubmitting ? "Parol yangilanmoqda..." : "Parolni tiklash"}
+              {isSubmitting ? t("settings.updating") : t("auth.resetPassword")}
             </Button>
           </form>
         )}
         {!isComplete && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/forgot-password">Yangi tiklash kodi so‘rash</Link>
+            <Link className="auth-link" to="/forgot-password">{t("auth.requestNewCode")}</Link>
           </p>
         )}
       </section>

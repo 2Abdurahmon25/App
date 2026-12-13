@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import DashboardSidebar from "../../components/DashboardSidebar.jsx";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import { getTeacherAnalytics } from "../../api/teacher.js";
 import { getManagedCourses } from "../../api/courses.js";
 import { getQuizAnalytics } from "../../api/learning.js";
@@ -8,6 +9,7 @@ import "./Teacher.css";
 
 export default function TeacherAnalytics() {
   const { request } = useAuth();
+  const { language, t } = usePreferences();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -26,14 +28,14 @@ export default function TeacherAnalytics() {
       })
       .catch((requestError) => {
         if (active) {
-          setError(requestError.message || "Analitikani yuklab bo‘lmadi.");
+          setError(requestError.message || t("teacher.analyticsFailed"));
           setStatus("error");
         }
       });
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, t]);
 
   useEffect(()=>{
     let active=true;
@@ -49,10 +51,10 @@ export default function TeacherAnalytics() {
     getQuizAnalytics(request,courseId).then((result)=>{
       if(active)setQuizReport(result.report||[]);
     }).catch((requestError)=>{
-      if(active)setError(requestError.message||"Quiz analitikasi yuklanmadi.");
+      if(active)setError(requestError.message||t("teacher.analyticsFailed"));
     });
     return ()=>{active=false;};
-  },[courseId,request]);
+  },[courseId,request,t]);
 
   const trends = data?.enrollmentTrends || [];
   const courses = data?.coursePerformance || [];
@@ -65,27 +67,27 @@ export default function TeacherAnalytics() {
         <div className="teacher-content">
           <header className="teacher-heading">
             <div>
-              <span className="teacher-eyebrow">ANALITIKA</span>
-              <h1>Kurs ko‘rsatkichlari</h1>
-              <p>Yozilishlar, progress va kurs yakunlanish ko‘rsatkichlari.</p>
+              <span className="teacher-eyebrow">{t("teacher.analytics")}</span>
+              <h1>{t("teacher.analyticsTitle")}</h1>
+              <p>{t("teacher.analyticsDescription")}</p>
             </div>
           </header>
 
-          {status === "loading" && <p className="teacher-state" role="status">Analitika yuklanmoqda...</p>}
+          {status === "loading" && <p className="teacher-state" role="status">{t("teacher.analyticsLoading")}</p>}
           {status === "error" && <p className="teacher-state teacher-state-error" role="alert">{error}</p>}
           {status === "ready" && (
             <>
               <section className="teacher-analytics-grid">
                 <article className="teacher-analytics-card">
-                  <span>Jami yozilishlar</span>
+                  <span>{t("teacher.totalEnrollments")}</span>
                   <strong>{data.totalEnrollments}</strong>
                 </article>
                 <article className="teacher-analytics-card">
-                  <span>O‘rtacha progress</span>
+                  <span>{t("teacher.averageProgress")}</span>
                   <strong>{data.averageProgress}%</strong>
                 </article>
                 <article className="teacher-analytics-card">
-                  <span>Kurslar soni</span>
+                  <span>{t("teacher.courseCount")}</span>
                   <strong>{courses.length}</strong>
                 </article>
               </section>
@@ -93,12 +95,12 @@ export default function TeacherAnalytics() {
               <section className="teacher-section">
                 <div className="teacher-section-heading">
                   <div>
-                    <span className="teacher-eyebrow">TRENGLAR</span>
-                    <h2>Yozilishlar tarixi</h2>
+                    <span className="teacher-eyebrow">{t("teacher.trends")}</span>
+                    <h2>{t("teacher.enrollmentHistory")}</h2>
                   </div>
                 </div>
                 {trends.length === 0 ? (
-                  <p className="teacher-empty-inline">Yozilish ma’lumotlari hali mavjud emas.</p>
+                  <p className="teacher-empty-inline">{t("teacher.noEnrollmentData")}</p>
                 ) : (
                   <div className="teacher-trend-list">
                     {trends.map((item) => (
@@ -116,17 +118,17 @@ export default function TeacherAnalytics() {
 
               <section className="teacher-section">
                 <div className="teacher-section-heading">
-                  <div><span className="teacher-eyebrow">QUIZ NATIJALARI</span><h2>Quizlar bo‘yicha analitika</h2></div>
-                  <select aria-label="Quiz kursini tanlash" value={courseId} onChange={(event)=>setCourseId(event.target.value)}>
+                  <div><span className="teacher-eyebrow">{t("teacher.quizResults")}</span><h2>{t("teacher.quizAnalytics")}</h2></div>
+                  <select aria-label={t("teacher.selectQuizCourse")} value={courseId} onChange={(event)=>setCourseId(event.target.value)}>
                     {managedCourses.map((course)=><option key={course._id} value={course._id}>{course.title}</option>)}
                   </select>
                 </div>
-                {quizReport.length===0?<p className="teacher-empty-inline">Tanlangan kursda quizlar yoki urinishlar yo‘q.</p>:(
+                {quizReport.length===0?<p className="teacher-empty-inline">{t("teacher.noQuizAttempts")}</p>:(
                   <div className="teacher-quiz-analytics">
                     {quizReport.map((item)=>(
                       <article key={item.quiz.id}>
-                        <div className="teacher-quiz-summary"><div><strong>{item.quiz.title}</strong><span>{item.quiz.status==="draft"?"Qoralama":"Nashr"}</span></div><div><span>Sinovdagi talabalar</span><strong>{item.attemptedStudents}</strong></div><div><span>O‘rtacha ball</span><strong>{item.averageScore}%</strong></div><div><span>O‘tish darajasi</span><strong>{item.passRate}%</strong></div></div>
-                        {item.attempts.length>0&&<div className="teacher-quiz-attempts"><h3>Talaba urinishlari</h3>{item.attempts.map((attempt)=><details key={attempt._id}><summary><span>{attempt.student?.name||"Talaba"}</span><time>{attempt.submittedAt?new Date(attempt.submittedAt).toLocaleString("uz-UZ"):""}</time><strong>{attempt.score}% · {attempt.passed?"O‘tdi":"O‘tmagan"}</strong></summary><div className="teacher-answer-results">{(attempt.results||[]).map((result,index)=><p key={result.questionId||index} className={result.correct?"is-correct":"is-wrong"}>{index+1}. {result.correct?"To‘g‘ri":"Noto‘g‘ri"}{result.explanation?` — ${result.explanation}`:""}</p>)}</div></details>)}</div>}
+                        <div className="teacher-quiz-summary"><div><strong>{item.quiz.title}</strong><span>{item.quiz.status==="draft"?t("teacher.draft"):t("teacher.published")}</span></div><div><span>{t("teacher.attemptedStudents")}</span><strong>{item.attemptedStudents}</strong></div><div><span>{t("teacher.averageScore")}</span><strong>{item.averageScore}%</strong></div><div><span>{t("teacher.passRate")}</span><strong>{item.passRate}%</strong></div></div>
+                        {item.attempts.length>0&&<div className="teacher-quiz-attempts"><h3>{t("teacher.studentAttempts")}</h3>{item.attempts.map((attempt)=><details key={attempt._id}><summary><span>{attempt.student?.name||t("teacher.student")}</span><time>{attempt.submittedAt?new Date(attempt.submittedAt).toLocaleString(({uz:"uz-UZ",ru:"ru-RU",en:"en-US"})[language]):""}</time><strong>{attempt.score}% · {attempt.passed?t("teacher.passed"):t("teacher.failed")}</strong></summary><div className="teacher-answer-results">{(attempt.results||[]).map((result,index)=><p key={result.questionId||index} className={result.correct?"is-correct":"is-wrong"}>{index+1}. {result.correct?t("learning.correct"):t("learning.incorrect")}{result.explanation?` — ${result.explanation}`:""}</p>)}</div></details>)}</div>}
                       </article>
                     ))}
                   </div>
@@ -136,12 +138,12 @@ export default function TeacherAnalytics() {
               <section className="teacher-section">
                 <div className="teacher-section-heading">
                   <div>
-                    <span className="teacher-eyebrow">KURS BO‘YICHA</span>
-                    <h2>Samaradorlik</h2>
+                    <span className="teacher-eyebrow">{t("teacher.performance")}</span>
+                    <h2>{t("teacher.performanceTitle")}</h2>
                   </div>
                 </div>
                 {courses.length === 0 ? (
-                  <p className="teacher-empty-inline">Kurslar hali mavjud emas.</p>
+                  <p className="teacher-empty-inline">{t("shared.noCourses")}</p>
                 ) : (
                   <div className="teacher-course-table">
                     {courses.map((course) => (
@@ -150,15 +152,15 @@ export default function TeacherAnalytics() {
                           <strong>{course.title}</strong>
                         </div>
                         <div className="teacher-course-metric">
-                          <span>Yozilishlar</span>
+                          <span>{t("teacher.totalEnrollments")}</span>
                           <strong>{course.enrollments}</strong>
                         </div>
                         <div className="teacher-course-metric">
-                          <span>Progress</span>
+                          <span>{t("teacher.progress")}</span>
                           <strong>{course.averageProgress}%</strong>
                         </div>
                         <div className="teacher-course-metric">
-                          <span>Yakunlash</span>
+                          <span>{t("teacher.completionRate")}</span>
                           <strong>{course.completionRate}%</strong>
                         </div>
                       </article>

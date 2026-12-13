@@ -18,11 +18,11 @@ function getInstructor(course) {
 export default function CourseCard({ course, enrolled = false }) {
   const { t } = usePreferences();
   const courseId = course._id || course.id;
-  const category = getLocalizedCourseCategory(course);
-  const difficulty = getCourseDifficulty(course);
+  const category = getLocalizedCourseCategory(course, t);
+  const difficulty = getCourseDifficulty(course, t);
   const instructor = getInstructor(course);
   const lessonCount = getCourseLessonCount(course);
-  const duration = getCourseDuration(course);
+  const duration = getCourseDuration(course, t);
   const studentCount = course.studentCount ?? course.enrollmentCount;
   const rating = course.rating ?? course.averageRating;
   const metadata = [

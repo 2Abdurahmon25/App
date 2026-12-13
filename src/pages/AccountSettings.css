@@ -104,14 +104,21 @@
 .account-settings-error,
 .account-settings-success {
   margin: 0;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: var(--radius-sm);
   font-size: 12px;
 }
 
 .account-settings-error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-bg);
   color: var(--status-error-ink);
 }
 
 .account-settings-success {
+  border-color: var(--status-success-border);
+  background: var(--status-success-bg);
   color: var(--status-success-ink);
 }
 

@@ -110,16 +110,16 @@ export default function CourseCatalog({ showNavbar = false }) {
   const categoryOptions = useMemo(
     () => categories.map((category) => ({
       value: category,
-      label: getLocalizedCourseCategory({ category }),
+      label: getLocalizedCourseCategory({ category }, t),
     })),
-    [categories],
+    [categories, t],
   );
   const difficultyOptions = useMemo(
     () => difficulties.map((difficulty) => ({
       value: difficulty,
-      label: getCourseDifficulty({ difficulty }),
+      label: getCourseDifficulty({ difficulty }, t),
     })),
-    [difficulties],
+    [difficulties, t],
   );
 
   const filteredCourses = courses;

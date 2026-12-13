@@ -3,7 +3,7 @@
   min-height: 100vh;
   min-height: 100svh;
   grid-template-columns: minmax(0, 0.92fr) minmax(460px, 1.08fr);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
 }
 
 .auth-layout-content {
@@ -13,7 +13,7 @@
   min-height: 100svh;
   place-items: center;
   padding: 44px clamp(28px, 5vw, 84px);
-  background: var(--bg-surface);
+  background: var(--bg-canvas);
 }
 
 @media (max-width: 1080px) {

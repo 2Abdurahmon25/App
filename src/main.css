@@ -237,6 +237,348 @@ a {
   color: var(--status-error-ink);
 }
 
+:root[data-theme="dark"] :is(
+  .account-settings-panel,
+  .course-detail-section,
+  .course-enrollment-card,
+  .lesson-sidebar,
+  .lesson-content,
+  .lesson-tools,
+  .quiz-header,
+  .quiz-question,
+  .quiz-result,
+  .learning-tools-panel,
+  .admin-stat-card,
+  .admin-workspace-panel,
+  .teacher-stat-card,
+  .teacher-section,
+  .teacher-state,
+  .teacher-empty,
+  .dashboard-sidebar,
+  .dashboard-panel,
+  .dashboard-certificate-modal,
+  .dashboard-certificate-card,
+  .course-management-form,
+  .course-management-card,
+  .course-management-panel,
+  .course-management-module,
+  .course-management-lesson,
+  .course-management-cover-dialog,
+  .auth-course-card
+) {
+  border-color: var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(
+  .account-settings-page,
+  .course-detail-page,
+  .learning-page,
+  .learning-tools-page,
+  .admin-workspace-page,
+  .teacher-page,
+  .dashboard-page,
+  .course-management-page
+) {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(
+  .course-detail-category,
+  .course-detail-level,
+  .course-lesson-progress-button,
+  .course-enrollment-retry,
+  .learning-tools-tabs button,
+  .quiz-editor-actions button,
+  .learning-tools-list button,
+  .resource-editor button,
+  .announcement-editor button,
+  .admin-quick-links button,
+  .admin-list-controls input,
+  .admin-list-controls select,
+  .admin-pagination button,
+  .admin-workspace-error button,
+  .teacher-course-row,
+  .dashboard-learning-row,
+  .dashboard-tool-card,
+  .dashboard-certificate-actions button
+) {
+  border-color: var(--border-strong);
+  background-color: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(
+  .course-detail-error,
+  .learning-error,
+  .learning-tools-error,
+  .account-settings-error,
+  .admin-action-error,
+  .admin-workspace-error,
+  .teacher-state-error
+) {
+  border-color: var(--status-error-border);
+  background-color: var(--status-error-bg);
+  color: var(--status-error-ink);
+}
+
+:root[data-theme="dark"] :is(
+  .course-enrolled-badge,
+  .account-settings-success,
+  .learning-tools-success
+) {
+  border-color: var(--status-success-border);
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+}
+
+:root[data-theme="dark"] .course-detail-hero {
+  background-color: var(--bg-elevated);
+}
+
+:root[data-theme="dark"] .course-detail-hero-shade {
+  background: linear-gradient(90deg, rgba(19, 25, 22, 0.96), rgba(19, 25, 22, 0.52));
+}
+
+:root[data-theme="dark"] .auth-course-tags span {
+  background: var(--accent-tint);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] .auth-course-tags span + span {
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .dashboard-sidebar-theme button,
+:root[data-theme="dark"] .dashboard-sidebar-language button {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .dashboard-sidebar-theme button.is-active,
+:root[data-theme="dark"] .dashboard-sidebar-language button.is-active {
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(
+  .dashboard-nav-label,
+  .dashboard-nav-link,
+  .dashboard-logout,
+  .dashboard-eyebrow,
+  .dashboard-section-kicker,
+  .dashboard-course-meta,
+  .dashboard-result-row > span,
+  .dashboard-coming-soon,
+  .dashboard-profile-copy small,
+  .dashboard-chart-count,
+  .dashboard-chart-day,
+  .dashboard-chart-note,
+  .dashboard-panel-state,
+  .dashboard-empty-state,
+  .dashboard-enrolled-copy > span,
+  .dashboard-recent-activity li > span,
+  .dashboard-recent-activity li > time,
+  .dashboard-announcement-row small,
+  .dashboard-learning-row small,
+  .dashboard-certificate-label,
+  .course-detail-eyebrow,
+  .course-management-field,
+  .learning-tools-heading p,
+  .learning-tools-heading > div > span,
+  .learning-tools-panel-heading span,
+  .learning-tools-empty,
+  .learning-tools-list article span,
+  .learning-tools-list article p,
+  .auth-showcase .auth-course-description,
+  .auth-showcase .auth-course-meta
+) {
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .dashboard-nav-link:hover,
+:root[data-theme="dark"] .dashboard-logout:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] .dashboard-nav-link.is-active {
+  background: var(--accent-tint);
+  color: var(--accent-primary);
+}
+
+:root[data-theme="dark"] :is(
+  .dashboard-sidebar,
+  .dashboard-page .dashboard-sidebar
+) {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+:root[data-theme="dark"] :is(
+  .dashboard-avatar,
+  .dashboard-mobile-avatar,
+  .dashboard-chart-track,
+  .dashboard-enrolled-progress > div
+) {
+  border-color: var(--border-subtle);
+  background-color: var(--bg-elevated);
+}
+
+:root[data-theme="dark"] .dashboard-chart-track > span:not(.has-activity) {
+  background-color: var(--border-strong);
+}
+
+:root[data-theme="dark"] .dashboard-recent-activity li {
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .dashboard-certificate {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] .dashboard-certificate h2,
+:root[data-theme="dark"] .dashboard-certificate-details strong {
+  color: var(--ink-heading);
+}
+
+:root[data-theme="dark"] :is(
+  .dashboard-welcome h1,
+  .dashboard-stat-card strong,
+  .dashboard-section-heading h2,
+  .admin-workspace-heading h1,
+  .admin-panel-heading h2,
+  .admin-stat-card strong,
+  .teacher-heading h1,
+  .teacher-section-heading h2,
+  .course-management-heading h1,
+  .course-management-form-heading h2,
+  .course-management-list-heading h2,
+  .course-detail-section h2,
+  .course-enrollment-card h2,
+  .course-detail-message h1,
+  .learning-tools-heading h1,
+  .learning-tools-panel-heading h2
+) {
+  color: var(--ink-heading);
+}
+
+:root[data-theme="dark"] :is(
+  .course-management-status.is-draft,
+  .course-management-status.is-published
+) {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] :is(
+  .course-management-lesson,
+  .course-management-cover-dropzone,
+  .course-management-card-menu > div
+) {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] .course-management-card-meta span {
+  background: var(--accent-tint);
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .course-management-card-course {
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .course-management-card-image,
+:root[data-theme="dark"] .course-management-instructor-avatar {
+  background: var(--bg-elevated);
+}
+
+:root[data-theme="dark"] :is(
+  .teacher-course-row,
+  .teacher-students-table th,
+  .teacher-students-table td,
+  .teacher-detail-enrollment,
+  .teacher-quiz-analytics article
+) {
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] :is(
+  .teacher-status,
+  .teacher-status.is-draft,
+  .teacher-activity-icon,
+  .teacher-student-avatar,
+  .teacher-progress-track,
+  .teacher-trend-bar
+) {
+  background: var(--bg-elevated);
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .teacher-status:not(.is-draft) {
+  background: var(--accent-tint);
+  color: var(--accent-primary);
+}
+
+:root[data-theme="dark"] .teacher-progress-track span,
+:root[data-theme="dark"] .teacher-trend-bar span {
+  background: var(--accent-primary);
+}
+
+:root[data-theme="dark"] .teacher-answer-results .is-correct {
+  color: var(--status-success-ink);
+}
+
+:root[data-theme="dark"] .teacher-answer-results .is-wrong {
+  color: var(--status-error-ink);
+}
+
+:root[data-theme="dark"] .auth-showcase :is(
+  .auth-course-details h3,
+  .auth-course-empty h2,
+  .auth-course-tags span
+) {
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] .auth-showcase :is(
+  .auth-course-skeleton,
+  .auth-course-empty,
+  .auth-course-empty-icon,
+  .auth-course-thumbnail
+) {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+:root[data-theme="dark"] .auth-course-skeleton > span,
+:root[data-theme="dark"] .auth-course-skeleton div span {
+  background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+}
+
+@media print {
+  :root[data-theme="dark"] .dashboard-certificate {
+    border-color: #245c45;
+    background: #fff;
+    color: #17231b;
+  }
+
+  :root[data-theme="dark"] .dashboard-certificate h2,
+  :root[data-theme="dark"] .dashboard-certificate-details strong {
+    color: #17231b;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

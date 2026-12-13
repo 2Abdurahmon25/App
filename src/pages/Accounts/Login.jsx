@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
   const { login, sessionError } = useAuth();
+  const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -24,7 +26,7 @@ export default function Login() {
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailPattern.test(normalizedEmail) || !password) {
-      setError("To‘g‘ri elektron pochta manzili va parolingizni kiriting.");
+      setError(t("auth.invalidEmailPassword"));
       return;
     }
 
@@ -42,7 +44,7 @@ export default function Login() {
         { replace: true },
       );
     } catch (requestError) {
-      setError(requestError.message || "Tizimga kirib bo‘lmadi.");
+      setError(requestError.message || t("auth.loginFailed"));
       const emailNeedsVerification = requestError.code === "EMAIL_NOT_VERIFIED";
       setNeedsVerification(emailNeedsVerification);
       if (emailNeedsVerification) {
@@ -59,16 +61,16 @@ export default function Login() {
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="login-title">Xush kelibsiz</h1>
+        <h1 id="login-title">{t("auth.welcome")}</h1>
         <p className="auth-description">
-          Ta’lim yo‘lingizni davom ettirish uchun tizimga kiring.
+          {t("auth.continueLearning")}
         </p>
         {sessionError && (
           <p className="auth-feedback" role="status">{sessionError}</p>
         )}
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="login-email">Elektron pochta manzili</label>
+          <label htmlFor="login-email">{t("auth.email")}</label>
           <input
             id="login-email"
             name="email"
@@ -85,13 +87,13 @@ export default function Login() {
             required
           />
 
-          <label htmlFor="login-password">Parol</label>
+          <label htmlFor="login-password">{t("auth.password")}</label>
           <input
             id="login-password"
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
-            placeholder="Parolingizni kiriting"
+            placeholder={t("auth.passwordPlaceholder")}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
@@ -108,7 +110,7 @@ export default function Login() {
             onClick={() => setShowPassword((visible) => !visible)}
             aria-pressed={showPassword}
           >
-            {showPassword ? "Parolni yashirish" : "Parolni ko‘rsatish"}
+            {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
           </button>
 
           <div className="auth-inline-options">
@@ -119,10 +121,10 @@ export default function Login() {
                 onChange={(event) => setRememberMe(event.target.checked)}
                 disabled={isSubmitting}
               />
-              Meni eslab qol
+              {t("auth.rememberMe")}
             </label>
             <Link className="auth-link" to="/forgot-password">
-              Parolni unutdingizmi?
+              {t("auth.forgotPassword")}
             </Link>
           </div>
 
@@ -134,13 +136,13 @@ export default function Login() {
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            {isSubmitting ? "Tizimga kirilmoqda..." : "Kirish"}
+            {isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
           </Button>
         </form>
 
         <p className="auth-footer">
-          Edu’da yangimisiz?{" "}
-          <Link className="auth-link" to="/create-account">Hisob yarating</Link>
+          {t("auth.newHere")}{" "}
+          <Link className="auth-link" to="/create-account">{t("auth.createAccount")}</Link>
         </p>
         <p className="auth-footer">
           <Link className="auth-link" to="/skip-account" state={location.state}>
@@ -150,7 +152,7 @@ export default function Login() {
         {needsVerification && (
           <p className="auth-footer">
             <Link className="auth-link" to="/verify-email">
-              Tasdiqlash xatini qayta yuborish
+              {t("auth.resendVerification")}
             </Link>
           </p>
         )}

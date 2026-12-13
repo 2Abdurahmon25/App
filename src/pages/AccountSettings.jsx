@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import "./AccountSettings.css";
 
 export default function AccountSettings() {
   const { user, updateProfile, updatePassword } = useAuth();
+  const { t } = usePreferences();
   const [name, setName] = useState(user?.name || "");
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
@@ -15,6 +17,12 @@ export default function AccountSettings() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
+  useEffect(() => {
+    // Keep the editable field aligned when auth data loads or changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName(user?.name || "");
+  }, [user?.name]);
+
   async function handleProfileSubmit(event) {
     event.preventDefault();
     setIsSavingProfile(true);
@@ -23,9 +31,9 @@ export default function AccountSettings() {
     try {
       const updatedUser = await updateProfile(name);
       setName(updatedUser.name);
-      setProfileMessage("Ismingiz yangilandi.");
+      setProfileMessage(t("settings.profileUpdated"));
     } catch (error) {
-      setProfileError(error.message || "Profilni yangilab bo‘lmadi.");
+      setProfileError(error.message || t("settings.profileError"));
     } finally {
       setIsSavingProfile(false);
     }
@@ -40,9 +48,9 @@ export default function AccountSettings() {
       const result = await updatePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
-      setPasswordMessage(result.message || "Parolingiz yangilandi.");
+      setPasswordMessage(result.message || t("settings.passwordUpdated"));
     } catch (error) {
-      setPasswordError(error.message || "Parolni yangilab bo‘lmadi.");
+      setPasswordError(error.message || t("settings.passwordError"));
     } finally {
       setIsSavingPassword(false);
     }
@@ -53,17 +61,17 @@ export default function AccountSettings() {
       <DashboardSidebar activeItem="settings" />
       <main className="account-settings-main">
         <header className="account-settings-heading">
-          <span className="account-settings-eyebrow">HISOB SOZLAMALARI</span>
-          <h1>Shaxsiy ma’lumotlar</h1>
-          <p>Profil nomi va parolingizni yangilang.</p>
+          <span className="account-settings-eyebrow">{t("settings.eyebrow")}</span>
+          <h1>{t("settings.title")}</h1>
+          <p>{t("settings.description")}</p>
         </header>
 
         <section className="account-settings-panel">
-          <h2>Profil</h2>
+          <h2>{t("settings.profile")}</h2>
           <p>{user?.email}</p>
           <form onSubmit={handleProfileSubmit}>
             <label>
-              Ism
+              {t("settings.name")}
               <input
                 type="text"
                 value={name}
@@ -76,16 +84,16 @@ export default function AccountSettings() {
             {profileError && <p className="account-settings-error" role="alert">{profileError}</p>}
             {profileMessage && <p className="account-settings-success" role="status">{profileMessage}</p>}
             <button type="submit" disabled={isSavingProfile}>
-              {isSavingProfile ? "Saqlanmoqda…" : "Profilni saqlash"}
+              {isSavingProfile ? t("settings.saving") : t("settings.saveProfile")}
             </button>
           </form>
         </section>
 
         <section className="account-settings-panel">
-          <h2>Parolni yangilash</h2>
+          <h2>{t("settings.updatePassword")}</h2>
           <form onSubmit={handlePasswordSubmit}>
             <label>
-              Joriy parol
+              {t("settings.currentPassword")}
               <input
                 type="password"
                 value={currentPassword}
@@ -95,7 +103,7 @@ export default function AccountSettings() {
               />
             </label>
             <label>
-              Yangi parol
+              {t("settings.newPassword")}
               <input
                 type="password"
                 value={newPassword}
@@ -108,7 +116,7 @@ export default function AccountSettings() {
             {passwordError && <p className="account-settings-error" role="alert">{passwordError}</p>}
             {passwordMessage && <p className="account-settings-success" role="status">{passwordMessage}</p>}
             <button type="submit" disabled={isSavingPassword}>
-              {isSavingPassword ? "Yangilanmoqda…" : "Parolni yangilash"}
+              {isSavingPassword ? t("settings.updating") : t("settings.updatePassword")}
             </button>
           </form>
         </section>

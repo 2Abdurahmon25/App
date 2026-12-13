@@ -177,8 +177,16 @@ export async function updateLesson(req, res, next) {
     }
     for (const [field, max] of [["description",1200],["content",10000],["practiceInstructions",5000],["videoUrl",500]]) {
       if (Object.hasOwn(req.body, field)) {
-        const result = text(req.body[field] || "", field, max);
+        const result = text(req.body[field] ?? "", field, max);
         if (result.error) return res.status(400).json({ message: result.error });
+        if (field === "videoUrl" && result.value) {
+          try {
+            const parsed = new URL(result.value);
+            if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+          } catch {
+            return res.status(400).json({ message: "Video URL http yoki https bo‘lishi kerak." });
+          }
+        }
         lesson[field] = result.value;
       }
     }
@@ -187,9 +195,13 @@ export async function updateLesson(req, res, next) {
       lesson.status = req.body.status;
     }
     if (Object.hasOwn(req.body, "durationMinutes")) {
-      const duration = Number(req.body.durationMinutes);
-      if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return res.status(400).json({ message: "Dars davomiyligi noto‘g‘ri." });
-      lesson.durationMinutes = duration;
+      if (req.body.durationMinutes === null || req.body.durationMinutes === "") {
+        lesson.durationMinutes = undefined;
+      } else {
+        const duration = Number(req.body.durationMinutes);
+        if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return res.status(400).json({ message: "Dars davomiyligi noto‘g‘ri." });
+        lesson.durationMinutes = duration;
+      }
     }
     for (const field of ["learningObjectives","takeaways"]) {
       if (Object.hasOwn(req.body, field)) {

@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPassword() {
   const { forgotPassword } = useAuth();
+  const { t } = usePreferences();
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
@@ -16,7 +18,7 @@ export default function ForgotPassword() {
     event.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailPattern.test(normalizedEmail)) {
-      setFeedback({ type: "error", message: "To‘g‘ri elektron pochta manzilini kiriting." });
+      setFeedback({ type: "error", message: t("auth.invalidEmail") });
       return;
     }
 
@@ -27,10 +29,10 @@ export default function ForgotPassword() {
       sessionStorage.setItem("passwordResetEmail", normalizedEmail);
       setFeedback({
         type: "success",
-        message: result.message || "Agar bu manzil hisobga tegishli bo‘lsa, parolni tiklash kodi yuboriladi.",
+        message: result.message || t("auth.resetRequestGeneric"),
       });
     } catch (error) {
-      setFeedback({ type: "error", message: error.message || "So‘rovni bajarib bo‘lmadi." });
+      setFeedback({ type: "error", message: error.message || t("auth.resetRequestFailed") });
     } finally {
       setIsSubmitting(false);
     }
@@ -39,15 +41,15 @@ export default function ForgotPassword() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="forgot-title">Parolingizni unutdingizmi?</h1>
+        <h1 id="forgot-title">{t("auth.forgotTitle")}</h1>
         <p className="auth-description">
-          Hisobingizga ulangan elektron pochta manzilini kiriting. Agar tasdiqlangan hisob mavjud bo‘lsa, 6 xonali tiklash kodini yuboramiz.
+          {t("auth.forgotDescription")}
         </p>
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="forgot-email">Elektron pochta manzili</label>
+          <label htmlFor="forgot-email">{t("auth.email")}</label>
           <input
             id="forgot-email"
             name="email"
@@ -68,16 +70,16 @@ export default function ForgotPassword() {
             </p>
           )}
           <Button type="submit" variant="primary" disabled={isSubmitting} aria-busy={isSubmitting}>
-            {isSubmitting ? "Yuborilmoqda..." : "Tiklash kodini yuborish"}
+            {isSubmitting ? t("auth.sending") : t("auth.sendResetCode")}
           </Button>
         </form>
         {feedback.type === "success" && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/reset-password">Kodni kiritib davom etish</Link>
+            <Link className="auth-link" to="/reset-password">{t("auth.resetContinue")}</Link>
           </p>
         )}
         <p className="auth-footer">
-          <Link className="auth-link" to="/login">Kirish sahifasiga qaytish</Link>
+          <Link className="auth-link" to="/login">{t("auth.forgotBack")}</Link>
         </p>
       </section>
     </div>

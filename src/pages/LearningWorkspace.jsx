@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import { getCourse } from "../api/courses.js";
 import {
   createDiscussion, deleteNote, getBookmarks, getDiscussions,
@@ -76,17 +77,17 @@ function getLessonVideo(videoUrl) {
   return { type: "link", href: url.href };
 }
 
-function LessonVideo({ videoUrl }) {
+function LessonVideo({ videoUrl, t }) {
   const video = getLessonVideo(videoUrl);
   if (!video) return null;
   if (video.type === "invalid") {
-    return <p className="lesson-video-note">Bu video manzili xavfsiz yoki yaroqli emas.</p>;
+    return <p className="lesson-video-note">{t("learning.invalidVideo")}</p>;
   }
   if (video.type === "video") {
     return (
       <video className="lesson-video-player" controls preload="metadata">
         <source src={video.src} />
-        Brauzeringiz videoni ijro eta olmaydi.
+        {t("learning.browserNoVideo")}
       </video>
     );
   }
@@ -106,7 +107,7 @@ function LessonVideo({ videoUrl }) {
   }
   return (
     <a className="lesson-video-link" href={video.href} target="_blank" rel="noopener noreferrer">
-      Videoni yangi oynada ko‘rish
+      {t("learning.videoNewWindow")}
     </a>
   );
 }
@@ -114,6 +115,7 @@ function LessonVideo({ videoUrl }) {
 export default function LearningWorkspace() {
   const { courseId, lessonId, quizId } = useParams();
   const { request, accessToken, user } = useAuth();
+  const { t } = usePreferences();
   const [course, setCourse] = useState(null);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState(null);
@@ -192,7 +194,7 @@ export default function LearningWorkspace() {
   }
 
   async function handleDeleteNote(noteId) {
-    if (!window.confirm("Bu qaydni o‘chirishni xohlaysizmi?")) return;
+    if (!window.confirm(t("learning.deleteNoteConfirm"))) return;
     try {
       await deleteNote(request,courseId,noteId);
       setNotes((items)=>items.filter((item)=>String(item._id)!==String(noteId)));
@@ -210,7 +212,7 @@ export default function LearningWorkspace() {
       return answer === null || answer === undefined;
     });
     if (unanswered) {
-      setError("Iltimos, barcha savollarga javob bering.");
+      setError(t("learning.answerAll"));
       return;
     }
 
@@ -238,21 +240,23 @@ export default function LearningWorkspace() {
   }
 
   if (error) return <div className="learning-page"><Navbar/><main className="learning-shell"><p role="alert" className="learning-error">{error}</p></main></div>;
-  if (!course) return <div className="learning-page"><Navbar/><main className="learning-shell"><p role="status">Yuklanmoqda…</p></main></div>;
+  if (!course) return <div className="learning-page"><Navbar/><main className="learning-shell"><p role="status">{t("learning.loadingCourse")}</p></main></div>;
 
   if (quizId) return (
     <div className="learning-page"><Navbar/><main className="learning-shell quiz-shell">
-      <Link className="learning-back" to={`/courses/${courseId}/lessons/${lessonId}`}>← Darsga qaytish</Link>
+      <Link className="learning-back" to={lessonId ? `/courses/${courseId}/lessons/${lessonId}` : `/courses/${courseId}`}>
+        {lessonId ? t("learning.lessonBack") : t("learning.courseQuizBack")}
+      </Link>
       {quiz ? (
         <>
-          <header className="quiz-header"><p className="learning-eyebrow">QUIZ</p><h1>{quiz.title}</h1><p>{quiz.description}</p><div>{quiz.timeLimitMinutes?`${quiz.timeLimitMinutes} daqiqa · `:""}O‘tish: {quiz.passingScore}%</div></header>
+          <header className="quiz-header"><p className="learning-eyebrow">{t("learning.quiz")}</p><h1>{quiz.title}</h1><p>{quiz.description}</p><div>{quiz.timeLimitMinutes?`${quiz.timeLimitMinutes} ${t("course.duration.minutes")} · `:""}{t("learning.quizPassing")} {quiz.passingScore}%</div></header>
           {!quizAttempt ? (
             <form onSubmit={(event)=>{event.preventDefault();handleSubmitQuiz();}} className="quiz-form">
               {quiz.questions.map((question,index)=>(
                 <fieldset className="quiz-question" key={question._id}>
-                  <legend>{index+1}. {question.text} <span>{question.points} ball</span></legend>
+                  <legend>{index+1}. {question.text} <span>{question.points} {t("learning.points")}</span></legend>
                   {question.type==="boolean" ? [true,false].map((value)=>(
-                    <label key={String(value)}><input type="radio" name={`q${index}`} checked={answers[index]===value} onChange={()=>handleQuizAnswer(index,question,null,value)}/>{value?"To‘g‘ri":"Yolg‘on"}</label>
+                    <label key={String(value)}><input type="radio" name={`q${index}`} checked={answers[index]===value} onChange={()=>handleQuizAnswer(index,question,null,value)}/>{value?t("learning.true"):t("learning.false")}</label>
                   )) : question.options.map((option,optionIndex)=>(
                     <label key={option._id||optionIndex}>
                       <input type={question.type==="multiple"?"checkbox":"radio"} name={`q${index}`} checked={question.type==="multiple"?Array.isArray(answers[index])&&answers[index].includes(optionIndex):answers[index]===optionIndex}
@@ -263,38 +267,38 @@ export default function LearningWorkspace() {
                 </fieldset>
               ))}
               <button className="learning-primary" type="submit" disabled={isSubmittingQuiz}>
-                {isSubmittingQuiz ? "Topshirilmoqda…" : "Testni topshirish"}
+                {isSubmittingQuiz ? t("learning.submittingQuiz") : t("learning.submitQuiz")}
               </button>
             </form>
           ) : (
-            <section className="quiz-result" role="status"><h2>{quizAttempt.passed?"Tabriklaymiz — o‘tildi":"Qayta urinib ko‘ring"}</h2><p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} ball</p>
-              <div>{quizAttempt.results.map((result,index)=><p key={result.questionId}><strong>{index+1}. {result.correct?"To‘g‘ri":"Noto‘g‘ri"}</strong>{result.explanation&&<span> — {result.explanation}</span>}</p>)}</div>
+            <section className="quiz-result" role="status"><h2>{quizAttempt.passed?t("learning.quizPassed"):t("learning.quizRetry")}</h2><p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} {t("learning.points")}</p>
+              <div>{quizAttempt.results.map((result,index)=><p key={result.questionId}><strong>{index+1}. {result.correct?t("learning.correct"):t("learning.incorrect")}</strong>{result.explanation&&<span> — {result.explanation}</span>}</p>)}</div>
             </section>
           )}
         </>
-      ) : <p>Quiz yuklanmoqda…</p>}
+      ) : <p>{t("learning.loadingQuiz")}</p>}
     </main></div>
   );
 
-  if (!lessonInfo) return <div className="learning-page"><Navbar/><main className="learning-shell"><p>Dars topilmadi.</p></main></div>;
+  if (!lessonInfo) return <div className="learning-page"><Navbar/><main className="learning-shell"><p>{t("learning.courseNotFound")}</p></main></div>;
   const { lesson }=lessonInfo;
   return (
     <div className="learning-page"><Navbar/><main className="learning-shell">
       <div className="learning-layout">
-        <aside className="lesson-sidebar"><Link to={`/courses/${courseId}`}>← Kurs haqida</Link><h2>{course.title}</h2>{(course.curriculum||[]).map((module,moduleIndex)=><section key={moduleIndex}><h3>{module.title}</h3>{(module.lessons||[]).filter((item)=>item.status!=="draft").map((item)=><Link key={item._id} className={String(item._id)===String(lessonId)?"active":""} to={`/courses/${courseId}/lessons/${item._id}`}>{item.title}</Link>)}</section>)}</aside>
+        <aside className="lesson-sidebar"><Link to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link><h2>{course.title}</h2>{(course.curriculum||[]).map((module,moduleIndex)=><section key={moduleIndex}><h3>{module.title}</h3>{(module.lessons||[]).filter((item)=>item.status!=="draft").map((item)=><Link key={item._id} className={String(item._id)===String(lessonId)?"active":""} to={`/courses/${courseId}/lessons/${item._id}`}>{item.title}</Link>)}</section>)}</aside>
         <article className="lesson-content">
-          <p className="learning-eyebrow">DARS</p><h1>{lesson.title}</h1>{lesson.description&&<p className="lesson-description">{lesson.description}</p>}
-          {lesson.videoUrl && <LessonVideo videoUrl={lesson.videoUrl} />}
-          {lesson.learningObjectives?.length>0&&<section><h2>O‘quv maqsadlari</h2><ul>{lesson.learningObjectives.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
+          <p className="learning-eyebrow">{t("learning.lesson")}</p><h1>{lesson.title}</h1>{lesson.description&&<p className="lesson-description">{lesson.description}</p>}
+          {lesson.videoUrl && <LessonVideo videoUrl={lesson.videoUrl} t={t} />}
+          {lesson.learningObjectives?.length>0&&<section><h2>{t("learning.objectives")}</h2><ul>{lesson.learningObjectives.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
           {lesson.content&&<section className="lesson-rich-content">{lesson.content.split("\n").map((line,index)=><p key={index}>{line}</p>)}</section>}
-          {lesson.practiceInstructions&&<section><h2>Amaliyot</h2><p>{lesson.practiceInstructions}</p></section>}
-          {lesson.takeaways?.length>0&&<section><h2>Muhim xulosalar</h2><ul>{lesson.takeaways.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
-          {lesson.resources?.length>0&&<section><h2>Qo‘shimcha resurslar</h2><div className="resource-list">{lesson.resources.map((resource,index)=><a key={index} href={resource.url} target="_blank" rel="noreferrer"><strong>{resource.name}</strong><span>{resource.description||resource.type}</span></a>)}</div></section>}
+          {lesson.practiceInstructions&&<section><h2>{t("learning.practice")}</h2><p>{lesson.practiceInstructions}</p></section>}
+          {lesson.takeaways?.length>0&&<section><h2>{t("learning.takeaways")}</h2><ul>{lesson.takeaways.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
+          {lesson.resources?.length>0&&<section><h2>{t("learning.resources")}</h2><div className="resource-list">{lesson.resources.map((resource,index)=><a key={index} href={resource.url} target="_blank" rel="noreferrer"><strong>{resource.name}</strong><span>{resource.description||resource.type}</span></a>)}</div></section>}
           <div className="lesson-navigation">{previousLesson?<Link to={`/courses/${courseId}/lessons/${previousLesson._id}`}>← {previousLesson.title}</Link>:<span/>}{nextLesson?<Link to={`/courses/${courseId}/lessons/${nextLesson._id}`}>{nextLesson.title} →</Link>:<span/>}</div>
         </article>
-        {user?.role==="student"&&<aside className="lesson-tools"><button type="button" className="bookmark-button" onClick={async()=>{const data=await toggleBookmark(request,courseId,lessonId);setBookmarked(data.bookmarked);}}>{bookmarked?"Saqlangan":"Sahifani saqlash"}</button>
-          <section><h2>Shaxsiy qaydlar</h2><textarea value={noteText} onChange={(event)=>setNoteText(event.target.value)} placeholder="Shaxsiy qaydingiz…"/><button type="button" onClick={handleSaveNote}>{activeNoteId?"Qaydni yangilash":"Saqlash"}</button>{notes.map((note)=><article key={note._id}><p>{note.body}</p><button type="button" onClick={()=>{setActiveNoteId(note._id);setNoteText(note.body);}}>Tahrirlash</button><button type="button" onClick={()=>handleDeleteNote(note._id)}>O‘chirish</button></article>)}</section>
-          <section><h2>Savollar va muhokama</h2>{discussion.map((item)=><article key={item._id}><strong>{item.author?.name||"Foydalanuvchi"}</strong><p>{item.body}</p></article>)}<textarea value={discussionText} onChange={(event)=>setDiscussionText(event.target.value)} placeholder="Savol yoki fikr yozing…"/><button type="button" onClick={handlePostDiscussion}>Yuborish</button></section>
+        {user?.role==="student"&&<aside className="lesson-tools"><button type="button" className="bookmark-button" onClick={async()=>{const data=await toggleBookmark(request,courseId,lessonId);setBookmarked(data.bookmarked);}}>{bookmarked?t("learning.bookmarked"):t("learning.bookmark")}</button>
+          <section><h2>{t("learning.notes")}</h2><textarea value={noteText} onChange={(event)=>setNoteText(event.target.value)} placeholder={t("learning.notePlaceholder")}/><button type="button" onClick={handleSaveNote}>{activeNoteId?t("learning.updateNote"):t("learning.save")}</button>{notes.map((note)=><article key={note._id}><p>{note.body}</p><button type="button" onClick={()=>{setActiveNoteId(note._id);setNoteText(note.body);}}>{t("learning.edit")}</button><button type="button" onClick={()=>handleDeleteNote(note._id)}>{t("learning.delete")}</button></article>)}</section>
+          <section><h2>{t("learning.discussion")}</h2>{discussion.map((item)=><article key={item._id}><strong>{item.author?.name||t("learning.user")}</strong><p>{item.body}</p></article>)}<textarea value={discussionText} onChange={(event)=>setDiscussionText(event.target.value)} placeholder={t("learning.discussionPlaceholder")}/><button type="button" onClick={handlePostDiscussion}>{t("learning.send")}</button></section>
         </aside>}
       </div>
     </main></div>

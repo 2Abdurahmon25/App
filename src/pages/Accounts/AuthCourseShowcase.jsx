@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import usePreferences from "../../context/usePreferences.js";
 import { getCoursesCatalog } from "../../api/courses.js";
 import {
   getCourseCoverImage,
@@ -22,6 +23,7 @@ function getShowcaseCourses() {
 }
 
 function CourseCardPreview({ course }) {
+  const { t } = usePreferences();
   const instructor = course.teacher && typeof course.teacher === "object"
     ? course.teacher.name
     : "";
@@ -41,9 +43,9 @@ function CourseCardPreview({ course }) {
       </div>
       <div className="auth-course-details">
         <div className="auth-course-tags">
-          <span>{getLocalizedCourseCategory(course)}</span>
-          {getCourseDifficulty(course) && (
-            <span>{getCourseDifficulty(course)}</span>
+          <span>{getLocalizedCourseCategory(course, t)}</span>
+          {getCourseDifficulty(course, t) && (
+            <span>{getCourseDifficulty(course, t)}</span>
           )}
         </div>
         <h3>{course.title}</h3>
@@ -51,7 +53,7 @@ function CourseCardPreview({ course }) {
           {instructor || "EduFlow kursi"}
         </p>
         {lessonCount != null && (
-          <p className="auth-course-lessons">{lessonCount} ta dars</p>
+          <p className="auth-course-lessons">{lessonCount} {t("course.lessons")}</p>
         )}
       </div>
     </article>

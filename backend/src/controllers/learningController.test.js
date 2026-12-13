@@ -43,6 +43,7 @@ let activeAttempt=null;
 let expiredAttempts=0;
 let failCountOnce=false;
 let failFinalizeOnce=false;
+let course;
 
 function createUser(id,role) {
   users.set(id,{ _id:id,id,name:role,email:`${role}@example.com`,role,emailVerified:true,refreshTokens:[{familyId,expiresAt:new Date(Date.now()+60000),revokedAt:null}]});
@@ -62,12 +63,13 @@ before(async()=>{
   createUser(adminId,"admin");
   mongoose.connection.readyState=1;
   createUser(studentId,"student");
-  const course={
+  course={
     _id:courseId,id:courseId,title:"Test Course",status:"published",teacher:teacherId,
     curriculum:[{title:"Module",lessons:[
-      {_id:lessonId,title:"Lesson",status:"published"},
+      {_id:lessonId,title:"Lesson",status:"published",durationMinutes:25},
       {_id:draftLessonId,title:"Draft Lesson",status:"draft"},
     ]}],
+    async save(){},
   };
   User.findById=(id)=>({select(){return this;},then(resolve,reject){Promise.resolve(users.get(String(id))||null).then(resolve,reject);}});
   Course.findOne=async(filter)=>{
@@ -228,6 +230,40 @@ test("students cannot access quizzes or learning tools attached to draft lessons
   const bookmark=await request(`/api/learning/courses/${courseId}/lessons/${draftLessonId}/bookmark`,{method:"POST",id:studentId});
   assert.equal(bookmark.status,403);
   quiz.lesson=lessonId;
+});
+
+test("lesson updates only accept http and https video URLs",async()=>{
+  for(const videoUrl of ["not-a-url","ftp://example.com/video.mp4","javascript:alert(1)"]){
+    const response=await request(`/api/learning/courses/${courseId}/lessons/${lessonId}`,{
+      method:"PATCH",
+      id:teacherId,
+      body:{videoUrl},
+    });
+    assert.equal(response.status,400,`expected ${videoUrl} to be rejected`);
+  }
+
+  for(const videoUrl of ["http://example.com/video.mp4","https://example.com/video.mp4"]){
+    const response=await request(`/api/learning/courses/${courseId}/lessons/${lessonId}`,{
+      method:"PATCH",
+      id:teacherId,
+      body:{videoUrl},
+    });
+    assert.equal(response.status,200);
+    assert.equal(course.curriculum[0].lessons[0].videoUrl,videoUrl);
+  }
+});
+
+test("lesson updates clear duration when it is null or empty",async()=>{
+  for(const durationMinutes of [null,""]){
+    course.curriculum[0].lessons[0].durationMinutes=25;
+    const response=await request(`/api/learning/courses/${courseId}/lessons/${lessonId}`,{
+      method:"PATCH",
+      id:teacherId,
+      body:{durationMinutes},
+    });
+    assert.equal(response.status,200);
+    assert.equal(course.curriculum[0].lessons[0].durationMinutes,undefined);
+  }
 });
 
 test("quiz submission is scored on the server and respects attempt limits",async()=>{

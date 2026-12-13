@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 import "./VerifyEmail.css";
 
@@ -13,6 +14,8 @@ export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
   const { verifyEmail, resendVerification } = useAuth();
+  const { t } = usePreferences();
+  const translationRef = useRef(t);
   const registrationEmailSent = location.state?.emailSent === true;
   const registrationEmailFailed = location.state?.emailSent === false;
   const [state, setState] = useState(
@@ -24,11 +27,15 @@ export default function VerifyEmail() {
       : typeof location.state?.emailMessage === "string"
         ? location.state.emailMessage
         : registrationEmailFailed
-          ? "Tasdiqlash xatini yuborib bo‘lmadi. Quyida qayta so‘rashingiz mumkin."
-          : "Tasdiqlash havolasi yo‘q. Yangi havola so‘rash uchun elektron pochta manzilingizni kiriting."
+          ? t("auth.verifyEmailFailed")
+          : t("auth.verifyLinkMissing")
   );
   const [isResending, setIsResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    translationRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -38,13 +45,13 @@ export default function VerifyEmail() {
       .then((result) => {
         if (!active) return;
         setState("success");
-        setMessage(result.message || "Elektron pochta manzilingiz tasdiqlandi.");
+        setMessage(result.message || translationRef.current("auth.emailConfirmed"));
         sessionStorage.removeItem("verificationEmail");
       })
       .catch((error) => {
         if (!active) return;
         setState("failure");
-        setMessage(error.message || "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan.");
+        setMessage(error.message || translationRef.current("auth.invalidVerifyLink"));
       });
 
     return () => {
@@ -65,7 +72,7 @@ export default function VerifyEmail() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setState("failure");
-      setMessage("To‘g‘ri elektron pochta manzilini kiriting.");
+      setMessage(t("auth.invalidEmail"));
       return;
     }
 
@@ -73,11 +80,11 @@ export default function VerifyEmail() {
     try {
       const result = await resendVerification(normalizedEmail);
       setState("sent");
-      setMessage(result.message || "Agar tasdiqlanmagan hisob mavjud bo‘lsa, tasdiqlash xati yuboriladi.");
+      setMessage(result.message || t("auth.resendGeneric"));
       setCooldown(60);
     } catch (error) {
       setState("failure");
-      setMessage(error.message || "Tasdiqlash xatini yuborish so‘rovini bajarib bo‘lmadi.");
+      setMessage(error.message || t("auth.resendFailed"));
     } finally {
       setIsResending(false);
     }
@@ -86,18 +93,18 @@ export default function VerifyEmail() {
   return (
     <div className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="verify-title">
-          {state === "success" ? "Elektron pochta tasdiqlandi" : "Elektron pochtangizni tasdiqlang"}
+          {state === "success" ? t("auth.verifySuccessTitle") : t("auth.verifyTitle")}
         </h1>
         <p className="verify-description">
           {state === "loading"
-            ? "Tasdiqlash havolasi tekshirilmoqda..."
+            ? t("auth.verifyLoading")
             : state === "success"
-              ? "Hisobingiz tayyor. Davom etish uchun tizimga kiring."
-              : "Xatingizdagi havoladan foydalaning yoki quyida yangi tasdiqlash xatini so‘rang."}
+              ? t("auth.verifySuccess")
+              : t("auth.verifyDescription")}
         </p>
 
         {message && (
@@ -111,7 +118,7 @@ export default function VerifyEmail() {
 
         {state !== "success" && state !== "loading" && (
           <form className="auth-form" onSubmit={handleResend}>
-            <label htmlFor="verification-email">Elektron pochta manzili</label>
+            <label htmlFor="verification-email">{t("auth.email")}</label>
             <input
               id="verification-email"
               name="email"
@@ -130,17 +137,17 @@ export default function VerifyEmail() {
               aria-busy={isResending}
             >
               {isResending
-                ? "Xat so‘ralmoqda..."
+                ? t("auth.requestingEmail")
                 : cooldown > 0
-                  ? `${cooldown} soniyadan so‘ng qayta urinib ko‘ring`
-                  : "Tasdiqlash xatini qayta yuborish"}
+                  ? `${t("auth.retryIn")}${cooldown} ${t("auth.seconds")}`
+                  : t("auth.resendVerification")}
             </Button>
           </form>
         )}
 
         <p className="auth-footer">
           <Link className="auth-link" to={state === "success" ? "/login" : "/create-account"}>
-            {state === "success" ? "Kirish sahifasiga o‘tish" : "Ro‘yxatdan o‘tishga qaytish"}
+            {state === "success" ? t("auth.continueToSignIn") : t("auth.backToSignup")}
           </Link>
         </p>
       </section>

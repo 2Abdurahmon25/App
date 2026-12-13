@@ -2,20 +2,21 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "./Button.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import "../pages/Dashboard.css";
 
 const teacherNavigation = [
-  { label: "Overview", to: "/teacher/dashboard", active: "overview", icon: "◫" },
-  { label: "My Courses", to: "/manage/courses", active: "manage", icon: "▤" },
-  { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
-  { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
-  { label: "Learning Tools", to: "/teacher/learning-tools", active: "learning-tools", icon: "✎" },
-  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
+  { label: "sidebar.overview", to: "/teacher/dashboard", active: "overview", icon: "◫" },
+  { label: "sidebar.myCourses", to: "/manage/courses", active: "manage", icon: "▤" },
+  { label: "sidebar.students", to: "/teacher/students", active: "students", icon: "♙" },
+  { label: "sidebar.analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
+  { label: "sidebar.learningTools", to: "/teacher/learning-tools", active: "learning-tools", icon: "✎" },
+  { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
 const adminNavigation = [
-  { label: "Overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
-  { label: "Manage Courses", to: "/manage/courses", active: "manage", icon: "▤" },
-  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
+  { label: "sidebar.overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
+  { label: "sidebar.manageCourses", to: "/manage/courses", active: "manage", icon: "▤" },
+  { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
 
 function getInitials(name) {
@@ -28,27 +29,31 @@ function getInitials(name) {
 }
 
 const navigation = [
-  { label: "Overview", section: "overview", icon: "◫" },
-  { label: "My Courses", section: "courses", icon: "▤" },
-  { label: "Explore Courses", to: "/courses", active: "explore", icon: "⌕" },
-  { label: "Assignments", section: "assignments", icon: "□" },
-  { label: "Schedule", section: "schedule", icon: "▦" },
-  { label: "Messages", section: "messages", icon: "✉" },
-  { label: "Grades", section: "grades", icon: "✓" },
-  { label: "Certificates", section: "certificates", icon: "◇" },
-  { label: "Resources", section: "resources", icon: "▧" },
-  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
-  { label: "Help & Support", section: "help", icon: "?" },
+  { label: "sidebar.overview", section: "overview", icon: "◫" },
+  { label: "sidebar.myCourses", section: "courses", icon: "▤" },
+  { label: "sidebar.exploreCourses", to: "/courses", active: "explore", icon: "⌕" },
+  { label: "sidebar.assignments", section: "assignments", icon: "□" },
+  { label: "sidebar.schedule", section: "schedule", icon: "▦" },
+  { label: "sidebar.messages", section: "messages", icon: "✉" },
+  { label: "sidebar.grades", section: "grades", icon: "✓" },
+  { label: "sidebar.quizzes", section: "quizzes", icon: "✓" },
+  { label: "sidebar.announcements", section: "announcements", icon: "✉" },
+  { label: "sidebar.bookmarks", section: "bookmarks", icon: "☆" },
+  { label: "sidebar.certificates", section: "certificates", icon: "◇" },
+  { label: "sidebar.resources", section: "resources", icon: "▧" },
+  { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
+  { label: "sidebar.help", section: "help", icon: "?" },
 ];
 
 export default function DashboardSidebar({ activeItem = "" }) {
   const { user, logout } = useAuth();
+  const { theme, setTheme, language, setLanguage, t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
-  const displayName = user?.name || "Hisob egasi";
+  const displayName = user?.name || t("dashboard.accountOwner");
   const activeSection = location.hash.slice(1) || "overview";
   const isManager = user?.role === "teacher" || user?.role === "admin";
   const visibleNavigation = user?.role === "admin"
@@ -64,7 +69,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
       await logout();
       navigate("/login", { replace: true });
     } catch (requestError) {
-      setLogoutError(requestError.message || "Hisobdan chiqib bo‘lmadi.");
+      setLogoutError(requestError.message || t("sidebar.logoutFailed"));
     } finally {
       setIsLoggingOut(false);
     }
@@ -80,20 +85,20 @@ export default function DashboardSidebar({ activeItem = "" }) {
         <button
           type="button"
           className="dashboard-sidebar-backdrop"
-          aria-label="Menyuni yopish"
+          aria-label={t("sidebar.closeMenu")}
           onClick={closeMenu}
         />
       )}
 
       <aside className={`dashboard-sidebar ${isNavOpen ? "is-open" : ""}`}>
-        <Link className="dashboard-brand" to="/" aria-label="Edu bosh sahifasi" onClick={closeMenu}>
+        <Link className="dashboard-brand" to="/" aria-label={t("sidebar.home")} onClick={closeMenu}>
           edu<span>.</span>
         </Link>
 
-        <p className="dashboard-nav-label">LEARNING SPACE</p>
+        <p className="dashboard-nav-label">{t("sidebar.learningSpace")}</p>
         <nav
           className="dashboard-nav"
-          aria-label={isManager ? "Boshqaruv navigatsiyasi" : "Talaba navigatsiyasi"}
+          aria-label={t(isManager ? "sidebar.managementNavigation" : "sidebar.studentNavigation")}
         >
           {visibleNavigation.map((item) => item.to ? (
             <Link
@@ -105,13 +110,13 @@ export default function DashboardSidebar({ activeItem = "" }) {
               onClick={closeMenu}
             >
               <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
             </Link>
           ) : (
             <Link
               key={item.label}
               className={`dashboard-nav-link ${
-                location.pathname === "/dashboard" && activeSection === item.section
+                location.pathname.endsWith("/dashboard") && activeSection === item.section
                   ? "is-active"
                   : ""
               }`}
@@ -119,7 +124,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
               onClick={closeMenu}
             >
               <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
             </Link>
           ))}
         </nav>
@@ -131,8 +136,36 @@ export default function DashboardSidebar({ activeItem = "" }) {
             </span>
             <span className="dashboard-profile-copy">
               <strong>{displayName}</strong>
-              <small>{user?.email || "User account"}</small>
+              <small>{user?.email || t("sidebar.userAccount")}</small>
             </span>
+          </div>
+          <div className="dashboard-sidebar-preferences">
+            <div className="dashboard-sidebar-theme" role="group" aria-label={t("preferences.appearance")}>
+              {["light", "dark"].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={theme === mode}
+                  className={theme === mode ? "is-active" : ""}
+                  onClick={() => setTheme(mode)}
+                >
+                  {t(`preferences.${mode}`)}
+                </button>
+              ))}
+            </div>
+            <div className="dashboard-sidebar-language" role="group" aria-label={t("preferences.language")}>
+              {["uz", "ru", "en"].map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={language === code}
+                  className={language === code ? "is-active" : ""}
+                  onClick={() => setLanguage(code)}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
+            </div>
           </div>
           <Button
             type="button"
@@ -142,7 +175,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
             disabled={isLoggingOut}
           >
             <span aria-hidden="true">↪</span>
-            {isLoggingOut ? "Chiqilmoqda..." : "Hisobdan chiqish"}
+            {isLoggingOut ? t("sidebar.loggingOut") : t("sidebar.logout")}
           </Button>
           {logoutError && <p className="dashboard-logout-error" role="alert">{logoutError}</p>}
         </div>
@@ -152,7 +185,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
         <button
           className="dashboard-menu-toggle"
           type="button"
-          aria-label={isNavOpen ? "Menyuni yopish" : "Menyuni ochish"}
+          aria-label={isNavOpen ? t("sidebar.closeMenu") : t("sidebar.openMenu")}
           aria-expanded={isNavOpen}
           onClick={() => setIsNavOpen((open) => !open)}
         >

@@ -1,4 +1,22 @@
-const categoryTranslations = new Map([
+const categoryTranslationKeys = new Map([
+  ["general", "course.category.general"],
+  ["technology", "course.category.technology"],
+  ["design", "course.category.design"],
+  ["mathematics", "course.category.mathematics"],
+  ["math", "course.category.mathematics"],
+  ["science", "course.category.science"],
+  ["business", "course.category.business"],
+  ["programming", "course.category.programming"],
+  ["web development", "course.category.webDevelopment"],
+  ["data & digital skills", "course.category.dataSkills"],
+  ["learning & productivity", "course.category.learningProductivity"],
+]);
+const difficultyTranslationKeys = new Map([
+  ["beginner", "course.difficulty.beginner"],
+  ["intermediate", "course.difficulty.intermediate"],
+  ["advanced", "course.difficulty.advanced"],
+]);
+const categoryUzbekLabels = new Map([
   ["general", "Umumiy"],
   ["technology", "Texnologiya"],
   ["design", "Dizayn"],
@@ -11,27 +29,33 @@ const categoryTranslations = new Map([
   ["data & digital skills", "Ma’lumotlar va raqamli ko‘nikmalar"],
   ["learning & productivity", "Ta’lim va samaradorlik"],
 ]);
-const difficultyTranslations = new Map([
+const difficultyUzbekLabels = new Map([
   ["beginner", "Boshlang‘ich"],
   ["intermediate", "O‘rta"],
   ["advanced", "Yuqori"],
 ]);
 
-export function getLocalizedCourseCategory(course) {
+export function getLocalizedCourseCategory(course, t) {
   const category =
-    typeof course.category === "string" ? course.category.trim() : "";
+    typeof course?.category === "string" ? course.category.trim() : "";
   if (!category) {
-    return "Umumiy";
+    return t ? t("course.category.general") : "Umumiy";
   }
 
-  return categoryTranslations.get(category.toLocaleLowerCase()) || category;
+  const translationKey = categoryTranslationKeys.get(category.toLocaleLowerCase());
+  return translationKey
+    ? t ? t(translationKey) : categoryUzbekLabels.get(category.toLocaleLowerCase())
+    : category;
 }
 
-export function getCourseDifficulty(course) {
+export function getCourseDifficulty(course, t) {
   const difficulty = course?.difficulty || course?.level;
   if (typeof difficulty !== "string") return "";
   const normalized = difficulty.trim();
-  return difficultyTranslations.get(normalized.toLocaleLowerCase()) || normalized;
+  const translationKey = difficultyTranslationKeys.get(normalized.toLocaleLowerCase());
+  return translationKey
+    ? t ? t(translationKey) : difficultyUzbekLabels.get(normalized.toLocaleLowerCase())
+    : normalized;
 }
 
 export function getCourseLessonCount(course) {
@@ -46,7 +70,7 @@ export function getCourseLessonCount(course) {
   return null;
 }
 
-export function getCourseDuration(course) {
+export function getCourseDuration(course, t) {
   if (typeof course?.duration === "string" && course.duration.trim()) {
     return course.duration.trim();
   }
@@ -64,9 +88,18 @@ export function getCourseDuration(course) {
 
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  if (hours && minutes) return `${hours} soat ${minutes} daqiqa`;
-  if (hours) return `${hours} soat`;
-  return `${minutes} daqiqa`;
+  const hourLabel = t ? t("course.duration.hours") : "soat";
+  const minuteLabel = t ? t("course.duration.minutes") : "daqiqa";
+  if (hours && minutes) return `${hours} ${hourLabel} ${minutes} ${minuteLabel}`;
+  if (hours) return `${hours} ${hourLabel}`;
+  return `${minutes} ${minuteLabel}`;
+}
+
+export function formatCourseDate(value, language = "uz", options = {}) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return "";
+  const locales = { uz: "uz-UZ", ru: "ru-RU", en: "en-US" };
+  return date.toLocaleDateString(locales[language] || locales.uz, options);
 }
 
 export function getCourseCoverImage(course) {

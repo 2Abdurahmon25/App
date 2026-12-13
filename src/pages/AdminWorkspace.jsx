@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import {
   getAdminCourses,
   getAdminDashboard,
@@ -10,28 +11,22 @@ import {
   updateAdminCourseStatus,
   updateAdminUserRole,
 } from "../api/admin.js";
+import { formatCourseDate } from "../utils/course.js";
 import "./AdminWorkspace.css";
 
 const pageSize = 20;
 const tabs = [
-  { id: "overview", label: "Umumiy ko‘rinish" },
-  { id: "users", label: "Foydalanuvchilar" },
-  { id: "teachers", label: "O‘qituvchilar" },
-  { id: "courses", label: "Kurslar" },
+  { id: "overview", label: "admin.overview" },
+  { id: "users", label: "admin.users" },
+  { id: "teachers", label: "admin.teachers" },
+  { id: "courses", label: "admin.courses" },
 ];
 
 const emptyPagination = { page: 1, limit: pageSize, total: 0, totalPages: 1 };
 
-function formatDate(value) {
-  if (!value) return "Ma’lumot yo‘q";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Ma’lumot yo‘q"
-    : date.toLocaleDateString("uz-UZ", { year: "numeric", month: "short", day: "numeric" });
-}
-
 export default function AdminWorkspace() {
   const { request, user: currentUser } = useAuth();
+  const { language, t } = usePreferences();
   const [activeTab, setActiveTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const [records, setRecords] = useState([]);
@@ -57,7 +52,7 @@ export default function AdminWorkspace() {
         }
       })
       .catch((requestError) => {
-        if (active) setStatsError(requestError.message || "Statistikani yuklab bo‘lmadi.");
+        if (active) setStatsError(requestError.message || t("admin.statsFailed"));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -65,7 +60,7 @@ export default function AdminWorkspace() {
     return () => {
       active = false;
     };
-  }, [request, retry]);
+  }, [request, retry, t]);
 
   useEffect(() => {
     if (activeTab === "overview") return undefined;
@@ -84,7 +79,7 @@ export default function AdminWorkspace() {
       setPagination(result.pagination || emptyPagination);
       setListError("");
     }).catch((requestError) => {
-      if (active) setListError(requestError.message || "Ro‘yxatni yuklab bo‘lmadi.");
+      if (active) setListError(requestError.message || t("admin.listFailed"));
     }).finally(() => {
       if (active) setIsListLoading(false);
     });
@@ -92,7 +87,7 @@ export default function AdminWorkspace() {
     return () => {
       active = false;
     };
-  }, [activeTab, request, search, role, status, pagination.page, retry]);
+  }, [activeTab, request, search, role, status, pagination.page, retry, t]);
 
   function chooseTab(tab) {
     setIsListLoading(tab !== "overview");
@@ -135,7 +130,7 @@ export default function AdminWorkspace() {
       setIsListLoading(true);
       setRetry((count) => count + 1);
     } catch (requestError) {
-      setActionError(requestError.message || "Foydalanuvchi rolini yangilab bo‘lmadi.");
+      setActionError(requestError.message || t("admin.roleUpdateFailed"));
     } finally {
       setUpdatingRecordId("");
     }
@@ -155,20 +150,20 @@ export default function AdminWorkspace() {
       setIsListLoading(true);
       setRetry((count) => count + 1);
     } catch (requestError) {
-      setActionError(requestError.message || "Kurs holatini yangilab bo‘lmadi.");
+      setActionError(requestError.message || t("admin.courseUpdateFailed"));
     } finally {
       setUpdatingRecordId("");
     }
   }
 
   const statCards = stats ? [
-    { label: "Jami foydalanuvchilar", value: stats.totalUsers },
-    { label: "Talabalar", value: stats.totalStudents },
-    { label: "O‘qituvchilar", value: stats.totalTeachers },
-    { label: "Jami kurslar", value: stats.totalCourses },
-    { label: "Nashr qilingan", value: stats.publishedCourses },
-    { label: "Qoralamalar", value: stats.draftCourses },
-    { label: "Yozilishlar", value: stats.totalEnrollments },
+    { label: t("admin.totalUsers"), value: stats.totalUsers },
+    { label: t("teacher.students"), value: stats.totalStudents },
+    { label: t("admin.teachers"), value: stats.totalTeachers },
+    { label: t("teacher.totalCourses"), value: stats.totalCourses },
+    { label: t("teacher.published"), value: stats.publishedCourses },
+    { label: t("teacher.drafts"), value: stats.draftCourses },
+    { label: t("teacher.totalEnrollments"), value: stats.totalEnrollments },
   ] : [];
   const error = statsError || listError;
 
@@ -179,23 +174,23 @@ export default function AdminWorkspace() {
         <div className="admin-workspace-content">
           <header className="admin-workspace-heading">
             <div>
-              <span className="admin-workspace-eyebrow">ADMIN WORKSPACE</span>
-              <h1>Boshqaruv ish maydoni</h1>
-              <p>Platforma, foydalanuvchilar, o‘qituvchilar va kurslarni boshqaring.</p>
+              <span className="admin-workspace-eyebrow">{t("teacher.adminWorkspace")}</span>
+              <h1>{t("admin.title")}</h1>
+              <p>{t("admin.platformDescription")}</p>
             </div>
-            <Link className="admin-primary-link" to="/manage/courses">Kurslarni boshqarish <span aria-hidden="true">→</span></Link>
+            <Link className="admin-primary-link" to="/manage/courses">{t("admin.manageCourses")} <span aria-hidden="true">→</span></Link>
           </header>
 
           {error && (
             <div className="admin-workspace-error" role="alert">
               <span>{error}</span>
-              <button type="button" onClick={retryRequests}>Qayta urinish</button>
+              <button type="button" onClick={retryRequests}>{t("shared.retry")}</button>
             </div>
           )}
 
-          <section className="admin-stat-grid" aria-label="Platforma statistikasi">
+          <section className="admin-stat-grid" aria-label={t("admin.platformStats")}>
             {isLoading ? (
-              <p className="admin-workspace-state" role="status">Statistika yuklanmoqda...</p>
+              <p className="admin-workspace-state" role="status">{t("admin.statsLoading")}</p>
             ) : statCards.map((card) => (
               <article className="admin-stat-card" key={card.label}>
                 <span>{card.label}</span>
@@ -204,7 +199,7 @@ export default function AdminWorkspace() {
             ))}
           </section>
 
-          <nav className="admin-workspace-tabs" aria-label="Administrator bo‘limlari">
+          <nav className="admin-workspace-tabs" aria-label={t("teacher.adminTitle")}>
             {tabs.map((tab) => (
               <button
                 type="button"
@@ -213,30 +208,30 @@ export default function AdminWorkspace() {
                 aria-current={activeTab === tab.id ? "page" : undefined}
                 onClick={() => chooseTab(tab.id)}
               >
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
           </nav>
 
           {activeTab === "overview" ? (
             <section className="admin-workspace-panel">
-              <h2>Administrator vositalari</h2>
-              <p>Hisoblar va o‘qituvchilar ro‘yxatini ko‘ring, kurslarni tekshiring yoki kurslarni boshqarish oynasida tahrirlang.</p>
+              <h2>{t("admin.tools")}</h2>
+              <p>{t("admin.toolsDescription")}</p>
               <div className="admin-quick-links">
-                <button type="button" onClick={() => chooseTab("users")}>Foydalanuvchilar ro‘yxati <span aria-hidden="true">→</span></button>
-                <button type="button" onClick={() => chooseTab("teachers")}>O‘qituvchilar ro‘yxati <span aria-hidden="true">→</span></button>
-                <button type="button" onClick={() => chooseTab("courses")}>Kurslar nazorati <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={() => chooseTab("users")}>{t("admin.usersList")} <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={() => chooseTab("teachers")}>{t("admin.teachersList")} <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={() => chooseTab("courses")}>{t("admin.courseReview")} <span aria-hidden="true">→</span></button>
               </div>
             </section>
           ) : (
             <section className="admin-workspace-panel">
               <div className="admin-panel-heading">
                 <div>
-                  <h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2>
-                  <p>{pagination.total} ta yozuv</p>
+                  <h2>{t(tabs.find((tab) => tab.id === activeTab)?.label || "")}</h2>
+                  <p>{pagination.total} {t("admin.entries")}</p>
                 </div>
                 {activeTab === "courses" && (
-                  <Link to="/manage/courses">Kurslarni tahrirlash <span aria-hidden="true">→</span></Link>
+                  <Link to="/manage/courses">{t("admin.editCourses")} <span aria-hidden="true">→</span></Link>
                 )}
               </div>
 
@@ -245,30 +240,30 @@ export default function AdminWorkspace() {
                   type="search"
                   value={search}
                   onChange={(event) => updateSearch(event.target.value)}
-                  placeholder={activeTab === "courses" ? "Kurs nomi yoki kategoriya..." : "Ism yoki elektron pochta..."}
-                  aria-label="Ro‘yxatdan qidirish"
+                  placeholder={activeTab === "courses" ? t("admin.courseSearch") : t("admin.nameSearch")}
+                  aria-label={t("admin.searchList")}
                 />
                 {activeTab === "users" && (
                   <select
                     value={role}
                     onChange={(event) => updateFilter(setRole, event.target.value)}
-                    aria-label="Rol bo‘yicha filtrlash"
+                    aria-label={t("admin.filterRole")}
                   >
-                    <option value="all">Barcha rollar</option>
-                    <option value="student">Talabalar</option>
-                    <option value="teacher">O‘qituvchilar</option>
-                    <option value="admin">Administratorlar</option>
+                    <option value="all">{t("admin.filterRoles")}</option>
+                    <option value="student">{t("teacher.students")}</option>
+                    <option value="teacher">{t("admin.teachers")}</option>
+                    <option value="admin">{t("teacher.adminTitle")}</option>
                   </select>
                 )}
                 {activeTab === "courses" && (
                   <select
                     value={status}
                     onChange={(event) => updateFilter(setStatus, event.target.value)}
-                    aria-label="Kurs holati bo‘yicha filtrlash"
+                    aria-label={t("admin.filterStatus")}
                   >
-                    <option value="all">Barcha holatlar</option>
-                    <option value="published">Nashr qilingan</option>
-                    <option value="draft">Qoralamalar</option>
+                    <option value="all">{t("admin.filterStatuses")}</option>
+                    <option value="published">{t("teacher.published")}</option>
+                    <option value="draft">{t("teacher.drafts")}</option>
                   </select>
                 )}
               </div>
@@ -276,15 +271,15 @@ export default function AdminWorkspace() {
               {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
 
               {isListLoading ? (
-                <p className="admin-workspace-state" role="status">Ro‘yxat yuklanmoqda...</p>
+                <p className="admin-workspace-state" role="status">{t("admin.listLoading")}</p>
               ) : records.length === 0 ? (
-                <p className="admin-workspace-empty">Mos yozuv topilmadi.</p>
+                <p className="admin-workspace-empty">{t("admin.noMatchingRecords")}</p>
               ) : (
                 <div className="admin-table-scroll">
                   <table className="admin-workspace-table">
                     {activeTab === "users" ? (
                       <>
-                        <thead><tr><th>Foydalanuvchi</th><th>Rol</th><th>Elektron pochta</th><th>Ro‘yxatdan o‘tgan</th></tr></thead>
+                        <thead><tr><th>{t("admin.users")}</th><th>{t("admin.filterRole")}</th><th>{t("auth.email")}</th><th>{t("admin.registered")}</th></tr></thead>
                         <tbody>{records.map((user) => (
                           <tr key={user._id}>
                             <td><strong>{user.name}</strong></td>
@@ -292,7 +287,7 @@ export default function AdminWorkspace() {
                               <select
                                 className="admin-inline-role"
                                 value={user.role === "instructor" ? "teacher" : user.role}
-                                aria-label={`${user.name} foydalanuvchi roli`}
+                                aria-label={`${user.name} ${t("admin.userRole")}`}
                                 disabled={
                                   user.role === "admin"
                                   || String(user._id) === String(currentUser?.id)
@@ -300,42 +295,42 @@ export default function AdminWorkspace() {
                                 }
                                 onChange={(event) => changeUserRole(user, event.target.value)}
                               >
-                                <option value="student">Talaba</option>
-                                <option value="teacher">O‘qituvchi</option>
-                                <option value="admin" disabled>Administrator</option>
+                                <option value="student">{t("teacher.student")}</option>
+                                <option value="teacher">{t("admin.teachers")}</option>
+                                <option value="admin" disabled>{t("teacher.adminTitle")}</option>
                               </select>
                               {updatingRecordId === `user:${user._id}` && (
-                                <small role="status">Saqlanmoqda…</small>
+                                <small role="status">{t("admin.saveInProgress")}</small>
                               )}
                             </td>
-                            <td>{user.email} <small>{user.emailVerified ? "Tasdiqlangan" : "Tasdiqlanmagan"}</small></td>
-                            <td>{formatDate(user.createdAt)}</td>
+                            <td>{user.email} <small>{user.emailVerified ? t("admin.verified") : t("admin.unverified")}</small></td>
+                            <td>{formatCourseDate(user.createdAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
                           </tr>
                         ))}</tbody>
                       </>
                     ) : activeTab === "teachers" ? (
                       <>
-                        <thead><tr><th>O‘qituvchi</th><th>Elektron pochta</th><th>Kurslar</th><th>Ro‘yxatdan o‘tgan</th></tr></thead>
+                        <thead><tr><th>{t("admin.teachers")}</th><th>{t("auth.email")}</th><th>{t("admin.courses")}</th><th>{t("admin.registered")}</th></tr></thead>
                         <tbody>{records.map((teacher) => (
                           <tr key={teacher._id}>
-                            <td><strong>{teacher.name}</strong><small>{teacher.emailVerified ? "Tasdiqlangan hisob" : "Tasdiqlanmagan hisob"}</small></td>
+                            <td><strong>{teacher.name}</strong><small>{teacher.emailVerified ? t("admin.verifiedAccount") : t("admin.unverifiedAccount")}</small></td>
                             <td>{teacher.email}</td>
                             <td>{teacher.courseCount}</td>
-                            <td>{formatDate(teacher.createdAt)}</td>
+                            <td>{formatCourseDate(teacher.createdAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
                           </tr>
                         ))}</tbody>
                       </>
                     ) : (
                       <>
-                        <thead><tr><th>Kurs</th><th>O‘qituvchi</th><th>Holat</th><th>Oxirgi yangilanish</th><th></th></tr></thead>
+                        <thead><tr><th>{t("admin.courses")}</th><th>{t("admin.teachers")}</th><th>{t("courseManagement.status")}</th><th>{t("admin.lastUpdated")}</th><th></th></tr></thead>
                         <tbody>{records.map((course) => (
                           <tr key={course._id}>
                             <td><strong>{course.title}</strong><small>{course.category}</small></td>
-                            <td>{course.teacher?.name || "O‘qituvchi ko‘rsatilmagan"}</td>
+                            <td>{course.teacher?.name || t("admin.notSpecifiedTeacher")}</td>
                             <td>
-                              <span>{course.status === "published" ? "Nashr qilingan" : "Qoralama"}</span>
+                              <span>{course.status === "published" ? t("teacher.published") : t("teacher.draft")}</span>
                             </td>
-                            <td>{formatDate(course.updatedAt)}</td>
+                            <td>{formatCourseDate(course.updatedAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
                             <td>
                               <div className="admin-course-actions">
                                 <button
@@ -347,10 +342,10 @@ export default function AdminWorkspace() {
                                   )}
                                 >
                                   {updatingRecordId === `course:${course._id}`
-                                    ? "Saqlanmoqda…"
-                                    : course.status === "published" ? "Unpublish" : "Publish"}
+                                    ? t("admin.saveInProgress")
+                                    : course.status === "published" ? t("admin.unpublish") : t("admin.publish")}
                                 </button>
-                                <Link to="/manage/courses">Boshqarish</Link>
+                                <Link to="/manage/courses">{t("admin.edit")}</Link>
                               </div>
                             </td>
                           </tr>
@@ -362,8 +357,8 @@ export default function AdminWorkspace() {
               )}
 
               {pagination.total > 0 && (
-                <nav className="admin-pagination" aria-label="Ro‘yxat sahifalari">
-                  <span>{pagination.page} / {pagination.totalPages}-sahifa</span>
+                <nav className="admin-pagination" aria-label={t("admin.pages")}>
+                  <span>{pagination.page} / {pagination.totalPages}</span>
                   <div>
                     <button
                       type="button"
@@ -373,7 +368,7 @@ export default function AdminWorkspace() {
                         setPagination((current) => ({ ...current, page: current.page - 1 }));
                       }}
                     >
-                      Oldingi
+                      {t("teacher.previous")}
                     </button>
                     <button
                       type="button"
@@ -383,7 +378,7 @@ export default function AdminWorkspace() {
                         setPagination((current) => ({ ...current, page: current.page + 1 }));
                       }}
                     >
-                      Keyingi
+                      {t("teacher.next")}
                     </button>
                   </div>
                 </nav>

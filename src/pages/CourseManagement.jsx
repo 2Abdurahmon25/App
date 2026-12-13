@@ -10,6 +10,7 @@ import {
 import Button from "../components/Button.jsx";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import {
   getCourseCoverImage,
   getCourseDifficulty,
@@ -71,13 +72,13 @@ function getFormValues(course) {
   };
 }
 
-function getInstructorName(course) {
+function getInstructorName(course, t) {
   return typeof course.teacher === "object"
-    ? course.teacher?.name || "O‘qituvchi ko‘rsatilmagan"
-    : "O‘qituvchi ko‘rsatilmagan";
+    ? course.teacher?.name || t("admin.notSpecifiedTeacher")
+    : t("admin.notSpecifiedTeacher");
 }
 
-function convertSvgToPng(file) {
+function convertSvgToPng(file, t) {
   return new Promise((resolve, reject) => {
     const imageUrl = URL.createObjectURL(file);
     const image = new Image();
@@ -85,7 +86,7 @@ function convertSvgToPng(file) {
     image.onload = () => {
       URL.revokeObjectURL(imageUrl);
       if (!image.naturalWidth || !image.naturalHeight) {
-        reject(new Error("SVG rasm o‘lchamini aniqlab bo‘lmadi."));
+        reject(new Error(t("courseManagement.svgDimensionsFailed")));
         return;
       }
 
@@ -98,7 +99,7 @@ function convertSvgToPng(file) {
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const context = canvas.getContext("2d");
       if (!context) {
-        reject(new Error("SVG rasmni qayta ishlash imkoni bo‘lmadi."));
+        reject(new Error(t("courseManagement.svgProcessFailed")));
         return;
       }
 
@@ -106,7 +107,7 @@ function convertSvgToPng(file) {
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         canvas.toBlob((blob) => {
           if (!blob) {
-            reject(new Error("SVG rasmni PNG formatiga o‘tkazib bo‘lmadi."));
+            reject(new Error(t("courseManagement.svgConvertFailed")));
             return;
           }
           resolve(new File(
@@ -116,13 +117,13 @@ function convertSvgToPng(file) {
           ));
         }, "image/png");
       } catch {
-        reject(new Error("SVG rasmni PNG formatiga o‘tkazib bo‘lmadi."));
+        reject(new Error(t("courseManagement.svgConvertFailed")));
       }
     };
 
     image.onerror = () => {
       URL.revokeObjectURL(imageUrl);
-      reject(new Error("SVG rasmni o‘qib bo‘lmadi."));
+      reject(new Error(t("courseManagement.svgReadFailed")));
     };
     image.src = imageUrl;
   });
@@ -146,6 +147,7 @@ function getDroppedImageSource(dataTransfer) {
 
 export default function CourseManagement() {
   const { user, request } = useAuth();
+  const { t } = usePreferences();
   const isAdmin = user?.role === "admin";
   const [courses, setCourses] = useState([]);
   const [instructors, setInstructors] = useState([]);
@@ -186,7 +188,7 @@ export default function CourseManagement() {
       })
       .catch((error) => {
         if (active) {
-          setLoadError(error.message || "Kurslarni yuklab bo‘lmadi.");
+          setLoadError(error.message || t("courseManagement.loadFailed"));
         }
       })
       .finally(() => {
@@ -195,7 +197,7 @@ export default function CourseManagement() {
     return () => {
       active = false;
     };
-  }, [reloadCount, request]);
+  }, [reloadCount, request, t]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;
@@ -209,13 +211,13 @@ export default function CourseManagement() {
       })
       .catch((error) => {
         if (active) {
-          setInstructorError(error.message || "O‘qituvchilar ro‘yxatini yuklab bo‘lmadi.");
+          setInstructorError(error.message || t("admin.listFailed"));
         }
       });
     return () => {
       active = false;
     };
-  }, [isAdmin, request]);
+  }, [isAdmin, request, t]);
 
   useEffect(() => () => {
     if (coverPreviewUrl.current) URL.revokeObjectURL(coverPreviewUrl.current);
@@ -273,26 +275,26 @@ export default function CourseManagement() {
     setCoverDialogError("");
     clearPendingCover();
     if (file.size > 5 * 1024 * 1024) {
-      setCoverDialogError("Muqova hajmi 5 MB dan oshmasligi kerak.");
+      setCoverDialogError(t("courseManagement.coverTooLarge"));
       setIsCoverProcessing(false);
       return;
     }
 
     try {
       const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
-      const selectedFile = isSvg ? await convertSvgToPng(file) : file;
+      const selectedFile = isSvg ? await convertSvgToPng(file, t) : file;
       if (requestId !== coverStageRequest.current) return;
 
       if (!["image/jpeg", "image/png", "image/webp"].includes(selectedFile.type)) {
         clearPendingCover();
         setCoverDialogError(
-          "Muqova JPEG, PNG, WebP yoki SVG formatida bo‘lishi kerak.",
+          t("courseManagement.invalidCoverFormat"),
         );
         return;
       }
       if (selectedFile.size > 5 * 1024 * 1024) {
         clearPendingCover();
-        setCoverDialogError("Tayyorlangan muqova hajmi 5 MB dan oshmasligi kerak.");
+        setCoverDialogError(t("courseManagement.preparedCoverTooLarge"));
         return;
       }
 
@@ -306,7 +308,7 @@ export default function CourseManagement() {
     } catch (error) {
       if (requestId === coverStageRequest.current) {
         clearPendingCover();
-        setCoverDialogError(error.message || "Rasmni qayta ishlash imkoni bo‘lmadi.");
+        setCoverDialogError(error.message || t("courseManagement.uploadImageFailed"));
       }
     } finally {
       if (requestId === coverStageRequest.current) {
@@ -324,7 +326,7 @@ export default function CourseManagement() {
     try {
       const imageUrl = new URL(source, window.location.href);
       if (imageUrl.protocol !== "https:" && imageUrl.origin !== window.location.origin) {
-        throw new Error("Faqat HTTPS manzilidagi yoki kompyuterdagi rasmlardan foydalaning.");
+        throw new Error(t("courseManagement.unsafeImageSource"));
       }
 
       const response = await fetch(imageUrl.href, {
@@ -333,17 +335,17 @@ export default function CourseManagement() {
         referrerPolicy: "no-referrer",
       });
       if (!response.ok) {
-        throw new Error("Tashlangan havoladagi rasmni yuklab bo‘lmadi.");
+        throw new Error(t("courseManagement.downloadDroppedImageFailed"));
       }
       const contentLength = Number(response.headers.get("content-length"));
       if (contentLength > 5 * 1024 * 1024) {
-        throw new Error("Muqova hajmi 5 MB dan oshmasligi kerak.");
+        throw new Error(t("courseManagement.coverTooLarge"));
       }
 
       const blob = await response.blob();
       if (requestId !== coverStageRequest.current) return;
       if (blob.size > 5 * 1024 * 1024) {
-        throw new Error("Muqova hajmi 5 MB dan oshmasligi kerak.");
+        throw new Error(t("courseManagement.coverTooLarge"));
       }
 
       const extension = imageUrl.pathname.split(".").pop()?.toLowerCase();
@@ -359,7 +361,7 @@ export default function CourseManagement() {
         ? responseType
         : fallbackTypes[extension];
       if (!mimeType?.startsWith("image/")) {
-        throw new Error("Tashlangan havola rasm fayliga tegishli emas.");
+        throw new Error(t("courseManagement.notImage"));
       }
 
       const filename = imageUrl.pathname.split("/").pop() || "course-cover";
@@ -368,8 +370,8 @@ export default function CourseManagement() {
       if (requestId === coverStageRequest.current) {
         setCoverDialogError(
           error.message === "Failed to fetch"
-            ? "Veb-sayt rasmini olishga ruxsat bermadi. Uni kompyuterga saqlab, fayl sifatida tanlang."
-            : error.message || "Tashlangan rasmni yuklab bo‘lmadi.",
+            ? t("courseManagement.websiteImageBlocked")
+            : error.message || t("courseManagement.droppedImageFailed"),
         );
         setIsCoverProcessing(false);
       }
@@ -545,16 +547,16 @@ export default function CourseManagement() {
     try {
       if (editingCourse) {
         await updateCourse(request, editingCourse._id, courseData);
-        setSuccessMessage("Kurs ma’lumotlari saqlandi.");
+        setSuccessMessage(t("courseManagement.saved"));
       } else {
         await createCourse(request, courseData);
-        setSuccessMessage("Yangi kurs yaratildi.");
+        setSuccessMessage(t("courseManagement.created"));
       }
       closeForm();
       setIsLoading(true);
       setReloadCount((count) => count + 1);
     } catch (error) {
-      setFormError(error.message || "Kursni saqlab bo‘lmadi.");
+      setFormError(error.message || t("courseManagement.saveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -567,9 +569,9 @@ export default function CourseManagement() {
       setCourses((current) => current.filter((entry) => entry._id !== course._id));
       setDeleteCandidate("");
       if (editingCourse?._id === course._id) closeForm();
-      setSuccessMessage("Kurs o‘chirildi.");
+      setSuccessMessage(t("courseManagement.deleted"));
     } catch (error) {
-      setDeleteError(error.message || "Kursni o‘chirib bo‘lmadi.");
+      setDeleteError(error.message || t("courseManagement.deleteFailed"));
     }
   }
 
@@ -583,14 +585,14 @@ export default function CourseManagement() {
       <main className="course-management-main dashboard-main">
         <header className="course-management-heading">
           <div>
-            <span className="course-management-eyebrow">O‘QITUVCHI ISH JOYI</span>
-            <h1>Kurslarni boshqarish</h1>
-            <p>Kurs mazmuni, o‘quv dasturi va nashr holatini bir joyda boshqaring.</p>
+            <span className="course-management-eyebrow">{t("courseManagement.workspace")}</span>
+            <h1>{t("courseManagement.title")}</h1>
+            <p>{t("courseManagement.curriculumDescription")}</p>
           </div>
           <div className="course-management-heading-actions">
-            <Link to="/courses">Katalogni ko‘rish <span aria-hidden="true">→</span></Link>
+            <Link to="/courses">{t("courseManagement.viewCatalog")} <span aria-hidden="true">→</span></Link>
             <Button type="button" onClick={() => startEditing()}>
-              Yangi kurs
+              {t("courseManagement.newCourse")}
             </Button>
           </div>
         </header>
@@ -608,16 +610,16 @@ export default function CourseManagement() {
             <div className="course-management-form-heading">
               <div>
                 <span className="course-management-eyebrow">
-                  {editingCourse ? "KURSNI TAHRIRLASH" : "YANGI KURS"}
+                  {editingCourse ? t("courseManagement.editCourse") : t("courseManagement.newCourse")}
                 </span>
-                <h2>{editingCourse ? editingCourse.title : "Kurs ma’lumotlari"}</h2>
+                <h2>{editingCourse ? editingCourse.title : t("courseManagement.formData")}</h2>
               </div>
               <button
                 type="button"
                 className="course-management-text-button"
                 onClick={closeForm}
               >
-                Bekor qilish
+                {t("courseManagement.cancel")}
               </button>
             </div>
 
@@ -625,7 +627,7 @@ export default function CourseManagement() {
 
             <div className="course-management-form-grid">
               <label className="course-management-field">
-                <span>Kurs nomi</span>
+                <span>{t("courseManagement.titleField")}</span>
                 <input
                   required
                   maxLength={120}
@@ -635,14 +637,14 @@ export default function CourseManagement() {
               </label>
 
               <label className="course-management-field">
-                <span>Toifa</span>
+                <span>{t("courseManagement.categoryField")}</span>
                 <input
                   required
                   maxLength={60}
                   list="course-theme-options"
                   value={form.category}
                   onChange={(event) => updateForm("category", event.target.value)}
-                  placeholder="Masalan: Dasturlash"
+                  placeholder={t("courseManagement.categoryPlaceholder")}
                 />
                 <datalist id="course-theme-options">
                   {[...new Set([
@@ -657,39 +659,39 @@ export default function CourseManagement() {
               </label>
 
               <label className="course-management-field">
-                <span>Daraja</span>
+                <span>{t("courseManagement.difficulty")}</span>
                 <select
                   required
                   value={form.difficulty}
                   onChange={(event) => updateForm("difficulty", event.target.value)}
                 >
-                  <option value="" disabled>Darajani tanlang</option>
-                  <option value="beginner">Boshlang‘ich</option>
-                  <option value="intermediate">O‘rta</option>
-                  <option value="advanced">Yuqori</option>
+                  <option value="" disabled>{t("courseManagement.chooseDifficulty")}</option>
+                  <option value="beginner">{t("course.difficulty.beginner")}</option>
+                  <option value="intermediate">{t("course.difficulty.intermediate")}</option>
+                  <option value="advanced">{t("course.difficulty.advanced")}</option>
                 </select>
               </label>
 
               <label className="course-management-field">
-                <span>Nashr holati</span>
+                <span>{t("courseManagement.publishStatus")}</span>
                 <select
                   value={form.status}
                   onChange={(event) => updateForm("status", event.target.value)}
                 >
-                  <option value="draft">Qoralama</option>
-                  <option value="published">Nashr qilingan</option>
+                  <option value="draft">{t("courseManagement.draft")}</option>
+                  <option value="published">{t("courseManagement.published")}</option>
                 </select>
               </label>
 
               {isAdmin && (
                 <label className="course-management-field course-management-wide">
-                  <span>Kurs o‘qituvchisi</span>
+                  <span>{t("courseManagement.instructor")}</span>
                   <select
                     required
                     value={form.instructorId}
                     onChange={(event) => updateForm("instructorId", event.target.value)}
                   >
-                    <option value="" disabled>O‘qituvchini tanlang</option>
+                    <option value="" disabled>{t("courseManagement.chooseInstructor")}</option>
                     {instructors.map((instructor) => (
                       <option key={instructor._id} value={instructor._id}>
                         {instructor.name}
@@ -700,7 +702,7 @@ export default function CourseManagement() {
               )}
 
               <label className="course-management-field course-management-wide">
-                <span>Qisqacha tavsif</span>
+                <span>{t("courseManagement.shortDescription")}</span>
                 <textarea
                   required
                   maxLength={5000}
@@ -711,10 +713,10 @@ export default function CourseManagement() {
               </label>
 
               <div className="course-management-field course-management-wide">
-                <span>Muqova rasmi</span>
+                <span>{t("courseManagement.coverImage")}</span>
                 <div className="course-management-cover-control">
                   {previewImage && (
-                    <img src={previewImage} alt="Kurs muqovasi ko‘rinishi" />
+                    <img src={previewImage} alt={t("courseManagement.coverAlt")} />
                   )}
                   <div className="course-management-cover-actions">
                     <button
@@ -722,9 +724,9 @@ export default function CourseManagement() {
                       className="course-management-text-button"
                       onClick={openCoverDialog}
                     >
-                      {previewImage ? "Rasmni o‘zgartirish" : "Rasm tanlash"}
+                      {previewImage ? t("courseManagement.changeImage") : t("courseManagement.chooseImage")}
                     </button>
-                    <small>JPEG, PNG, WebP yoki SVG; eng ko‘pi 5 MB.</small>
+                    <small>{t("courseManagement.coverHint")}</small>
                   </div>
                 </div>
               </div>
@@ -744,14 +746,14 @@ export default function CourseManagement() {
                 >
                   <div className="course-management-cover-dialog-heading">
                     <div>
-                      <span className="course-management-eyebrow">KURS MUQOVASI</span>
-                      <h3 id="course-cover-dialog-title">Rasm yuklash</h3>
+                      <span className="course-management-eyebrow">{t("courseManagement.coverImage")}</span>
+                      <h3 id="course-cover-dialog-title">{t("courseManagement.uploadImage")}</h3>
                     </div>
                     <button
                       type="button"
                       className="course-management-text-button"
                       onClick={closeCoverDialog}
-                      aria-label="Oynani yopish"
+                      aria-label={t("courseManagement.close")}
                     >
                       Yopish
                     </button>
@@ -783,19 +785,19 @@ export default function CourseManagement() {
                         if (imageSource) {
                           stageDroppedImageSource(imageSource);
                         } else {
-                          setCoverDialogError(
-                            "Rasm faylini yoki veb-sahifadagi rasmni tashlang. Yoki kompyuterdan tanlang.",
-                          );
+                          setCoverDialogError(t("courseManagement.dropImageError"));
                         }
                       }
                     }}
                   >
                     {pendingCoverPreview ? (
-                      <img src={pendingCoverPreview} alt="Tanlangan muqova rasmi" />
+                      <img src={pendingCoverPreview} alt={t("courseManagement.selectedCoverAlt")} />
                     ) : (
-                      <p>{isCoverProcessing ? "Rasm tayyorlanmoqda…" : "Rasmni shu yerga tashlang"}</p>
+                      <p>{isCoverProcessing
+                        ? t("courseManagement.loadingImage")
+                        : t("courseManagement.dropImage")}</p>
                     )}
-                    <span>yoki</span>
+                    <span>{t("courseManagement.or")}</span>
                     <input
                       ref={coverPickerRef}
                       className="course-management-file-input"
@@ -812,9 +814,9 @@ export default function CourseManagement() {
                       onClick={() => coverPickerRef.current?.click()}
                       disabled={isCoverProcessing}
                     >
-                      Kompyuterdan rasm tanlash
+                      {t("courseManagement.chooseFromComputer")}
                     </button>
-                    <small>JPEG, PNG, WebP yoki SVG; eng ko‘pi 5 MB.</small>
+                    <small>{t("courseManagement.coverHint")}</small>
                   </div>
 
                   {coverDialogError && (
@@ -829,14 +831,14 @@ export default function CourseManagement() {
                       className="course-management-text-button"
                       onClick={closeCoverDialog}
                     >
-                      Bekor qilish
+                      {t("courseManagement.cancel")}
                     </button>
                     <Button
                       type="button"
                       disabled={!pendingCoverFile || isCoverProcessing}
                       onClick={applyPendingCover}
                     >
-                      Rasmni qo‘llash
+                      {t("courseManagement.applyImage")}
                     </Button>
                   </div>
                 </dialog>
@@ -845,21 +847,21 @@ export default function CourseManagement() {
               <section className="course-management-curriculum course-management-wide">
                 <div className="course-management-section-heading">
                   <div>
-                    <span className="course-management-eyebrow">KURS TUZILMASI</span>
-                    <h3>Modullar va darslar</h3>
+                    <span className="course-management-eyebrow">{t("courseManagement.curriculum")}</span>
+                    <h3>{t("courseManagement.modulesLessons")}</h3>
                   </div>
-                  <button type="button" onClick={addModule}>+ Modul qo‘shish</button>
+                  <button type="button" onClick={addModule}>{t("courseManagement.addModule")}</button>
                 </div>
 
                 {form.curriculum.length === 0 && (
                   <p className="course-management-hint">
-                    Kurs rejasini qo‘shish ixtiyoriy. Modul qo‘shib, ichiga darslarni kiriting.
+                    {t("courseManagement.optionalCurriculum")}
                   </p>
                 )}
 
                 {form.curriculum.map((module, moduleIndex) => (
                   <fieldset className="course-management-module" key={module._id || `module-${moduleIndex}`}>
-                    <legend>Modul {moduleIndex + 1}</legend>
+                    <legend>{t("courseManagement.module")} {moduleIndex + 1}</legend>
                     <div className="course-management-module-heading">
                       <div className="course-management-order-actions">
                         <button
@@ -868,7 +870,7 @@ export default function CourseManagement() {
                           disabled={isSaving || moduleIndex === 0}
                           onClick={() => moveModule(moduleIndex, -1)}
                         >
-                          Yuqoriga
+                          {t("courseManagement.up")}
                         </button>
                         <button
                           type="button"
@@ -876,7 +878,7 @@ export default function CourseManagement() {
                           disabled={isSaving || moduleIndex === form.curriculum.length - 1}
                           onClick={() => moveModule(moduleIndex, 1)}
                         >
-                          Pastga
+                          {t("courseManagement.down")}
                         </button>
                       </div>
                       <button
@@ -885,11 +887,11 @@ export default function CourseManagement() {
                         disabled={isSaving}
                         onClick={() => removeModule(moduleIndex)}
                       >
-                        Modulni olib tashlash
+                        {t("courseManagement.removeModule")}
                       </button>
                     </div>
                     <label className="course-management-field">
-                      <span>Modul nomi</span>
+                      <span>{t("courseManagement.moduleName")}</span>
                       <input
                         required
                         maxLength={120}
@@ -898,7 +900,7 @@ export default function CourseManagement() {
                       />
                     </label>
                     <label className="course-management-field">
-                      <span>Modul tavsifi</span>
+                      <span>{t("courseManagement.moduleDescription")}</span>
                       <textarea
                         rows={2}
                         maxLength={1200}
@@ -910,7 +912,7 @@ export default function CourseManagement() {
                     {module.lessons.map((lesson, lessonIndex) => (
                       <div className="course-management-lesson" key={lesson._id || `lesson-${moduleIndex}-${lessonIndex}`}>
                         <div className="course-management-lesson-heading">
-                          <strong>Dars {lessonIndex + 1}</strong>
+                          <strong>{t("courseManagement.lesson")} {lessonIndex + 1}</strong>
                           <div className="course-management-order-actions">
                             <button
                               type="button"
@@ -918,7 +920,7 @@ export default function CourseManagement() {
                               disabled={isSaving || lessonIndex === 0}
                               onClick={() => moveLesson(moduleIndex, lessonIndex, -1)}
                             >
-                              Yuqoriga
+                              {t("courseManagement.up")}
                             </button>
                             <button
                               type="button"
@@ -926,7 +928,7 @@ export default function CourseManagement() {
                               disabled={isSaving || lessonIndex === module.lessons.length - 1}
                               onClick={() => moveLesson(moduleIndex, lessonIndex, 1)}
                             >
-                              Pastga
+                              {t("courseManagement.down")}
                             </button>
                           </div>
                           <button
@@ -935,11 +937,11 @@ export default function CourseManagement() {
                             disabled={isSaving}
                             onClick={() => removeLesson(moduleIndex, lessonIndex)}
                           >
-                            Olib tashlash
+                            {t("courseManagement.removeLesson")}
                           </button>
                         </div>
                         <label className="course-management-field">
-                          <span>Dars nomi</span>
+                          <span>{t("courseManagement.lessonName")}</span>
                           <input
                             required
                             maxLength={160}
@@ -953,7 +955,7 @@ export default function CourseManagement() {
                           />
                         </label>
                         <label className="course-management-field">
-                          <span>Dars tavsifi</span>
+                          <span>{t("courseManagement.lessonDescription")}</span>
                           <textarea
                             rows={2}
                             maxLength={1200}
@@ -967,7 +969,7 @@ export default function CourseManagement() {
                           />
                         </label>
                         <label className="course-management-field">
-                          <span>Dars davomiyligi (daqiqada)</span>
+                          <span>{t("courseManagement.lessonDuration")}</span>
                           <input
                             type="number"
                             min="1"
@@ -989,7 +991,7 @@ export default function CourseManagement() {
                       className="course-management-add-lesson"
                       onClick={() => addLesson(moduleIndex)}
                     >
-                      + Dars qo‘shish
+                      {t("courseManagement.addLesson")}
                     </button>
                   </fieldset>
                 ))}
@@ -998,9 +1000,13 @@ export default function CourseManagement() {
 
             <div className="course-management-form-actions">
               <Button type="submit" disabled={isSaving || (isAdmin && Boolean(instructorError))}>
-                {isSaving ? "Saqlanmoqda…" : editingCourse ? "O‘zgarishlarni saqlash" : "Kurs yaratish"}
+                {isSaving
+                  ? t("courseManagement.saving")
+                  : editingCourse
+                    ? t("courseManagement.saveChanges")
+                    : t("courseManagement.createCourse")}
               </Button>
-              <span>Rasm ixtiyoriy. Yangi kurslar qoralama holatida boshlanadi.</span>
+              <span>{t("courseManagement.draftHint")}</span>
             </div>
           </form>
         )}
@@ -1008,24 +1014,24 @@ export default function CourseManagement() {
         <section className="course-management-list" aria-labelledby="managed-courses-title">
           <div className="course-management-list-heading">
             <div>
-              <span className="course-management-eyebrow">KURSLAR</span>
-              <h2 id="managed-courses-title">Siz boshqaradigan kurslar</h2>
+              <span className="course-management-eyebrow">{t("courseManagement.courses")}</span>
+              <h2 id="managed-courses-title">{t("courseManagement.managedCourses")}</h2>
             </div>
-            {!isLoading && !loadError && <span>{courses.length} ta kurs</span>}
+            {!isLoading && !loadError && <span>{courses.length} {t("courseManagement.courseCount")}</span>}
           </div>
 
-          {isLoading && <p className="course-management-state" role="status">Kurslar yuklanmoqda…</p>}
+          {isLoading && <p className="course-management-state" role="status">{t("courseManagement.loading")}</p>}
           {!isLoading && loadError && (
             <div className="course-management-state course-management-state-error" role="alert">
               <p>{loadError}</p>
-              <button type="button" onClick={retryCourses}>Qayta urinish</button>
+              <button type="button" onClick={retryCourses}>{t("catalog.retry")}</button>
             </div>
           )}
           {!isLoading && !loadError && courses.length === 0 && (
             <div className="course-management-empty">
-              <h3>Hozircha kurslar yo‘q</h3>
-              <p>Birinchi kursingizni yarating va o‘quv rejasini shakllantiring.</p>
-              <Button type="button" onClick={() => startEditing()}>Kurs yaratish</Button>
+              <h3>{t("courseManagement.noCoursesTitle")}</h3>
+              <p>{t("courseManagement.noCoursesText")}</p>
+              <Button type="button" onClick={() => startEditing()}>{t("courseManagement.createCourse")}</Button>
             </div>
           )}
 
@@ -1034,20 +1040,22 @@ export default function CourseManagement() {
               {courses.map((course) => {
                 const lessonCount = getCourseLessonCount(course);
                 const isDeleting = deleteCandidate === course._id;
-                const instructorName = getInstructorName(course);
+                const instructorName = getInstructorName(course, t);
                 const firstModuleTitle = course.curriculum?.[0]?.title || course.title;
                 return (
                   <article className="course-management-card" key={course._id}>
                     <div className="course-management-card-image">
                       <img src={getCourseCoverImage(course)} alt="" loading="lazy" />
                       <span className={`course-management-status is-${course.status || "published"}`}>
-                        {course.status === "draft" ? "Qoralama" : "Nashr qilingan"}
+                        {course.status === "draft"
+                          ? t("courseManagement.draft")
+                          : t("courseManagement.published")}
                       </span>
                     </div>
                     <div className="course-management-card-content">
                       <div className="course-management-card-meta">
-                        <span>{getLocalizedCourseCategory(course)}</span>
-                        {getCourseDifficulty(course) && <span>{getCourseDifficulty(course)}</span>}
+                        <span>{getLocalizedCourseCategory(course, t)}</span>
+                        {getCourseDifficulty(course, t) && <span>{getCourseDifficulty(course, t)}</span>}
                       </div>
                       <h3>{course.title}</h3>
                       <p className="course-management-instructor">
@@ -1069,14 +1077,16 @@ export default function CourseManagement() {
                             <circle cx="8" cy="8" r="5.75" />
                             <path d="M8 4.5v3.75l2.5 1.5" />
                           </svg>
-                          {lessonCount == null ? "Darslar ko‘rsatilmagan" : `${lessonCount} ta dars`}
+                          {lessonCount == null
+                            ? t("courseManagement.noLessons")
+                            : `${lessonCount} ${t("courseManagement.lessonCount")}`}
                         </span>
-                        {getCourseDifficulty(course) && (
+                        {getCourseDifficulty(course, t) && (
                           <span>
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                               <path d="M2.5 13.25V9.5h2.25v3.75zM6.875 13.25V6.25h2.25v7zM11.25 13.25V2.75h2.25v10.5z" />
                             </svg>
-                            {getCourseDifficulty(course)} daraja
+                            {getCourseDifficulty(course, t)} {t("courseManagement.level")}
                           </span>
                         )}
                       </div>
@@ -1085,9 +1095,9 @@ export default function CourseManagement() {
                       )}
                       {isDeleting ? (
                         <div className="course-management-delete-confirm">
-                          <span>Kursni butunlay o‘chirilsinmi?</span>
-                          <button type="button" onClick={() => handleDelete(course)}>Ha, o‘chirish</button>
-                          <button type="button" onClick={() => setDeleteCandidate("")}>Bekor</button>
+                          <span>{t("courseManagement.deleteConfirm")}</span>
+                          <button type="button" onClick={() => handleDelete(course)}>{t("courseManagement.confirmDelete")}</button>
+                          <button type="button" onClick={() => setDeleteCandidate("")}>{t("courseManagement.cancel")}</button>
                         </div>
                       ) : (
                         <div className="course-management-card-actions">
@@ -1095,7 +1105,7 @@ export default function CourseManagement() {
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                               <path d="m10.75 2.25 3 3-8.5 8.5-3.5.75.75-3.5zM9.25 3.75l3 3M2.5 14h11" />
                             </svg>
-                            Tahrirlash
+                            {t("courseManagement.edit")}
                           </button>
                           <button
                             type="button"
@@ -1108,16 +1118,16 @@ export default function CourseManagement() {
                             <svg viewBox="0 0 16 16" aria-hidden="true">
                               <path d="M2.75 4.25h10.5M6 4.25V2.5h4v1.75m-6.25 0 .5 9.25h6.5l.5-9.25M6.5 6.5v4.75m3-4.75v4.75" />
                             </svg>
-                            O‘chirish
+                            {t("courseManagement.delete")}
                           </button>
                           <details className="course-management-card-menu">
-                            <summary aria-label={`${course.title} kursi uchun qo‘shimcha amallar`}>
+                            <summary aria-label={`${course.title} ${t("courseManagement.moreActions")}`}>
                               <span aria-hidden="true">…</span>
                             </summary>
                             <div>
                               {course.status !== "draft" ? (
                                 <Link to={`/courses/${encodeURIComponent(course._id)}`}>
-                                  Kursni ko‘rish
+                                  {t("courseManagement.view")}
                                 </Link>
                               ) : (
                                 <span>Qoralama nashr qilinmagan</span>

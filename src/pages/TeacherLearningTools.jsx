@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import { getManagedCourses } from "../api/courses.js";
 import {
   deleteAnnouncement,
@@ -27,8 +28,6 @@ const emptyQuiz = {
     type:"single",
     options:[{text:""},{text:""}],
     correctAnswerIndex:0,
-    correctAnswerIndexes:[0],
-    correctBooleanAnswer:true,
     explanation:"",
     points:1,
   }],
@@ -36,6 +35,7 @@ const emptyQuiz = {
 
 export default function TeacherLearningTools() {
   const { request } = useAuth();
+  const { t } = usePreferences();
   const [courses,setCourses]=useState([]);
   const [courseId,setCourseId]=useState("");
   const [tab,setTab]=useState("lessons");
@@ -110,7 +110,7 @@ export default function TeacherLearningTools() {
       await updateLesson(request,courseId,lesson._id,{
         title:lesson.title,
         description:lesson.description||"",
-        durationMinutes:lesson.durationMinutes,
+        durationMinutes:lesson.durationMinutes ?? null,
         learningObjectives:lesson.learningObjectives||[],
         content:lesson.content||"",
         videoUrl:lesson.videoUrl||"",
@@ -119,12 +119,26 @@ export default function TeacherLearningTools() {
         resources:lesson.resources||[],
         status:lesson.status||"draft",
       });
-      setMessage("Dars ma’lumotlari saqlandi.");
+      setMessage(t("learningTools.lessonSaved"));
     } catch(requestError) { setError(requestError.message); }
   }
 
   function updateQuestion(index,field,value) {
     setQuiz((current)=>({...current,questions:current.questions.map((item,itemIndex)=>itemIndex===index?{...item,[field]:value}:item)}));
+  }
+
+  function updateQuestionType(index,type) {
+    setQuiz((current)=>({...current,questions:current.questions.map((item,itemIndex)=>{
+      if(itemIndex!==index)return item;
+      const question={...item,type};
+      delete question.correctAnswerIndex;
+      delete question.correctAnswerIndexes;
+      delete question.correctBooleanAnswer;
+      if(type==="multiple")question.correctAnswerIndexes=[0];
+      else if(type==="boolean")question.correctBooleanAnswer=true;
+      else question.correctAnswerIndex=0;
+      return question;
+    })}));
   }
 
   function updateOption(questionIndex,optionIndex,value) {
@@ -146,7 +160,7 @@ export default function TeacherLearningTools() {
   }
 
   function addQuestion() {
-    setQuiz((current)=>({...current,questions:[...current.questions,{text:"",type:"single",options:[{text:""},{text:""}],correctAnswerIndex:0,correctAnswerIndexes:[0],correctBooleanAnswer:true,explanation:"",points:1}]}));
+    setQuiz((current)=>({...current,questions:[...current.questions,{text:"",type:"single",options:[{text:""},{text:""}],correctAnswerIndex:0,explanation:"",points:1}]}));
   }
 
   function editQuiz(item) {
@@ -160,16 +174,26 @@ export default function TeacherLearningTools() {
       allowRetry:item.allowRetry!==false,
       status:item.status||"draft",
       lesson:item.lesson||"",
-      questions:(item.questions||[]).map((question)=>({
-        text:question.text||"",
-        type:question.type||"single",
-        options:(question.options||[]).map((option)=>({text:option.text||""})),
-        correctAnswerIndex:question.correctAnswerIndex,
-        correctAnswerIndexes:(question.options||[]).map((option,index)=>option.isCorrect?index:null).filter((value)=>value!==null),
-        correctBooleanAnswer:question.correctBooleanAnswer,
-        explanation:question.explanation||"",
-        points:question.points||1,
-      })),
+      questions:(item.questions||[]).map((question)=>{
+        const type=question.type||"single";
+        const normalizedQuestion={
+          text:question.text||"",
+          type,
+          options:(question.options||[]).map((option)=>({text:option.text||""})),
+          correctAnswerIndex:question.correctAnswerIndex,
+          correctAnswerIndexes:(question.options||[]).map((option,index)=>option.isCorrect?index:null).filter((value)=>value!==null),
+          correctBooleanAnswer:question.correctBooleanAnswer,
+          explanation:question.explanation||"",
+          points:question.points||1,
+        };
+        const {correctAnswerIndex,correctAnswerIndexes,correctBooleanAnswer,...fields}=normalizedQuestion;
+        return {
+          ...fields,
+          ...(type==="multiple"?{correctAnswerIndexes}:{}),
+          ...(type==="boolean"?{correctBooleanAnswer}:{}),
+          ...(type==="single"?{correctAnswerIndex}:{}),
+        };
+      }),
     });
   }
 
@@ -178,21 +202,30 @@ export default function TeacherLearningTools() {
     try {
       await saveManagedQuiz(request,courseId,editingQuizId,{
         ...quiz,
+        questions:quiz.questions.map((question)=>{
+          const {correctAnswerIndex,correctAnswerIndexes,correctBooleanAnswer,...fields}=question;
+          return {
+            ...fields,
+            ...(question.type==="multiple"?{correctAnswerIndexes}:{}),
+            ...(question.type==="boolean"?{correctBooleanAnswer}:{}),
+            ...(question.type==="single"?{correctAnswerIndex}:{}),
+          };
+        }),
         timeLimitMinutes:quiz.timeLimitMinutes?Number(quiz.timeLimitMinutes):null,
         passingScore:Number(quiz.passingScore),
         maxAttempts:Number(quiz.maxAttempts),
       });
-      setMessage(editingQuizId?"Quiz yangilandi.":"Quiz yaratildi.");
+      setMessage(editingQuizId?t("learningTools.quizUpdated"):t("learningTools.quizCreated"));
       setEditingQuizId(""); setQuiz(emptyQuiz);
       await loadCourseData(courseId);
     } catch(requestError) { setError(requestError.message); }
   }
 
   async function removeQuiz(id) {
-    if(!window.confirm("Bu quizni va uning urinishlarini o‘chirishni xohlaysizmi?"))return;
+    if(!window.confirm(t("learningTools.deleteQuizConfirm")))return;
     try {
       await deleteManagedQuiz(request,courseId,id);
-      setMessage("Quiz o‘chirildi.");
+      setMessage(t("learningTools.quizDeleted"));
       await loadCourseData(courseId);
     } catch(requestError) { setError(requestError.message); }
   }
@@ -201,18 +234,18 @@ export default function TeacherLearningTools() {
     event.preventDefault();
     try {
       await saveAnnouncement(request,courseId,editingAnnouncementId,announcement);
-      setMessage(editingAnnouncementId?"E’lon yangilandi.":"E’lon yaratildi.");
+      setMessage(editingAnnouncementId?t("learningTools.announcementUpdated"):t("learningTools.announcementCreated"));
       setEditingAnnouncementId(""); setAnnouncement({title:"",message:"",pinned:false});
       await loadCourseData(courseId);
     } catch(requestError) { setError(requestError.message); }
   }
 
   async function removeAnnouncement(id) {
-    if(!window.confirm("Bu e’lonni o‘chirishni xohlaysizmi?"))return;
+    if(!window.confirm(t("learningTools.deleteAnnouncementConfirm")))return;
     try {
       await deleteAnnouncement(request,courseId,id);
       await loadCourseData(courseId);
-      setMessage("E’lon o‘chirildi.");
+      setMessage(t("learningTools.announcementDeleted"));
     } catch(requestError) { setError(requestError.message); }
   }
 
@@ -223,28 +256,28 @@ export default function TeacherLearningTools() {
     <div className="learning-tools-page">
       <DashboardSidebar activeItem="learning-tools"/>
       <main className="learning-tools-main">
-        <header className="learning-tools-heading"><div><span>O‘QITUVCHI ISH JOYI</span><h1>O‘quv mazmuni</h1><p>Quiz, darslar va kurs e’lonlarini boshqaring.</p></div>
-          <label>Kurs<select value={courseId} onChange={chooseCourse}><option value="" disabled>Kursni tanlang</option>{courses.map((item)=><option key={item._id} value={item._id}>{item.title}</option>)}</select></label>
+        <header className="learning-tools-heading"><div><span>{t("learningTools.workspace")}</span><h1>{t("learningTools.title")}</h1><p>{t("learningTools.description")}</p></div>
+          <label>{t("learningTools.course")}<select value={courseId} onChange={chooseCourse}><option value="" disabled>{t("learningTools.chooseCourse")}</option>{courses.map((item)=><option key={item._id} value={item._id}>{item.title}</option>)}</select></label>
         </header>
-        {status==="loading"&&<p>Yuklanmoqda…</p>}
+        {status==="loading"&&<p>{t("shared.loading")}</p>}
         {error&&<p className="learning-tools-error" role="alert">{error}</p>}
         {message&&<p className="learning-tools-success" role="status">{message}</p>}
         {status==="ready"&&courses.length>0&&<>
-          <nav className="learning-tools-tabs" aria-label="Mazmun bo‘limlari">{["lessons","quizzes","announcements"].map((item)=><button type="button" key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{item==="lessons"?"Darslar":item==="quizzes"?"Quizlar":"E’lonlar"}</button>)}</nav>
+          <nav className="learning-tools-tabs" aria-label={t("learningTools.title")}>{["lessons","quizzes","announcements"].map((item)=><button type="button" key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{t(`learningTools.${item}`)}</button>)}</nav>
 
-          {tab==="lessons"&&<section className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>DARS TAHRIRI</span><h2>O‘quv materiali</h2></div><select aria-label="Darsni tanlash" onChange={selectLesson} defaultValue=""><option value="" disabled>Darsni tanlang</option>{lessonOptions.map(({item,moduleIndex,lessonIndex,label})=><option key={item._id||`${moduleIndex}:${lessonIndex}`} value={`${moduleIndex}:${lessonIndex}`}>{label}</option>)}</select></div>
-            {lesson?<form onSubmit={saveLesson} className="lesson-editor"><label>Sarlavha<input required value={lesson.title||""} onChange={(event)=>setLesson({...lesson,title:event.target.value})}/></label><label>Tavsif<textarea rows={3} value={lesson.description||""} onChange={(event)=>setLesson({...lesson,description:event.target.value})}/></label><label>Kontent<textarea rows={12} value={lesson.content||""} onChange={(event)=>setLesson({...lesson,content:event.target.value})}/></label><label>Video URL<input type="url" value={lesson.videoUrl||""} onChange={(event)=>setLesson({...lesson,videoUrl:event.target.value})}/></label><label>Amaliyot ko‘rsatmalari<textarea rows={4} value={lesson.practiceInstructions||""} onChange={(event)=>setLesson({...lesson,practiceInstructions:event.target.value})}/></label><label>Davomiylik<input type="number" min="1" max="1440" value={lesson.durationMinutes||""} onChange={(event)=>setLesson({...lesson,durationMinutes:event.target.value?Number(event.target.value):undefined})}/></label><label>Holat<select value={lesson.status||"draft"} onChange={(event)=>setLesson({...lesson,status:event.target.value})}><option value="draft">Qoralama</option><option value="published">Nashr</option></select></label><fieldset><legend>Tashqi resurslar</legend>{(lesson.resources||[]).map((resource,index)=><div className="resource-editor" key={index}><input aria-label="Resurs nomi" placeholder="Nomi" value={resource.name||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,name:event.target.value}:item)})}/><input aria-label="Resurs URL" type="url" placeholder="https://..." value={resource.url||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,url:event.target.value}:item)})}/><button type="button" onClick={()=>setLesson({...lesson,resources:lesson.resources.filter((_,itemIndex)=>itemIndex!==index)})}>Olib tashlash</button></div>)}<button type="button" onClick={()=>setLesson({...lesson,resources:[...(lesson.resources||[]),{name:"",description:"",type:"documentation",url:""}]})}>+ Resurs qo‘shish</button></fieldset><button className="learning-tools-primary" type="submit">Darsni saqlash</button></form>:<p className="learning-tools-empty">Tahrirlash uchun darsni tanlang.</p>}
+          {tab==="lessons"&&<section className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.lessonEdit")}</span><h2>{t("learningTools.material")}</h2></div><select aria-label={t("learningTools.chooseLesson")} onChange={selectLesson} defaultValue=""><option value="" disabled>{t("learningTools.chooseLesson")}</option>{lessonOptions.map(({item,moduleIndex,lessonIndex,label})=><option key={item._id||`${moduleIndex}:${lessonIndex}`} value={`${moduleIndex}:${lessonIndex}`}>{label}</option>)}</select></div>
+            {lesson?<form onSubmit={saveLesson} className="lesson-editor"><label>{t("learningTools.titleField")}<input required value={lesson.title||""} onChange={(event)=>setLesson({...lesson,title:event.target.value})}/></label><label>{t("learningTools.descriptionField")}<textarea rows={3} value={lesson.description||""} onChange={(event)=>setLesson({...lesson,description:event.target.value})}/></label><label>{t("learningTools.content")}<textarea rows={12} value={lesson.content||""} onChange={(event)=>setLesson({...lesson,content:event.target.value})}/></label><label>{t("learningTools.videoUrl")}<input type="url" value={lesson.videoUrl||""} onChange={(event)=>setLesson({...lesson,videoUrl:event.target.value})}/></label><label>{t("learningTools.practice")}<textarea rows={4} value={lesson.practiceInstructions||""} onChange={(event)=>setLesson({...lesson,practiceInstructions:event.target.value})}/></label><label>{t("learningTools.duration")}<input type="number" min="1" max="1440" value={lesson.durationMinutes??""} onChange={(event)=>setLesson({...lesson,durationMinutes:event.target.value?Number(event.target.value):null})}/></label><label>{t("learningTools.status")}<select value={lesson.status||"draft"} onChange={(event)=>setLesson({...lesson,status:event.target.value})}><option value="draft">{t("shared.draft")}</option><option value="published">{t("shared.published")}</option></select></label><fieldset><legend>{t("learningTools.externalResources")}</legend>{(lesson.resources||[]).map((resource,index)=><div className="resource-editor" key={index}><input aria-label={t("learningTools.resourceName")} placeholder={t("learningTools.resourceName")} value={resource.name||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,name:event.target.value}:item)})}/><input aria-label="Resource URL" type="url" placeholder="https://..." value={resource.url||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,url:event.target.value}:item)})}/><button type="button" onClick={()=>setLesson({...lesson,resources:lesson.resources.filter((_,itemIndex)=>itemIndex!==index)})}>{t("shared.remove")}</button></div>)}<button type="button" onClick={()=>setLesson({...lesson,resources:[...(lesson.resources||[]),{name:"",description:"",type:"documentation",url:""}]})}>{t("learningTools.addResource")}</button></fieldset><button className="learning-tools-primary" type="submit">{t("learningTools.saveLesson")}</button></form>:<p className="learning-tools-empty">{t("learningTools.selectLesson")}</p>}
           </section>}
 
-          {tab==="quizzes"&&<section className="learning-tools-grid"><div className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>QUIZ LAR RO‘YXATI</span><h2>{editingQuizId?"Quizni tahrirlash":"Yangi quiz"}</h2></div></div><form className="quiz-editor" onSubmit={saveQuiz}><div className="quiz-meta"><label>Sarlavha<input required value={quiz.title} onChange={(event)=>setQuiz({...quiz,title:event.target.value})}/></label><label>Tavsif<textarea rows={2} value={quiz.description} onChange={(event)=>setQuiz({...quiz,description:event.target.value})}/></label><label>Dars<select value={quiz.lesson||""} onChange={(event)=>setQuiz({...quiz,lesson:event.target.value})}><option value="">Kurs umumiy</option>{lessonOptions.map(({item})=><option key={item._id} value={item._id}>{item.title}</option>)}</select></label><label>O‘tish balli %<input type="number" min="0" max="100" value={quiz.passingScore} onChange={(event)=>setQuiz({...quiz,passingScore:event.target.value})}/></label><label>Vaqt limiti (daqiqa)<input type="number" min="1" value={quiz.timeLimitMinutes} onChange={(event)=>setQuiz({...quiz,timeLimitMinutes:event.target.value})}/></label><label>Maksimal urinish<input type="number" min="1" max="100" value={quiz.maxAttempts} onChange={(event)=>setQuiz({...quiz,maxAttempts:event.target.value})}/></label><label>Holat<select value={quiz.status} onChange={(event)=>setQuiz({...quiz,status:event.target.value})}><option value="draft">Qoralama</option><option value="published">Nashr</option></select></label><label className="checkbox-label"><input type="checkbox" checked={quiz.allowRetry} onChange={(event)=>setQuiz({...quiz,allowRetry:event.target.checked})}/>Qayta urinishga ruxsat</label></div>
-              {quiz.questions.map((question,index)=><fieldset className="quiz-question-editor" key={index}><legend>Savol {index+1}</legend><label>Matn<textarea required rows={2} value={question.text} onChange={(event)=>updateQuestion(index,"text",event.target.value)}/></label><div className="question-settings"><label>Turi<select value={question.type} onChange={(event)=>updateQuestion(index,"type",event.target.value)}><option value="single">Bitta javob</option><option value="multiple">Bir nechta javob</option><option value="boolean">Rost/yolg‘on</option></select></label><label>Ball<input type="number" min="0" max="1000" value={question.points} onChange={(event)=>updateQuestion(index,"points",Number(event.target.value))}/></label></div>{question.type==="boolean"?<label><input type="checkbox" checked={question.correctBooleanAnswer} onChange={(event)=>updateQuestion(index,"correctBooleanAnswer",event.target.checked)}/>Javob rost</label>:<div className="option-list">{question.options.map((option,optionIndex)=><div key={optionIndex}><input required value={option.text} onChange={(event)=>updateOption(index,optionIndex,event.target.value)}/>{question.type==="single"?<label><input type="radio" name={`correct-${index}`} checked={question.correctAnswerIndex===optionIndex} onChange={()=>updateQuestion(index,"correctAnswerIndex",optionIndex)}/>To‘g‘ri</label>:<label><input type="checkbox" checked={(question.correctAnswerIndexes||[]).includes(optionIndex)} onChange={(event)=>{const selected=new Set(question.correctAnswerIndexes||[]);event.target.checked?selected.add(optionIndex):selected.delete(optionIndex);updateQuestion(index,"correctAnswerIndexes",[...selected]);}}/>To‘g‘ri</label>}<button type="button" onClick={()=>removeOption(index,optionIndex)} disabled={question.options.length<=2}>×</button></div>)}<button type="button" onClick={()=>addOption(index)}>+ Variant</button></div>}<label>Tushuntirish<textarea rows={2} value={question.explanation} onChange={(event)=>updateQuestion(index,"explanation",event.target.value)}/></label><button type="button" className="question-remove" onClick={()=>setQuiz({...quiz,questions:quiz.questions.filter((_,itemIndex)=>itemIndex!==index)})} disabled={quiz.questions.length===1}>Savolni olib tashlash</button></fieldset>)}
-              <div className="quiz-editor-actions"><button type="button" onClick={addQuestion}>+ Savol qo‘shish</button><button className="learning-tools-primary" type="submit">{editingQuizId?"Quizni saqlash":"Quiz yaratish"}</button>{editingQuizId&&<button type="button" onClick={()=>{setEditingQuizId("");setQuiz(emptyQuiz);}}>Bekor qilish</button>}</div></form></div>
-            <aside className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>MAVJUD QUIZLAR</span><h2>Ro‘yxat</h2></div></div>{quizzes.length===0?<p className="learning-tools-empty">Quizlar hali yo‘q.</p>:<div className="learning-tools-list">{quizzes.map((item)=><article key={item._id}><div><strong>{item.title}</strong><span>{item.status==="draft"?"Qoralama":"Nashr"} · {item.questions?.length||0} savol</span></div><button type="button" onClick={()=>editQuiz(item)}>Tahrirlash</button><button type="button" onClick={()=>removeQuiz(item._id)}>O‘chirish</button></article>)}</div>}</aside>
+          {tab==="quizzes"&&<section className="learning-tools-grid"><div className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.quizList")}</span><h2>{editingQuizId?t("learningTools.editQuiz"):t("learningTools.newQuiz")}</h2></div></div><form className="quiz-editor" onSubmit={saveQuiz}><div className="quiz-meta"><label>{t("learningTools.titleField")}<input required value={quiz.title} onChange={(event)=>setQuiz({...quiz,title:event.target.value})}/></label><label>{t("learningTools.descriptionField")}<textarea rows={2} value={quiz.description} onChange={(event)=>setQuiz({...quiz,description:event.target.value})}/></label><label>{t("learningTools.lesson")}<select value={quiz.lesson||""} onChange={(event)=>setQuiz({...quiz,lesson:event.target.value})}><option value="">{t("learningTools.courseGeneral")}</option>{lessonOptions.map(({item})=><option key={item._id} value={item._id}>{item.title}</option>)}</select></label><label>{t("learningTools.passingScore")}<input type="number" min="0" max="100" value={quiz.passingScore} onChange={(event)=>setQuiz({...quiz,passingScore:event.target.value})}/></label><label>{t("learningTools.timeLimit")}<input type="number" min="1" value={quiz.timeLimitMinutes} onChange={(event)=>setQuiz({...quiz,timeLimitMinutes:event.target.value})}/></label><label>{t("learningTools.maxAttempts")}<input type="number" min="1" max="100" value={quiz.maxAttempts} onChange={(event)=>setQuiz({...quiz,maxAttempts:event.target.value})}/></label><label>{t("learningTools.status")}<select value={quiz.status} onChange={(event)=>setQuiz({...quiz,status:event.target.value})}><option value="draft">{t("shared.draft")}</option><option value="published">{t("shared.published")}</option></select></label><label className="checkbox-label"><input type="checkbox" checked={quiz.allowRetry} onChange={(event)=>setQuiz({...quiz,allowRetry:event.target.checked})}/>{t("learningTools.allowRetry")}</label></div>
+              {quiz.questions.map((question,index)=><fieldset className="quiz-question-editor" key={index}><legend>{t("learningTools.question")} {index+1}</legend><label>{t("learningTools.content")}<textarea required rows={2} value={question.text} onChange={(event)=>updateQuestion(index,"text",event.target.value)}/></label><div className="question-settings"><label>{t("learningTools.questionType")}<select value={question.type} onChange={(event)=>updateQuestionType(index,event.target.value)}><option value="single">{t("learningTools.singleAnswer")}</option><option value="multiple">{t("learningTools.multipleAnswers")}</option><option value="boolean">{t("learningTools.boolean")}</option></select></label><label>{t("learningTools.points")}<input type="number" min="0" max="1000" value={question.points} onChange={(event)=>updateQuestion(index,"points",Number(event.target.value))}/></label></div>{question.type==="boolean"?<label><input type="checkbox" checked={question.correctBooleanAnswer} onChange={(event)=>updateQuestion(index,"correctBooleanAnswer",event.target.checked)}/>{t("learningTools.answerTrue")}</label>:<div className="option-list">{question.options.map((option,optionIndex)=><div key={optionIndex}><input required value={option.text} onChange={(event)=>updateOption(index,optionIndex,event.target.value)}/>{question.type==="single"?<label><input type="radio" name={`correct-${index}`} checked={question.correctAnswerIndex===optionIndex} onChange={()=>updateQuestion(index,"correctAnswerIndex",optionIndex)}/>{t("learningTools.correct")}</label>:<label><input type="checkbox" checked={(question.correctAnswerIndexes||[]).includes(optionIndex)} onChange={(event)=>{const selected=new Set(question.correctAnswerIndexes||[]);event.target.checked?selected.add(optionIndex):selected.delete(optionIndex);updateQuestion(index,"correctAnswerIndexes",[...selected]);}}/>{t("learningTools.correct")}</label>}<button type="button" aria-label={t("shared.remove")} onClick={()=>removeOption(index,optionIndex)} disabled={question.options.length<=2}>×</button></div>)}<button type="button" onClick={()=>addOption(index)}>{t("learningTools.addOption")}</button></div>}<label>{t("learningTools.explanation")}<textarea rows={2} value={question.explanation} onChange={(event)=>updateQuestion(index,"explanation",event.target.value)}/></label><button type="button" className="question-remove" onClick={()=>setQuiz({...quiz,questions:quiz.questions.filter((_,itemIndex)=>itemIndex!==index)})} disabled={quiz.questions.length===1}>{t("learningTools.removeQuestion")}</button></fieldset>)}
+              <div className="quiz-editor-actions"><button type="button" onClick={addQuestion}>{t("learningTools.addQuestion")}</button><button className="learning-tools-primary" type="submit">{editingQuizId?t("learningTools.saveQuiz"):t("learningTools.createQuiz")}</button>{editingQuizId&&<button type="button" onClick={()=>{setEditingQuizId("");setQuiz(emptyQuiz);}}>{t("shared.cancel")}</button>}</div></form></div>
+            <aside className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.existingQuizzes")}</span><h2>{t("learningTools.quizzes")}</h2></div></div>{quizzes.length===0?<p className="learning-tools-empty">{t("learningTools.noQuizzes")}</p>:<div className="learning-tools-list">{quizzes.map((item)=><article key={item._id}><div><strong>{item.title}</strong><span>{item.status==="draft"?t("shared.draft"):t("shared.published")} · {item.questions?.length||0} {t("learningTools.question")}</span></div><button type="button" onClick={()=>editQuiz(item)}>{t("learningTools.edit")}</button><button type="button" onClick={()=>removeQuiz(item._id)}>{t("learning.delete")}</button></article>)}</div>}</aside>
           </section>}
 
-          {tab==="announcements"&&<section className="learning-tools-grid"><div className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>E’LON TUZISH</span><h2>{editingAnnouncementId?"E’lonni tahrirlash":"Yangi e’lon"}</h2></div></div><form className="announcement-editor" onSubmit={saveCourseAnnouncement}><label>Sarlavha<input required value={announcement.title} onChange={(event)=>setAnnouncement({...announcement,title:event.target.value})}/></label><label>Xabar<textarea required rows={8} value={announcement.message} onChange={(event)=>setAnnouncement({...announcement,message:event.target.value})}/></label><label className="checkbox-label"><input type="checkbox" checked={announcement.pinned} onChange={(event)=>setAnnouncement({...announcement,pinned:event.target.checked})}/>E’lonni mahkamlash</label><button className="learning-tools-primary" type="submit">{editingAnnouncementId?"Saqlash":"E’lon yaratish"}</button>{editingAnnouncementId&&<button type="button" onClick={()=>{setEditingAnnouncementId("");setAnnouncement({title:"",message:"",pinned:false});}}>Bekor qilish</button>}</form></div><aside className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>CHIQISH</span><h2>E’lonlar</h2></div></div>{announcements.length===0?<p className="learning-tools-empty">E’lonlar yo‘q.</p>:<div className="learning-tools-list">{announcements.map((item)=><article key={item._id}><div>{item.pinned&&<span>Mahkamlangan</span>}<strong>{item.title}</strong><p>{item.message}</p></div><button type="button" onClick={()=>{setEditingAnnouncementId(item._id);setAnnouncement({title:item.title,message:item.message,pinned:item.pinned});}}>Tahrirlash</button><button type="button" onClick={()=>removeAnnouncement(item._id)}>O‘chirish</button></article>)}</div>}</aside></section>}
+          {tab==="announcements"&&<section className="learning-tools-grid"><div className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.announcementTitle")}</span><h2>{editingAnnouncementId?t("learningTools.edit"):t("learningTools.newAnnouncement")}</h2></div></div><form className="announcement-editor" onSubmit={saveCourseAnnouncement}><label>{t("learningTools.titleField")}<input required value={announcement.title} onChange={(event)=>setAnnouncement({...announcement,title:event.target.value})}/></label><label>{t("learningTools.message")}<textarea required rows={8} value={announcement.message} onChange={(event)=>setAnnouncement({...announcement,message:event.target.value})}/></label><label className="checkbox-label"><input type="checkbox" checked={announcement.pinned} onChange={(event)=>setAnnouncement({...announcement,pinned:event.target.checked})}/>{t("learningTools.pinAnnouncement")}</label><button className="learning-tools-primary" type="submit">{editingAnnouncementId?t("shared.save"):t("learningTools.createAnnouncement")}</button>{editingAnnouncementId&&<button type="button" onClick={()=>{setEditingAnnouncementId("");setAnnouncement({title:"",message:"",pinned:false});}}>{t("shared.cancel")}</button>}</form></div><aside className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.announcements")}</span><h2>{t("learningTools.announcements")}</h2></div></div>{announcements.length===0?<p className="learning-tools-empty">{t("learningTools.noAnnouncements")}</p>:<div className="learning-tools-list">{announcements.map((item)=><article key={item._id}><div>{item.pinned&&<span>{t("learningTools.pinned")}</span>}<strong>{item.title}</strong><p>{item.message}</p></div><button type="button" onClick={()=>{setEditingAnnouncementId(item._id);setAnnouncement({title:item.title,message:item.message,pinned:item.pinned});}}>{t("learningTools.edit")}</button><button type="button" onClick={()=>removeAnnouncement(item._id)}>{t("learning.delete")}</button></article>)}</div>}</aside></section>}
         </>}
-        {status==="ready"&&courses.length===0&&<p className="learning-tools-empty">Avval kurs yarating.</p>}
+        {status==="ready"&&courses.length===0&&<p className="learning-tools-empty">{t("learningTools.createCourseFirst")}</p>}
       </main>
     </div>
   );

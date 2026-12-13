@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Signup() {
   const { register } = useAuth();
+  const { t } = usePreferences();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
@@ -45,7 +47,7 @@ export default function Signup() {
     if (!name || !email || !form.password || !form.confirmPassword) {
       setFeedback({
         type: "error",
-        message: "Iltimos, barcha maydonlarni to‘ldiring.",
+        message: t("auth.allFieldsRequired"),
       });
       return;
     }
@@ -53,7 +55,7 @@ export default function Signup() {
     if (!emailPattern.test(email)) {
       setFeedback({
         type: "error",
-        message: "Iltimos, to‘g‘ri elektron pochta manzilini kiriting.",
+        message: t("auth.invalidEmail"),
       });
       return;
     }
@@ -61,7 +63,7 @@ export default function Signup() {
     if (form.password.length < 8) {
       setFeedback({
         type: "error",
-        message: "Parol kamida 8 ta belgidan iborat bo‘lishi kerak.",
+        message: t("auth.passwordTooShort"),
       });
       return;
     }
@@ -69,7 +71,7 @@ export default function Signup() {
     if (form.password !== form.confirmPassword) {
       setFeedback({
         type: "error",
-        message: "Parollar bir-biriga mos kelmadi.",
+        message: t("auth.passwordMismatch"),
       });
       return;
     }
@@ -90,7 +92,7 @@ export default function Signup() {
     } catch (requestError) {
       setFeedback({
         type: "error",
-        message: requestError.message || "Hisob yaratib bo‘lmadi.",
+        message: requestError.message || t("auth.registrationFailed"),
       });
     } finally {
       setIsSubmitting(false);
@@ -103,25 +105,25 @@ export default function Signup() {
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="signup-title">Hisob yarating</h1>
+        <h1 id="signup-title">{t("auth.createAccount")}</h1>
         <p className="auth-description">
-          O‘rganishni boshlash uchun ma’lumotlaringizni kiriting.
+          {t("auth.learningStart")}
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="signup-name">To‘liq ismingiz</label>
+          <label htmlFor="signup-name">{t("auth.fullName")}</label>
           <input
             id="signup-name"
             name="name"
             type="text"
-            placeholder="Ismingiz"
+            placeholder={t("auth.fullName")}
             value={form.name}
             onChange={handleChange}
             autoComplete="name"
             disabled={isSubmitting}
           />
 
-          <label htmlFor="signup-email">Elektron pochta manzili</label>
+          <label htmlFor="signup-email">{t("auth.email")}</label>
           <input
             id="signup-email"
             name="email"
@@ -133,7 +135,7 @@ export default function Signup() {
             disabled={isSubmitting}
           />
 
-          <label htmlFor="signup-password">Parol</label>
+          <label htmlFor="signup-password">{t("auth.password")}</label>
           <input
             id="signup-password"
             name="password"
@@ -145,7 +147,7 @@ export default function Signup() {
             disabled={isSubmitting}
           />
 
-          <label htmlFor="signup-confirm">Parolni tasdiqlang</label>
+          <label htmlFor="signup-confirm">{t("auth.confirmPassword")}</label>
           <input
             id="signup-confirm"
             name="confirmPassword"
@@ -165,7 +167,7 @@ export default function Signup() {
                 onChange={(e) => setShowPassword(e.target.checked)}
                 disabled={isSubmitting}
               />
-              Parollarni ko‘rsatish
+              {t("auth.showPassword")}
             </label>
           </div>
 
@@ -181,12 +183,12 @@ export default function Signup() {
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            {isSubmitting ? "Hisob yaratilmoqda..." : "Hisob yaratish"}
+            {isSubmitting ? t("auth.creatingAccount") : t("auth.createAccount")}
           </Button>
         </form>
 
         <p className="auth-footer">
-          Hisobingiz bormi?{" "}
+          {t("auth.hasAccount")}{" "}
           <Link className="auth-link" to="/login">
             Kirish
           </Link>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import DashboardSidebar from "../../components/DashboardSidebar.jsx";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
+import { formatCourseDate } from "../../utils/course.js";
 import {
   getTeacherStudent,
   getTeacherStudents,
@@ -14,17 +16,10 @@ function getInitials(name) {
     .map((part) => part.charAt(0).toLocaleUpperCase()).join("") || "T";
 }
 
-function formatDate(value) {
-  if (!value) return "Ma’lumot yo‘q";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Ma’lumot yo‘q"
-    : date.toLocaleDateString("uz-UZ", { year: "numeric", month: "short", day: "numeric" });
-}
-
 export default function TeacherStudents() {
   const { studentId } = useParams();
   const { request } = useAuth();
+  const { language, t } = usePreferences();
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
   const [detail, setDetail] = useState(null);
@@ -66,13 +61,13 @@ export default function TeacherStudents() {
       setIsLoading(false);
     }).catch((requestError) => {
       if (!active) return;
-      setError(requestError.message || "Talabalar ro‘yxatini yuklab bo‘lmadi.");
+      setError(requestError.message || t("teacher.studentsLoadFailed"));
       setIsLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [request, search, courseId, status, pagination.page, pagination.limit, retry]);
+  }, [request, search, courseId, status, pagination.page, pagination.limit, retry, t]);
 
   useEffect(() => {
     if (!studentId) {
@@ -84,16 +79,16 @@ export default function TeacherStudents() {
         if (active) setDetail(result);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message || "Talaba ma’lumotini yuklab bo‘lmadi.");
+        if (active) setError(requestError.message || t("teacher.studentLoadFailed"));
       });
     return () => {
       active = false;
     };
-  }, [request, studentId]);
+  }, [request, studentId, t]);
 
   const totalLabel = useMemo(
-    () => `${pagination.total} ta talaba`,
-    [pagination.total],
+    () => `${pagination.total} ${t("teacher.enrolledStudents")}`,
+    [pagination.total, t],
   );
 
   return (
@@ -103,16 +98,16 @@ export default function TeacherStudents() {
         <div className="teacher-content">
           <header className="teacher-heading">
             <div>
-              <span className="teacher-eyebrow">TALABALAR</span>
-              <h1>Talabalar boshqaruvi</h1>
-              <p>Sizga tegishli kurslarga yozilgan talabalar.</p>
+              <span className="teacher-eyebrow">{t("teacher.studentList")}</span>
+              <h1>{t("teacher.studentsTitle")}</h1>
+              <p>{t("teacher.studentsDescription")}</p>
             </div>
           </header>
 
           {error && (
             <div className="teacher-state teacher-state-error" role="alert">
               <p>{error}</p>
-              <button type="button" onClick={() => setRetry((count) => count + 1)}>Qayta urinish</button>
+              <button type="button" onClick={() => setRetry((count) => count + 1)}>{t("shared.retry")}</button>
             </div>
           )}
 
@@ -128,8 +123,8 @@ export default function TeacherStudents() {
                   <article className="teacher-detail-enrollment" key={entry.id}>
                     <strong>{entry.courseTitle}</strong>
                     <span>
-                      {entry.progressPercent}% progress · {entry.status === "completed" ? "Yakunlangan" : "Davom etmoqda"} ·
-                      {" "}Yo‘zilgan: {formatDate(entry.enrolledAt)}
+                      {entry.progressPercent}% {t("teacher.progress")} · {entry.status === "completed" ? t("teacher.completed") : t("teacher.inProgress")} ·
+                      {" "}{t("teacher.enrolledOn")} {formatCourseDate(entry.enrolledAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}
                     </span>
                   </article>
                 ))}
@@ -145,8 +140,8 @@ export default function TeacherStudents() {
                     setSearch(event.target.value);
                     setPagination((current) => ({ ...current, page: 1 }));
                   }}
-                  placeholder="Ism yoki elektron pochta..."
-                  aria-label="Talabalarni qidirish"
+                  placeholder={t("teacher.searchStudents")}
+                  aria-label={t("teacher.filterStudents")}
                 />
                 <select
                   value={courseId}
@@ -154,9 +149,9 @@ export default function TeacherStudents() {
                     setCourseId(event.target.value);
                     setPagination((current) => ({ ...current, page: 1 }));
                   }}
-                  aria-label="Kurs bo‘yicha filtrlash"
+                  aria-label={t("teacher.filterCourse")}
                 >
-                  <option value="">Barcha kurslar</option>
+                  <option value="">{t("teacher.allCourses")}</option>
                   {courses.map((course) => (
                     <option value={course._id} key={course._id}>{course.title}</option>
                   ))}
@@ -167,27 +162,27 @@ export default function TeacherStudents() {
                     setStatus(event.target.value);
                     setPagination((current) => ({ ...current, page: 1 }));
                   }}
-                  aria-label="Holat bo‘yicha filtrlash"
+                  aria-label={t("teacher.filterStatus")}
                 >
-                  <option value="">Barcha holatlar</option>
-                  <option value="active">Davom etmoqda</option>
-                  <option value="completed">Yakunlangan</option>
+                  <option value="">{t("teacher.allStatuses")}</option>
+                  <option value="active">{t("teacher.inProgress")}</option>
+                  <option value="completed">{t("teacher.completed")}</option>
                 </select>
               </div>
 
               {isLoading ? (
-                <p className="teacher-state" role="status">Talabalar yuklanmoqda...</p>
+                <p className="teacher-state" role="status">{t("teacher.studentsLoading")}</p>
               ) : students.length === 0 ? (
-                <p className="teacher-empty-inline">Mos talabalar topilmadi.</p>
+                <p className="teacher-empty-inline">{t("teacher.noMatchingStudents")}</p>
               ) : (
                 <table className="teacher-students-table">
                   <thead>
                     <tr>
-                      <th>Talaba</th>
-                      <th>Kurs</th>
-                      <th>Yozilgan sana</th>
-                      <th>Progress</th>
-                      <th>Holat</th>
+                      <th>{t("teacher.student")}</th>
+                      <th>{t("teacher.course")}</th>
+                      <th>{t("teacher.enrolledDate")}</th>
+                      <th>{t("teacher.progress")}</th>
+                      <th>{t("teacher.status")}</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -204,15 +199,15 @@ export default function TeacherStudents() {
                           </div>
                         </td>
                         <td>{student.courseTitle}</td>
-                        <td>{formatDate(student.enrolledAt)}</td>
+                        <td>{formatCourseDate(student.enrolledAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
                         <td>
                           <div className="teacher-progress-track" title={`${student.progressPercent}%`}>
                             <span style={{ width: `${student.progressPercent}%` }} />
                           </div>
                         </td>
-                        <td>{student.status === "completed" ? "Yakunlangan" : "Faol"}</td>
+                        <td>{student.status === "completed" ? t("teacher.completed") : t("teacher.active")}</td>
                         <td>
-                          <Link to={`/teacher/students/${student.studentId}`}>Ochish</Link>
+                          <Link to={`/teacher/students/${student.studentId}`}>{t("teacher.open")}</Link>
                         </td>
                       </tr>
                     ))}
@@ -221,9 +216,9 @@ export default function TeacherStudents() {
                 </table>
               )}
               {pagination.total > 0 && !isLoading && (
-                <nav className="teacher-pagination" aria-label="Talabalar ro‘yxati sahifalari">
+                <nav className="teacher-pagination" aria-label={t("teacher.studentPages")}>
                   <span>
-                    {pagination.page} / {pagination.totalPages}-sahifa · Jami {pagination.total} ta yozuv
+                    {pagination.page} / {pagination.totalPages} · {t("teacher.totalEntries")} {pagination.total}
                   </span>
                   <div>
                     <button
@@ -234,7 +229,7 @@ export default function TeacherStudents() {
                         page: current.page - 1,
                       }))}
                     >
-                      Oldingi
+                      {t("teacher.previous")}
                     </button>
                     <button
                       type="button"
@@ -244,7 +239,7 @@ export default function TeacherStudents() {
                         page: current.page + 1,
                       }))}
                     >
-                      Keyingi
+                      {t("teacher.next")}
                     </button>
                   </div>
                 </nav>

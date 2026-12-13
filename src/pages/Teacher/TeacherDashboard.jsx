@@ -2,23 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardSidebar from "../../components/DashboardSidebar.jsx";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import { getTeacherDashboard } from "../../api/teacher.js";
-import { getCourseCoverImage } from "../../utils/course.js";
+import { formatCourseDate, getCourseCoverImage } from "../../utils/course.js";
 import "./Teacher.css";
-
-function formatDate(value) {
-  if (!value) return "Ma’lumot yo‘q";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Ma’lumot yo‘q";
-  return date.toLocaleDateString("uz-UZ", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 export default function TeacherDashboard() {
   const { user, request } = useAuth();
+  const { language, t } = usePreferences();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -35,14 +26,14 @@ export default function TeacherDashboard() {
       })
       .catch((requestError) => {
         if (active) {
-          setError(requestError.message || "O‘qituvchi ma’lumotlarini yuklab bo‘lmadi.");
+          setError(requestError.message || t("teacher.loadFailed"));
           setStatus("error");
         }
       });
     return () => {
       active = false;
     };
-  }, [request, retry]);
+  }, [request, retry, t]);
 
   const stats = data?.stats;
   const courses = data?.coursePerformance || [];
@@ -55,33 +46,33 @@ export default function TeacherDashboard() {
         <div className="teacher-content">
           <header className="teacher-heading">
             <div>
-              <span className="teacher-eyebrow">{user?.role === "admin" ? "ADMIN WORKSPACE" : "TEACHER WORKSPACE"}</span>
-              <h1>Xayrli kun, {user?.name?.split(" ")[0] || "O‘qituvchi"}</h1>
-              <p>Kurslaringiz, talabalar va o‘quv natijalaringizni boshqaring.</p>
+              <span className="teacher-eyebrow">{user?.role === "admin" ? t("teacher.adminWorkspace") : t("teacher.workspace")}</span>
+              <h1>{t("teacher.goodDay")}, {user?.name?.split(" ")[0] || t("teacher.greetingFallback")}</h1>
+              <p>{t("teacher.description")}</p>
             </div>
             <Link className="teacher-create-button" to="/manage/courses?create=1">
-              + Yangi kurs
+              {t("teacher.newCourse")}
             </Link>
           </header>
 
-          {status === "loading" && <p className="teacher-state" role="status">Ma’lumotlar yuklanmoqda...</p>}
+          {status === "loading" && <p className="teacher-state" role="status">{t("teacher.loading")}</p>}
           {status === "error" && (
             <div className="teacher-state teacher-state-error" role="alert">
               <p>{error}</p>
-              <button type="button" onClick={() => setRetry((count) => count + 1)}>Qayta urinish</button>
+              <button type="button" onClick={() => setRetry((count) => count + 1)}>{t("shared.retry")}</button>
             </div>
           )}
 
           {status === "ready" && (
             <>
-              <section className="teacher-stat-grid" aria-label="Kurs statistikasi">
+              <section className="teacher-stat-grid" aria-label={t("teacher.stats")}>
                 {[
-                  ["Jami kurslar", stats.totalCourses],
-                  ["Nashr qilingan", stats.publishedCourses],
-                  ["Qoralamalar", stats.draftCourses],
-                  ["Talabalar", stats.totalEnrolledStudents],
-                  ["O‘rtacha progress", `${stats.averageProgress}%`],
-                  ["Yakunlangan kurslar", stats.completedEnrollments],
+                  [t("teacher.totalCourses"), stats.totalCourses],
+                  [t("teacher.published"), stats.publishedCourses],
+                  [t("teacher.drafts"), stats.draftCourses],
+                  [t("teacher.students"), stats.totalEnrolledStudents],
+                  [t("teacher.averageProgress"), `${stats.averageProgress}%`],
+                  [t("teacher.completedCourses"), stats.completedEnrollments],
                 ].map(([label, value]) => (
                   <article className="teacher-stat-card" key={label}>
                     <span>{label}</span>
@@ -93,17 +84,17 @@ export default function TeacherDashboard() {
               <section className="teacher-section">
                 <div className="teacher-section-heading">
                   <div>
-                    <span className="teacher-eyebrow">KURS SAMARADORLIGI</span>
-                    <h2>Kurslaringiz</h2>
+                    <span className="teacher-eyebrow">{t("teacher.performance")}</span>
+                    <h2>{t("teacher.yourCourses")}</h2>
                   </div>
-                  <Link to="/manage/courses">Barchasini boshqarish →</Link>
+                  <Link to="/manage/courses">{t("teacher.manageAll")}</Link>
                 </div>
 
                 {courses.length === 0 ? (
                   <div className="teacher-empty">
-                    <h3>Hozircha kurslar yo‘q</h3>
-                    <p>Birinchi kursingizni yarating.</p>
-                    <Link className="teacher-create-button" to="/manage/courses?create=1">Kurs yaratish</Link>
+                    <h3>{t("teacher.noCoursesYet")}</h3>
+                    <p>{t("teacher.createFirstCourse")}</p>
+                    <Link className="teacher-create-button" to="/manage/courses?create=1">{t("shared.createCourse")}</Link>
                   </div>
                 ) : (
                   <div className="teacher-course-table">
@@ -115,23 +106,23 @@ export default function TeacherDashboard() {
                           <span>{course.category}</span>
                         </div>
                         <span className={`teacher-status is-${course.status}`}>
-                          {course.status === "draft" ? "Qoralama" : "Nashr"}
+                          {course.status === "draft" ? t("teacher.draft") : t("teacher.published")}
                         </span>
                         <div className="teacher-course-metric">
-                          <span>Talabalar</span>
+                          <span>{t("teacher.students")}</span>
                           <strong>{course.enrolledStudents}</strong>
                         </div>
                         <div className="teacher-course-metric">
-                          <span>Progress</span>
+                          <span>{t("teacher.progress")}</span>
                           <strong>{course.averageProgress}%</strong>
                         </div>
                         <div className="teacher-course-metric">
-                          <span>Darslar</span>
+                          <span>{t("teacher.lessons")}</span>
                           <strong>{course.lessonCount}</strong>
                         </div>
                         <div className="teacher-course-actions">
-                          <Link to={`/courses/${course.id}`}>Ko‘rish</Link>
-                          <Link to="/manage/courses">Boshqarish</Link>
+                          <Link to={`/courses/${course.id}`}>{t("teacher.view")}</Link>
+                          <Link to="/manage/courses">{t("teacher.manage")}</Link>
                         </div>
                       </article>
                     ))}
@@ -142,12 +133,12 @@ export default function TeacherDashboard() {
               <section className="teacher-section">
                 <div className="teacher-section-heading">
                   <div>
-                    <span className="teacher-eyebrow">SO‘NGGI FAOLLIK</span>
-                    <h2>Faollik</h2>
+                    <span className="teacher-eyebrow">{t("teacher.recentActivity")}</span>
+                    <h2>{t("teacher.activity")}</h2>
                   </div>
                 </div>
                 {activity.length === 0 ? (
-                  <p className="teacher-empty-inline">Hozircha yangi faollik yo‘q.</p>
+                  <p className="teacher-empty-inline">{t("teacher.noActivity")}</p>
                 ) : (
                   <div className="teacher-activity-list">
                     {activity.map((item, index) => (
@@ -159,15 +150,15 @@ export default function TeacherDashboard() {
                           <strong>{item.studentName}</strong>
                           <p>
                             {item.type === "completion"
-                              ? "kursni yakunladi"
+                              ? t("teacher.courseCompleted")
                               : item.type === "lesson"
                                 ? item.action === "reopened"
-                                  ? "darsni qayta ochdi"
-                                  : "darsni yakunladi"
-                                : "kursga yozildi"}: {item.courseTitle}
+                                  ? t("teacher.lessonReopened")
+                                  : t("teacher.lessonCompleted")
+                                : t("teacher.enrollmentActivity")}: {item.courseTitle}
                           </p>
                         </div>
-                        <time>{formatDate(item.date)}</time>
+                        <time>{formatCourseDate(item.date, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</time>
                       </article>
                     ))}
                   </div>

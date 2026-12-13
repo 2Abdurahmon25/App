@@ -3,7 +3,9 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import Button from "../components/Button.jsx";
 import Navbar from "../components/Navbar.jsx";
 import useAuth from "../context/useAuth.js";
+import usePreferences from "../context/usePreferences.js";
 import { getCourse } from "../api/courses.js";
+import { getCourseQuizzes } from "../api/learning.js";
 import {
   enrollInCourse,
   getEnrollmentStatus,
@@ -33,13 +35,13 @@ function getCourseObjectives(course) {
     : [];
 }
 
-function getCourseModules(course) {
+function getCourseModules(course, t) {
   if (Array.isArray(course.curriculum) && course.curriculum.length > 0) {
     return course.curriculum.map((module) => (
       typeof module === "string"
         ? { title: module, description: "", lessons: [] }
         : {
-            title: module?.title || "Modul",
+            title: module?.title || t("courseDetail.module"),
             description: module?.description || "",
             lessons: Array.isArray(module?.lessons) ? module.lessons : [],
           }
@@ -47,7 +49,7 @@ function getCourseModules(course) {
   }
   if (Array.isArray(course.lessons) && course.lessons.length > 0) {
     return [{
-      title: "Kurs darslari",
+      title: t("courseDetail.courseLessons"),
       description: "",
       lessons: course.lessons,
     }];
@@ -59,6 +61,7 @@ export default function CourseDetail() {
   const { courseId } = useParams();
   const location = useLocation();
   const { user, accessToken, isLoading: isAuthLoading, request } = useAuth();
+  const { t } = usePreferences();
   const [result, setResult] = useState({ courseId: null, status: "loading" });
   const [enrollmentState, setEnrollmentState] = useState({
     courseId: null,
@@ -71,6 +74,8 @@ export default function CourseDetail() {
   const [enrollmentRetry, setEnrollmentRetry] = useState(0);
   const [updatingLessonId, setUpdatingLessonId] = useState("");
   const [progressError, setProgressError] = useState("");
+  const [courseQuizzes, setCourseQuizzes] = useState([]);
+  const [courseQuizzesError, setCourseQuizzesError] = useState("");
 
   const currentResult = result.courseId === courseId
     ? result
@@ -90,7 +95,7 @@ export default function CourseDetail() {
           setResult({
             courseId,
             status: requestError.status === 404 ? "notFound" : "error",
-            message: requestError.message || "Kursni yuklab bo‘lmadi.",
+            message: requestError.message || t("courseDetail.loadError"),
           });
         }
       }
@@ -98,7 +103,7 @@ export default function CourseDetail() {
 
     loadCourse();
     return () => controller.abort();
-  }, [courseId, accessToken]);
+  }, [courseId, accessToken, t]);
 
   useEffect(() => {
     if (
@@ -137,7 +142,7 @@ export default function CourseDetail() {
             courseId,
             status: "error",
             enrolled: false,
-            error: requestError.message || "Yozilish holatini tekshirib bo‘lmadi.",
+            error: requestError.message || t("courseDetail.enrollmentStatusFailed"),
           });
         }
       });
@@ -145,7 +150,7 @@ export default function CourseDetail() {
     return () => {
       active = false;
     };
-  }, [courseId, currentResult.status, isAuthLoading, request, user, enrollmentRetry]);
+  }, [courseId, currentResult.status, isAuthLoading, request, user, enrollmentRetry, t]);
 
   async function handleEnroll() {
     if (isEnrolling) return;
@@ -175,7 +180,7 @@ export default function CourseDetail() {
         setEnrollmentState((previous) => ({
           ...previous,
           courseId,
-          error: requestError.message || "Kursga yozilib bo‘lmadi.",
+          error: requestError.message || t("courseDetail.enrollmentFailed"),
         }));
       }
     } finally {
@@ -188,14 +193,36 @@ export default function CourseDetail() {
   const currentEnrollment = enrollmentState.courseId === courseId
     ? enrollmentState
     : { status: "loading", enrolled: false, enrollment: null, error: "" };
+  useEffect(() => {
+    if (!isStudent || !currentEnrollment.enrolled) {
+      setCourseQuizzes([]);
+      setCourseQuizzesError("");
+      return undefined;
+    }
+
+    let active = true;
+    getCourseQuizzes(request, courseId)
+      .then((data) => {
+        if (active) {
+          setCourseQuizzes((data.quizzes || []).filter((quiz) => !quiz.lesson));
+          setCourseQuizzesError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setCourseQuizzesError(requestError.message || t("courseDetail.quizLoadFailed"));
+      });
+    return () => {
+      active = false;
+    };
+  }, [courseId, currentEnrollment.enrolled, isStudent, request, t]);
   const instructor = course ? getCourseInstructor(course) : "";
   const objectives = useMemo(
     () => course ? getCourseObjectives(course) : [],
     [course],
   );
   const modules = useMemo(
-    () => course ? getCourseModules(course) : [],
-    [course],
+    () => course ? getCourseModules(course, t) : [],
+    [course, t],
   );
   const lessonCount = course ? getCourseLessonCount(course) : null;
   const allCourseLessonIds = new Set(
@@ -211,10 +238,10 @@ export default function CourseDetail() {
   const completedLessonCount = completedLessonIds.size;
   const courseFacts = course
     ? [
-        lessonCount != null ? `${lessonCount} ta dars` : "",
-        getCourseDuration(course),
-        getCourseDifficulty(course),
-        course.studentCount != null ? `${course.studentCount} tinglovchi` : "",
+        lessonCount != null ? `${lessonCount} ${t("course.lessons")}` : "",
+        getCourseDuration(course, t),
+        getCourseDifficulty(course, t),
+        course.studentCount != null ? `${course.studentCount} ${t("course.students")}` : "",
         course.rating != null ? `★ ${course.rating}` : "",
       ].filter(Boolean)
     : [];
@@ -263,7 +290,7 @@ export default function CourseDetail() {
         ...previous,
         enrollment: previousEnrollment,
       }));
-      setProgressError(requestError.message || "Dars holatini saqlab bo‘lmadi.");
+      setProgressError(requestError.message || t("courseDetail.progressFailed"));
     } finally {
       setUpdatingLessonId("");
     }
@@ -274,27 +301,27 @@ export default function CourseDetail() {
       <Navbar />
       <main className="course-detail-main">
         <Link className="course-back-link" to="/courses">
-          <span aria-hidden="true">←</span> Kurslar kutubxonasiga qaytish
+          <span aria-hidden="true">←</span> {t("courseDetail.back")}
         </Link>
 
         {currentResult.status === "loading" && (
-          <p className="course-detail-message" role="status">Kurs yuklanmoqda…</p>
+          <p className="course-detail-message" role="status">{t("courseDetail.loading")}</p>
         )}
 
         {currentResult.status === "error" && (
           <div className="course-detail-message course-detail-error" role="alert">
-            <h1>Kursni yuklab bo‘lmadi</h1>
+            <h1>{t("courseDetail.loadError")}</h1>
             <p>{currentResult.message}</p>
-            <Link className="course-detail-back-action" to="/courses">Kurslarga qaytish</Link>
+            <Link className="course-detail-back-action" to="/courses">{t("nav.courses")}</Link>
           </div>
         )}
 
         {currentResult.status === "notFound" && (
           <div className="course-detail-message">
-            <h1>Kurs topilmadi</h1>
-            <p>Kurs o‘chirilgan yoki havola noto‘g‘ri bo‘lishi mumkin.</p>
+            <h1>{t("courseDetail.notFound")}</h1>
+            <p>{t("courseDetail.notFoundText")}</p>
             <Link className="course-detail-back-action" to="/courses">
-              Mavjud kurslarni ko‘rish
+              {t("catalog.title")}
             </Link>
           </div>
         )}
@@ -307,11 +334,11 @@ export default function CourseDetail() {
               <div className="course-detail-hero-content">
                 <div className="course-detail-badges">
                   <span className="course-detail-category">
-                    {getLocalizedCourseCategory(course)}
+                    {getLocalizedCourseCategory(course, t)}
                   </span>
-                  {getCourseDifficulty(course) && (
+                  {getCourseDifficulty(course, t) && (
                     <span className="course-detail-level">
-                      {getCourseDifficulty(course)}
+                      {getCourseDifficulty(course, t)}
                     </span>
                   )}
                 </div>
@@ -327,45 +354,45 @@ export default function CourseDetail() {
             <div className="course-detail-layout">
               <article className="course-detail-content">
                 <section className="course-detail-section">
-                  <span className="course-detail-eyebrow">KURS HAQIDA</span>
-                  <h2>O‘rganish yo‘lingiz shu yerdan boshlanadi</h2>
+                  <span className="course-detail-eyebrow">{t("courseDetail.about")}</span>
+                  <h2>{t("courseDetail.learningStarts")}</h2>
                   <p className="course-detail-description">{course.description}</p>
                 </section>
 
                 <section className="course-detail-section">
-                  <span className="course-detail-eyebrow">O‘QITUVCHI</span>
+                  <span className="course-detail-eyebrow">{t("courseDetail.instructor")}</span>
                   <div className="course-detail-instructor">
                     <span className="course-detail-instructor-avatar" aria-hidden="true">
                       {instructor ? instructor.trim().charAt(0).toLocaleUpperCase() : "—"}
                     </span>
                     <div>
-                      <h2>{instructor || "O‘qituvchi haqida ma’lumot yo‘q"}</h2>
+                      <h2>{instructor || t("courseDetail.instructorMissing")}</h2>
                       <p>
                         {instructor
-                          ? "Kurs o‘qituvchisi"
-                          : "O‘qituvchi ma’lumoti tizimga kiritilmagan."}
+                          ? t("courseDetail.instructorLabel")
+                          : t("courseDetail.instructorNotEntered")}
                       </p>
                     </div>
                   </div>
                 </section>
 
                 <section className="course-detail-section">
-                  <span className="course-detail-eyebrow">NATIJALAR</span>
-                  <h2>Kurs yakunida nimalarni o‘rganasiz?</h2>
+                  <span className="course-detail-eyebrow">{t("courseDetail.outcomes")}</span>
+                  <h2>{t("courseDetail.outcomesTitle")}</h2>
                   {objectives.length > 0 ? (
                     <ul className="course-detail-list">
                       {objectives.map((objective) => <li key={objective}>{objective}</li>)}
                     </ul>
                   ) : (
                     <p className="course-detail-unavailable">
-                      O‘quv maqsadlari o‘qituvchi tomonidan hali kiritilmagan.
+                      {t("courseDetail.objectivesMissing")}
                     </p>
                   )}
                 </section>
 
                 <section className="course-detail-section course-curriculum">
-                  <span className="course-detail-eyebrow">DASTUR</span>
-                  <h2>Kurs dasturi</h2>
+                  <span className="course-detail-eyebrow">{t("courseDetail.curriculum")}</span>
+                  <h2>{t("courseDetail.curriculumTitle")}</h2>
                   {modules.length > 0 ? (
                     <ol className="course-detail-list">
                       {modules.map((module, index) => (
@@ -394,7 +421,7 @@ export default function CourseDetail() {
                                     )}
                                     {lesson?.description && <p>{lesson.description}</p>}
                                     {lesson?.durationMinutes && (
-                                      <small>{lesson.durationMinutes} daqiqa</small>
+                                      <small>{lesson.durationMinutes} {t("course.duration.minutes")}</small>
                                     )}
                                     {isStudent && currentEnrollment.enrolled && lessonId && (
                                       <button
@@ -405,10 +432,10 @@ export default function CourseDetail() {
                                         onClick={() => handleLessonProgress(lessonId, !isCompleted)}
                                       >
                                         {updatingLessonId === lessonId
-                                          ? "Saqlanmoqda…"
+                                          ? t("settings.saving")
                                           : isCompleted
-                                            ? "Bajarildi · bekor qilish"
-                                            : "Bajarildi deb belgilash"}
+                                            ? t("courseDetail.undoComplete")
+                                            : t("courseDetail.markComplete")}
                                       </button>
                                     )}
                                   </li>
@@ -421,7 +448,7 @@ export default function CourseDetail() {
                     </ol>
                   ) : (
                     <p className="course-detail-unavailable">
-                      Darslar rejasi hozircha e’lon qilinmagan.
+                      {t("courseDetail.curriculumMissing")}
                     </p>
                   )}
                   {progressError && (
@@ -429,7 +456,7 @@ export default function CourseDetail() {
                   )}
                   {isStudent && currentEnrollment.enrolled && lessonCount > 0 && (
                     <p className="course-progress-summary">
-                      {completedLessonCount} / {lessonCount} dars bajarildi
+                      {completedLessonCount} / {lessonCount} {t("courseDetail.completedLessons")}
                       {" · "}{currentEnrollment.enrollment?.progressPercent ?? 0}%
                     </p>
                   )}
@@ -438,34 +465,32 @@ export default function CourseDetail() {
 
               <aside className="course-enrollment-sidebar">
                 <div className="course-enrollment-card">
-                  <span className="course-detail-eyebrow">KEYINGI QADAM</span>
-                  <h2>Kursni boshlang</h2>
-                  <p className="course-enrollment-note">
-                    Yozilish holatingiz hisobingiz orqali tekshiriladi.
-                  </p>
+                  <span className="course-detail-eyebrow">{t("courseDetail.nextStep")}</span>
+                  <h2>{t("courseDetail.startCourse")}</h2>
+                  <p className="course-enrollment-note">{t("courseDetail.enrollmentNote")}</p>
 
                   {isAuthLoading && (
                     <p className="course-enrollment-status" role="status">
-                      Hisob tekshirilmoqda…
+                      {t("courseDetail.checkingAccount")}
                     </p>
                   )}
 
                   {!isAuthLoading && !user && (
                     <div className="course-enrollment-guest">
-                      <p>Kursga yozilish uchun hisobingizga kiring.</p>
+                      <p>{t("courseDetail.signInEnroll")}</p>
                       <Link
                         className="btn btn-primary course-enroll-btn"
                         to="/login"
                         state={{ from: location }}
                       >
-                        Kirish va yozilish
+                        {t("courseDetail.signInAndEnroll")}
                       </Link>
                     </div>
                   )}
 
                   {!isAuthLoading && user && !isStudent && (
                     <p className="course-enrollment-note">
-                      Kursga yozilish faqat talaba hisoblari uchun mavjud.
+                      {t("courseDetail.studentsOnly")}
                     </p>
                   )}
 
@@ -479,19 +504,35 @@ export default function CourseDetail() {
 
                       {currentEnrollment.status === "loading" ? (
                         <p className="course-enrollment-status" role="status">
-                          Yozilish holati tekshirilmoqda…
+                          {t("courseDetail.checkingEnrollment")}
                         </p>
                       ) : currentEnrollment.enrolled ? (
                         <div className="course-enrolled-state">
                           <span className="course-enrolled-badge">
-                            Siz ushbu kursga yozilgansiz
+                            {t("courseDetail.enrolled")}
                           </span>
                           <Link
                             className="btn btn-secondary course-enroll-btn"
                             to="/dashboard#courses"
                           >
-                            O‘qishni davom ettirish
+                            {t("courseDetail.continueLearning")}
                           </Link>
+                          {courseQuizzesError && (
+                            <p className="course-enrollment-error" role="alert">{courseQuizzesError}</p>
+                          )}
+                          {courseQuizzes.length > 0 && (
+                            <div className="course-level-quizzes">
+                              <strong>{t("courseDetail.courseQuizzes")}</strong>
+                              {courseQuizzes.map((quiz) => (
+                                <Link
+                                  key={quiz._id}
+                                  to={`/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quiz._id)}`}
+                                >
+                                  {quiz.title}
+                                </Link>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ) : currentEnrollment.status === "error" ? (
                         <button
@@ -499,7 +540,7 @@ export default function CourseDetail() {
                           type="button"
                           onClick={() => setEnrollmentRetry((count) => count + 1)}
                         >
-                          Holatni qayta tekshirish
+                          {t("courseDetail.retry")}
                         </button>
                       ) : (
                         <div className="course-enroll-actions">
@@ -509,7 +550,7 @@ export default function CourseDetail() {
                             onClick={handleEnroll}
                             disabled={isEnrolling}
                           >
-                            {isEnrolling ? "Yozilmoqda…" : "Kursga yozilish"}
+                            {isEnrolling ? t("courseDetail.enrolling") : t("courseDetail.enroll")}
                           </Button>
                         </div>
                       )}
