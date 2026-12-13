@@ -135,6 +135,11 @@
   font-family: inherit;
 }
 
+.auth-verification-link {
+  display: inline-block;
+  margin: -4px 0 16px;
+}
+
 .auth-feedback {
   margin: 0 0 16px;
   padding: 11px 14px;
@@ -146,10 +151,30 @@
   line-height: 1.5;
 }
 
+.auth-feedback.error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-bg);
+  color: var(--status-error-ink);
+}
+
+.auth-feedback.warning {
+  border-color: var(--status-warn-border);
+  background: var(--status-warn-bg);
+  color: var(--status-warn-ink);
+}
+
 .auth-feedback.success {
   border-color: var(--status-success-border);
   background: var(--status-success-bg);
   color: var(--status-success-ink);
+}
+
+.auth-hint {
+  display: block;
+  margin: -11px 0 16px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .auth-footer {

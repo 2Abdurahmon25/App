@@ -58,7 +58,7 @@ export default function Login() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="login-title">{t("auth.welcome")}</h1>
@@ -76,7 +76,7 @@ export default function Login() {
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="siz@example.com"
+            placeholder={t("auth.emailPlaceholder")}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
@@ -128,7 +128,16 @@ export default function Login() {
             </Link>
           </div>
 
-          {error && <p className="auth-feedback" role="alert">{error}</p>}
+          {error && <p className="auth-feedback error" role="alert">{error}</p>}
+          {needsVerification && (
+            <Link
+              className="auth-link auth-verification-link"
+              to="/verify-email"
+              state={{ email: email.trim().toLowerCase() }}
+            >
+              {t("auth.verifyResendLink")}
+            </Link>
+          )}
 
           <Button
             type="submit"
@@ -146,16 +155,9 @@ export default function Login() {
         </p>
         <p className="auth-footer">
           <Link className="auth-link" to="/skip-account" state={location.state}>
-            Hisob yaratishni o‘tkazib yuborish (Test)
+            {t("auth.testAccountLink")}
           </Link>
         </p>
-        {needsVerification && (
-          <p className="auth-footer">
-            <Link className="auth-link" to="/verify-email">
-              {t("auth.resendVerification")}
-            </Link>
-          </p>
-        )}
       </section>
     </div>
   );

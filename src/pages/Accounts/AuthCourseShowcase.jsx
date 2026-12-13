@@ -50,7 +50,7 @@ function CourseCardPreview({ course }) {
         </div>
         <h3>{course.title}</h3>
         <p className="auth-course-instructor">
-          {instructor || "EduFlow kursi"}
+          {instructor || t("auth.showcaseInstructorMissing")}
         </p>
         {lessonCount != null && (
           <p className="auth-course-lessons">{lessonCount} {t("course.lessons")}</p>
@@ -61,8 +61,10 @@ function CourseCardPreview({ course }) {
 }
 
 function CourseSkeleton() {
+  const { t } = usePreferences();
+
   return (
-    <div className="auth-course-skeletons" role="status" aria-label="Kurslar yuklanmoqda">
+    <div className="auth-course-skeletons" role="status" aria-label={t("auth.showcaseLoading")}>
       {[0, 1, 2].map((item) => (
         <div className="auth-course-skeleton" key={item}>
           <span />
@@ -78,6 +80,7 @@ function CourseSkeleton() {
 }
 
 export default function AuthCourseShowcase() {
+  const { t } = usePreferences();
   const [courses, setCourses] = useState([]);
   const [state, setState] = useState("loading");
 
@@ -115,17 +118,17 @@ export default function AuthCourseShowcase() {
   );
 
   return (
-    <aside className="auth-showcase" aria-label="EduFlow kurslar vitrinasi">
+    <aside className="auth-showcase" aria-label={t("auth.showcaseLabel")}>
       <div className="auth-showcase-glow" aria-hidden="true" />
       <div className="auth-showcase-inner">
-        <a className="auth-showcase-brand" href="/" aria-label="EduFlow bosh sahifasi">
+        <a className="auth-showcase-brand" href="/" aria-label={t("auth.showcaseBrand")}>
           edu<span>.</span>
         </a>
         <div className="auth-showcase-heading">
-          <p className="auth-showcase-eyebrow">BILIMGA YO‘L SHU YERDAN</p>
-          <h2>Keyingi maqsadingizga bugun yaqinlashing.</h2>
+          <p className="auth-showcase-eyebrow">{t("auth.showcaseEyebrow")}</p>
+          <h2>{t("auth.showcaseHeadline")}</h2>
           <p className="auth-showcase-description">
-            O‘zingizga mos kursni toping va yangi ko‘nikmalar sari ilk qadamni qo‘ying.
+            {t("auth.showcaseDescription")}
           </p>
         </div>
 
@@ -145,20 +148,20 @@ export default function AuthCourseShowcase() {
           {state === "empty" && (
             <div className="auth-course-empty">
               <span className="auth-course-empty-icon" aria-hidden="true">✦</span>
-              <h2>Kurslar tez orada shu yerda</h2>
-              <p>Yangi imkoniyatlar paydo bo‘lganda, ularni shu sahifada ko‘rasiz.</p>
+              <h2>{t("auth.showcaseEmptyTitle")}</h2>
+              <p>{t("auth.showcaseEmptyDescription")}</p>
             </div>
           )}
           {state === "error" && (
             <div className="auth-course-empty">
               <span className="auth-course-empty-icon" aria-hidden="true">↗</span>
-              <h2>O‘rganish uchun joy doim bor</h2>
-              <p>Kurslarni hozircha yuklay olmadik. Hisobingizga bemalol kirishingiz mumkin.</p>
+              <h2>{t("auth.showcaseErrorTitle")}</h2>
+              <p>{t("auth.showcaseErrorDescription")}</p>
             </div>
           )}
         </div>
         <p className="auth-showcase-footnote">
-          Yangi bilimlar — yangi imkoniyatlar.
+          {t("auth.showcaseFootnote")}
         </p>
       </div>
     </aside>

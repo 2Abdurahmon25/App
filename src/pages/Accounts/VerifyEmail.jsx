@@ -6,10 +6,9 @@ import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 import "./VerifyEmail.css";
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function VerifyEmail() {
-  const [email, setEmail] = useState(
-    () => sessionStorage.getItem("verificationEmail") || ""
-  );
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -18,18 +17,28 @@ export default function VerifyEmail() {
   const translationRef = useRef(t);
   const registrationEmailSent = location.state?.emailSent === true;
   const registrationEmailFailed = location.state?.emailSent === false;
+  const [email, setEmail] = useState(() => {
+    const stateEmail = location.state?.email;
+    return typeof stateEmail === "string"
+      ? stateEmail
+      : sessionStorage.getItem("verificationEmail") || "";
+  });
   const [state, setState] = useState(
-    token ? "loading" : registrationEmailSent ? "sent" : "failure"
+    token ? "loading" : registrationEmailSent ? "sent" : "needs-resend",
   );
-  const [message, setMessage] = useState(
-    token
-      ? ""
-      : typeof location.state?.emailMessage === "string"
-        ? location.state.emailMessage
-        : registrationEmailFailed
-          ? t("auth.verifyEmailFailed")
-          : t("auth.verifyLinkMissing")
-  );
+  const [feedback, setFeedback] = useState(() => {
+    if (registrationEmailSent) {
+      return {
+        type: "success",
+        message: t("auth.verifySentNotice"),
+      };
+    }
+    if (registrationEmailFailed) {
+      return { type: "error", message: t("auth.verifyEmailFailed") };
+    }
+    return { type: "", message: "" };
+  });
+  const [showResendForm, setShowResendForm] = useState(!registrationEmailSent);
   const [isResending, setIsResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -42,16 +51,25 @@ export default function VerifyEmail() {
     let active = true;
 
     verifyEmail(token)
-      .then((result) => {
+      .then(() => {
         if (!active) return;
         setState("success");
-        setMessage(result.message || translationRef.current("auth.emailConfirmed"));
+        setFeedback({
+          type: "success",
+          message: translationRef.current("auth.emailConfirmed"),
+        });
         sessionStorage.removeItem("verificationEmail");
       })
       .catch((error) => {
         if (!active) return;
-        setState("failure");
-        setMessage(error.message || translationRef.current("auth.invalidVerifyLink"));
+        setState("needs-resend");
+        setShowResendForm(true);
+        setFeedback({
+          type: "error",
+          message: error.status === 400
+            ? translationRef.current("auth.invalidVerifyLink")
+            : translationRef.current("auth.verifyEmailFailed"),
+        });
       });
 
     return () => {
@@ -70,63 +88,121 @@ export default function VerifyEmail() {
     const normalizedEmail = email.trim().toLowerCase();
     if (isResending || cooldown > 0 || !normalizedEmail) return;
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setState("failure");
-      setMessage(t("auth.invalidEmail"));
+    if (!emailPattern.test(normalizedEmail)) {
+      setFeedback({ type: "error", message: t("auth.invalidEmail") });
       return;
     }
 
     setIsResending(true);
+    setFeedback({ type: "", message: "" });
     try {
-      const result = await resendVerification(normalizedEmail);
+      await resendVerification(normalizedEmail);
+      sessionStorage.setItem("verificationEmail", normalizedEmail);
+      setEmail(normalizedEmail);
       setState("sent");
-      setMessage(result.message || t("auth.resendGeneric"));
+      setShowResendForm(false);
+      setFeedback({
+        type: "success",
+        message: t("auth.verifySuccessNotice"),
+      });
       setCooldown(60);
-    } catch (error) {
-      setState("failure");
-      setMessage(error.message || t("auth.resendFailed"));
+    } catch {
+      setFeedback({
+        type: "error",
+        message: t("auth.resendFailed"),
+      });
     } finally {
       setIsResending(false);
     }
   }
 
+  const title = state === "sent"
+    ? t("auth.verifyCheckInbox")
+    : state === "loading"
+      ? t("auth.verifyLoadingTitle")
+      : state === "success"
+        ? t("auth.verifySuccessTitle")
+        : t("auth.verifyNeedsResendTitle");
+  const description = state === "sent"
+    ? t("auth.verifySentDescription")
+    : state === "loading"
+      ? t("auth.verifyLoading")
+      : state === "success"
+        ? t("auth.verifySuccessDescription")
+        : t("auth.verifyNeedsResendDescription");
+
   return (
     <div className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
-        <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
+        <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="verify-title">
-          {state === "success" ? t("auth.verifySuccessTitle") : t("auth.verifyTitle")}
-        </h1>
-        <p className="verify-description">
-          {state === "loading"
-            ? t("auth.verifyLoading")
-            : state === "success"
-              ? t("auth.verifySuccess")
-              : t("auth.verifyDescription")}
-        </p>
+        <h1 id="verify-title">{title}</h1>
+        <p className="verify-description">{description}</p>
 
-        {message && (
+        {state === "loading" && (
+          <div className="verify-loading" role="status" aria-live="polite">
+            <span className="verify-loading-indicator" aria-hidden="true" />
+            <span>{t("auth.verifyLoading")}</span>
+          </div>
+        )}
+
+        {state === "sent" && (
+          <div className="verify-instructions">
+            {email && (
+              <p className="verify-target">
+                {t("auth.verifyAddress")} <strong>{email}</strong>
+              </p>
+            )}
+            <ol>
+              <li>
+                <span>{t("auth.verifyStepOpen")}</span>
+                <small>{t("auth.verifyStepSpam")}</small>
+              </li>
+              <li>{t("auth.verifyStepClick")}</li>
+            </ol>
+          </div>
+        )}
+
+        {feedback.message && (
           <p
-            className={`auth-feedback ${state === "success" || state === "sent" ? "success" : ""}`}
-            role={state === "failure" ? "alert" : "status"}
+            className={`auth-feedback ${feedback.type || "error"}`}
+            role={feedback.type === "error" ? "alert" : "status"}
           >
-            {message}
+            {feedback.message}
           </p>
         )}
 
-        {state !== "success" && state !== "loading" && (
-          <form className="auth-form" onSubmit={handleResend}>
-            <label htmlFor="verification-email">{t("auth.email")}</label>
+        {state === "sent" && (
+          <button
+            className="verify-resend-toggle"
+            type="button"
+            aria-expanded={showResendForm}
+            aria-controls="verification-resend-form"
+            onClick={() => setShowResendForm((visible) => !visible)}
+          >
+            {showResendForm ? t("auth.verifyHideResend") : t("auth.verifyResendToggle")}
+          </button>
+        )}
+
+        {(state === "needs-resend" || (state === "sent" && showResendForm)) && (
+          <form
+            id="verification-resend-form"
+            className="auth-form verify-resend-form"
+            onSubmit={handleResend}
+          >
+            <label htmlFor="verification-email">{t("auth.verifyEmailLabel")}</label>
             <input
               id="verification-email"
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="siz@example.com"
+              placeholder={t("auth.verifyEmailPlaceholder")}
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (feedback.type === "error") setFeedback({ type: "", message: "" });
+              }}
               disabled={isResending || cooldown > 0}
               required
             />
@@ -145,11 +221,19 @@ export default function VerifyEmail() {
           </form>
         )}
 
-        <p className="auth-footer">
-          <Link className="auth-link" to={state === "success" ? "/login" : "/create-account"}>
-            {state === "success" ? t("auth.continueToSignIn") : t("auth.backToSignup")}
+        {state === "success" && (
+          <Link className="btn btn-primary verify-continue" to="/login">
+            {t("auth.verifyContinue")}
           </Link>
-        </p>
+        )}
+
+        {state !== "success" && (
+          <p className="auth-footer">
+            <Link className="auth-link" to="/create-account">
+              {t("auth.backToSignup")}
+            </Link>
+          </p>
+        )}
       </section>
     </div>
   );

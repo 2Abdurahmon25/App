@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
+import usePreferences from "../../context/usePreferences.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SkipAccount() {
   const { quickAccount } = useAuth();
+  const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -21,7 +23,7 @@ export default function SkipAccount() {
 
   function fillSampleData() {
     const stamp = Date.now().toString().slice(-5);
-    setName(role === "teacher" ? "Test O‘qituvchi" : "Test O‘quvchi");
+    setName(role === "teacher" ? t("auth.testTeacherName") : t("auth.testStudentName"));
     setEmail(`${role}.${stamp}@example.com`);
     setPassword("TestPass123!");
     setError("");
@@ -35,7 +37,7 @@ export default function SkipAccount() {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!trimmedName || !emailPattern.test(normalizedEmail) || password.length < 8) {
-      setError("Ism, to‘g‘ri elektron pochta manzili va kamida 8 ta belgidan iborat parol kiriting.");
+      setError(t("auth.quickAccountInvalid"));
       return;
     }
 
@@ -50,9 +52,14 @@ export default function SkipAccount() {
         role,
       });
       const returnTo = location.state?.from?.pathname;
-      navigate(returnTo?.startsWith("/") ? returnTo : "/dashboard", { replace: true });
+      const search = location.state?.from?.search || "";
+      const hash = location.state?.from?.hash || "";
+      navigate(
+        returnTo?.startsWith("/") ? `${returnTo}${search}${hash}` : "/dashboard",
+        { replace: true },
+      );
     } catch (requestError) {
-      setError(requestError.message || "Test hisobini yaratib bo‘lmadi.");
+      setError(requestError.message || t("auth.quickAccountFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -61,21 +68,21 @@ export default function SkipAccount() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="skip-account-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
-        <h1 id="skip-account-title">Tezkor test hisobi</h1>
+        <h1 id="skip-account-title">{t("auth.quickAccountTitle")}</h1>
         <p className="auth-description">
-          Ilovani sinash uchun elektron pochtani tasdiqlamasdan darhol hisob yarating va tizimga kiring.
+          {t("auth.quickAccountDescription")}
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="skip-name">Ismingiz</label>
+          <label htmlFor="skip-name">{t("auth.fullName")}</label>
           <input
             id="skip-name"
             name="name"
             type="text"
-            placeholder="Masalan, Test O‘quvchi"
+            placeholder={t("auth.quickNamePlaceholder")}
             value={name}
             onChange={(event) => {
               setName(event.target.value);
@@ -85,7 +92,7 @@ export default function SkipAccount() {
             required
           />
 
-          <label htmlFor="skip-email">Elektron pochta manzili</label>
+          <label htmlFor="skip-email">{t("auth.email")}</label>
           <input
             id="skip-email"
             name="email"
@@ -100,12 +107,12 @@ export default function SkipAccount() {
             required
           />
 
-          <label htmlFor="skip-password">Parol</label>
+          <label htmlFor="skip-password">{t("auth.password")}</label>
           <input
             id="skip-password"
             name="password"
             type={showPassword ? "text" : "password"}
-            placeholder="Kamida 8 ta belgi"
+            placeholder={t("auth.passwordHint")}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
@@ -121,10 +128,10 @@ export default function SkipAccount() {
             onClick={() => setShowPassword((visible) => !visible)}
             aria-pressed={showPassword}
           >
-            {showPassword ? "Parolni yashirish" : "Parolni ko‘rsatish"}
+            {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
           </button>
 
-          <label htmlFor="skip-role">Hisob turi</label>
+          <label htmlFor="skip-role">{t("auth.accountType")}</label>
           <select
             id="skip-role"
             name="role"
@@ -135,8 +142,8 @@ export default function SkipAccount() {
             }}
             disabled={isSubmitting}
           >
-            <option value="student">O‘quvchi (kurslarga yozilish uchun)</option>
-            <option value="teacher">O‘qituvchi (kurs yaratish uchun)</option>
+            <option value="student">{t("auth.studentRole")}</option>
+            <option value="teacher">{t("auth.teacherRole")}</option>
           </select>
 
           <div className="auth-inline-options">
@@ -146,11 +153,11 @@ export default function SkipAccount() {
               onClick={fillSampleData}
               disabled={isSubmitting}
             >
-              Namuna ma’lumotlarni to‘ldirish
+              {t("auth.fillSample")}
             </button>
           </div>
 
-          {error && <p className="auth-feedback" role="alert">{error}</p>}
+          {error && <p className="auth-feedback error" role="alert">{error}</p>}
 
           <Button
             type="submit"
@@ -158,13 +165,13 @@ export default function SkipAccount() {
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            {isSubmitting ? "Kirilmoqda..." : "Tasdiqlashsiz kirish"}
+            {isSubmitting ? t("auth.quickSigningIn") : t("auth.quickSignIn")}
           </Button>
         </form>
 
         <p className="auth-footer">
-          Oddiy ro‘yxatdan o‘tishga qaytish:{" "}
-          <Link className="auth-link" to="/create-account">Hisob yaratish</Link>
+          {t("auth.returnToSignup")}{" "}
+          <Link className="auth-link" to="/create-account">{t("auth.createAccount")}</Link>
         </p>
       </section>
     </div>

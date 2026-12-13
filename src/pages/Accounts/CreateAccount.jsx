@@ -68,6 +68,14 @@ export default function Signup() {
       return;
     }
 
+    if (new TextEncoder().encode(form.password).length > 72) {
+      setFeedback({
+        type: "error",
+        message: t("auth.passwordTooLong"),
+      });
+      return;
+    }
+
     if (form.password !== form.confirmPassword) {
       setFeedback({
         type: "error",
@@ -86,7 +94,7 @@ export default function Signup() {
         replace: true,
         state: {
           emailSent: result?.emailSent,
-          emailMessage: result?.message,
+          email,
         },
       });
     } catch (requestError) {
@@ -102,7 +110,7 @@ export default function Signup() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="signup-title">
-        <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
+        <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="signup-title">{t("auth.createAccount")}</h1>
@@ -120,6 +128,7 @@ export default function Signup() {
             value={form.name}
             onChange={handleChange}
             autoComplete="name"
+            maxLength={80}
             disabled={isSubmitting}
           />
 
@@ -128,7 +137,7 @@ export default function Signup() {
             id="signup-email"
             name="email"
             type="email"
-            placeholder="ali@example.com"
+            placeholder={t("auth.emailPlaceholder")}
             value={form.email}
             onChange={handleChange}
             autoComplete="email"
@@ -140,19 +149,20 @@ export default function Signup() {
             id="signup-password"
             name="password"
             type={showPassword ? "text" : "password"}
-            placeholder="Kamida 8 ta belgi"
+            placeholder={t("auth.passwordPlaceholder")}
             value={form.password}
             onChange={handleChange}
             autoComplete="new-password"
             disabled={isSubmitting}
           />
+          <small className="auth-hint">{t("auth.passwordHint")}</small>
 
           <label htmlFor="signup-confirm">{t("auth.confirmPassword")}</label>
           <input
             id="signup-confirm"
             name="confirmPassword"
             type={showPassword ? "text" : "password"}
-            placeholder="Parolni qayta kiriting"
+            placeholder={t("auth.confirmPasswordPlaceholder")}
             value={form.confirmPassword}
             onChange={handleChange}
             autoComplete="new-password"
@@ -172,7 +182,7 @@ export default function Signup() {
           </div>
 
           {feedback.message && (
-            <p className="auth-feedback" role="alert">
+            <p className={`auth-feedback ${feedback.type || "error"}`} role="alert">
               {feedback.message}
             </p>
           )}
@@ -190,12 +200,12 @@ export default function Signup() {
         <p className="auth-footer">
           {t("auth.hasAccount")}{" "}
           <Link className="auth-link" to="/login">
-            Kirish
+            {t("auth.signIn")}
           </Link>
         </p>
         <p className="auth-footer">
           <Link className="auth-link" to="/skip-account">
-            Hisob yaratishni o‘tkazib yuborish (Test)
+            {t("auth.testAccountLink")}
           </Link>
         </p>
       </section>
