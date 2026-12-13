@@ -1,6 +1,7 @@
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
+import mongoose from "mongoose";
 
 const userRoles = ["student", "teacher", "instructor", "admin"];
 
@@ -150,6 +151,65 @@ export async function getAdminCourses(req, res, next) {
     ]);
 
     return res.json({ courses, pagination: getPageInfo(page, limit, total) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+function publicAdminUser(user) {
+  return {
+    id: user.id || String(user._id),
+    name: user.name,
+    email: user.email,
+    role: user.role === "instructor" ? "teacher" : user.role,
+  };
+}
+
+// PATCH /api/admin/users/:userId/role
+export async function updateAdminUserRole(req, res, next) {
+  const { userId } = req.params;
+  const { role } = req.body || {};
+  if (!mongoose.isObjectIdOrHexString(userId) || !["student", "teacher"].includes(role)) {
+    return res.status(400).json({ message: "Foydalanuvchi ID raqami yoki roli noto‘g‘ri." });
+  }
+  if (String(req.user.id).toLowerCase() === userId.toLowerCase()) {
+    return res.status(403).json({ message: "O‘z hisobingiz rolini o‘zgartira olmaysiz." });
+  }
+
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    }
+    if (user.role === "admin") {
+      return res.status(403).json({ message: "Administrator hisoblarining rolini o‘zgartirib bo‘lmaydi." });
+    }
+
+    user.role = role;
+    await user.save();
+    return res.status(200).json({ user: publicAdminUser(user) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/admin/courses/:courseId/status
+export async function updateAdminCourseStatus(req, res, next) {
+  const { courseId } = req.params;
+  const { status } = req.body || {};
+  if (!mongoose.isObjectIdOrHexString(courseId) || !["draft", "published"].includes(status)) {
+    return res.status(400).json({ message: "Kurs ID raqami yoki holati noto‘g‘ri." });
+  }
+
+  try {
+    const course = await Course.findById(courseId);
+    if (!course) {
+      return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+
+    course.status = status;
+    await course.save();
+    return res.status(200).json({ course });
   } catch (error) {
     return next(error);
   }

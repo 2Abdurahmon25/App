@@ -23,6 +23,94 @@ function allLessons(course) {
   return (course?.curriculum || []).flatMap((module)=>module.lessons || []).filter((lesson)=>lesson.status !== "draft");
 }
 
+function getLessonVideo(videoUrl) {
+  if (typeof videoUrl !== "string" || !videoUrl.trim()) return null;
+
+  let url;
+  try {
+    url = new URL(videoUrl.trim());
+  } catch {
+    return { type: "invalid" };
+  }
+  if (
+    !["http:", "https:"].includes(url.protocol)
+    || url.username
+    || url.password
+  ) {
+    return { type: "invalid" };
+  }
+
+  if (/\.(mp4|webm)$/i.test(url.pathname)) {
+    return { type: "video", src: url.href };
+  }
+
+  if (url.protocol === "https:") {
+    const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]);
+    if (youtubeHosts.has(url.hostname)) {
+      const videoId = url.hostname === "youtu.be"
+        ? url.pathname.split("/").filter(Boolean)[0]
+        : url.searchParams.get("v")
+          || url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1];
+      if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+        return {
+          type: "embed",
+          src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`,
+          title: "YouTube video player",
+        };
+      }
+    }
+
+    const vimeoHosts = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
+    if (vimeoHosts.has(url.hostname)) {
+      const videoId = url.pathname.match(/\/(?:video\/)?(\d+)\/?$/)?.[1];
+      if (videoId) {
+        return {
+          type: "embed",
+          src: `https://player.vimeo.com/video/${videoId}`,
+          title: "Vimeo video player",
+        };
+      }
+    }
+  }
+
+  return { type: "link", href: url.href };
+}
+
+function LessonVideo({ videoUrl }) {
+  const video = getLessonVideo(videoUrl);
+  if (!video) return null;
+  if (video.type === "invalid") {
+    return <p className="lesson-video-note">Bu video manzili xavfsiz yoki yaroqli emas.</p>;
+  }
+  if (video.type === "video") {
+    return (
+      <video className="lesson-video-player" controls preload="metadata">
+        <source src={video.src} />
+        Brauzeringiz videoni ijro eta olmaydi.
+      </video>
+    );
+  }
+  if (video.type === "embed") {
+    return (
+      <div className="lesson-video-frame">
+        <iframe
+          src={video.src}
+          title={video.title}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </div>
+    );
+  }
+  return (
+    <a className="lesson-video-link" href={video.href} target="_blank" rel="noopener noreferrer">
+      Videoni yangi oynada ko‘rish
+    </a>
+  );
+}
+
 export default function LearningWorkspace() {
   const { courseId, lessonId, quizId } = useParams();
   const { request, accessToken, user } = useAuth();
@@ -196,7 +284,7 @@ export default function LearningWorkspace() {
         <aside className="lesson-sidebar"><Link to={`/courses/${courseId}`}>← Kurs haqida</Link><h2>{course.title}</h2>{(course.curriculum||[]).map((module,moduleIndex)=><section key={moduleIndex}><h3>{module.title}</h3>{(module.lessons||[]).filter((item)=>item.status!=="draft").map((item)=><Link key={item._id} className={String(item._id)===String(lessonId)?"active":""} to={`/courses/${courseId}/lessons/${item._id}`}>{item.title}</Link>)}</section>)}</aside>
         <article className="lesson-content">
           <p className="learning-eyebrow">DARS</p><h1>{lesson.title}</h1>{lesson.description&&<p className="lesson-description">{lesson.description}</p>}
-          {lesson.videoUrl&&<a className="lesson-video" href={lesson.videoUrl} target="_blank" rel="noreferrer">Videoni tashqi oynada ko‘rish</a>}
+          {lesson.videoUrl && <LessonVideo videoUrl={lesson.videoUrl} />}
           {lesson.learningObjectives?.length>0&&<section><h2>O‘quv maqsadlari</h2><ul>{lesson.learningObjectives.map((item,index)=><li key={index}>{item}</li>)}</ul></section>}
           {lesson.content&&<section className="lesson-rich-content">{lesson.content.split("\n").map((line,index)=><p key={index}>{line}</p>)}</section>}
           {lesson.practiceInstructions&&<section><h2>Amaliyot</h2><p>{lesson.practiceInstructions}</p></section>}

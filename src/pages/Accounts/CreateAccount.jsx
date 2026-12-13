@@ -191,13 +191,11 @@ export default function Signup() {
             Kirish
           </Link>
         </p>
-        {import.meta.env.MODE !== "production" && (
-          <p className="auth-footer">
-            <Link className="auth-link" to="/skip-account">
-              Hisob yaratishni o‘tkazib yuborish (Test)
-            </Link>
-          </p>
-        )}
+        <p className="auth-footer">
+          <Link className="auth-link" to="/skip-account">
+            Hisob yaratishni o‘tkazib yuborish (Test)
+          </Link>
+        </p>
       </section>
     </div>
   );

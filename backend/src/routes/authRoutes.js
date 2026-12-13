@@ -10,6 +10,8 @@ import {
   register,
   resendVerificationEmail,
   resetPassword,
+  updatePassword,
+  updateProfile,
   verifyEmail,
 } from "../controllers/authController.js";
 import authenticate from "../middleware/authenticate.js";
@@ -81,6 +83,8 @@ router.post("/login", loginLimiter, login);
 router.post("/refresh", refreshLimiter, requireSameOrigin, refresh);
 router.post("/logout", requireSameOrigin, logout);
 router.get("/me", authenticate, me);
+router.patch("/profile", authenticate, updateProfile);
+router.patch("/password", authenticate, updatePassword);
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
 

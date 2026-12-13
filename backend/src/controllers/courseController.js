@@ -88,8 +88,11 @@ function validateCurriculum(value) {
     if (!isRequestObject(module)) {
       return { error: "Har bir modul obyekt bo‘lishi kerak." };
     }
-    if (Object.keys(module).some((key) => !["title", "description", "lessons"].includes(key))) {
+    if (Object.keys(module).some((key) => !["_id", "title", "description", "lessons"].includes(key))) {
       return { error: "Modulda ruxsat etilmagan maydon bor." };
+    }
+    if (module._id !== undefined && !mongoose.isObjectIdOrHexString(module._id)) {
+      return { error: "Modul ID raqami noto‘g‘ri." };
     }
 
     const title = validateText(module.title, "Modul nomi", 120);
@@ -109,13 +112,16 @@ function validateCurriculum(value) {
       if (
         Object.keys(lesson).some(
           (key) => ![
-            "title", "description", "durationMinutes", "learningObjectives",
+            "_id", "title", "description", "durationMinutes", "learningObjectives",
             "content", "videoUrl", "resources", "practiceInstructions",
             "takeaways", "status", "order",
           ].includes(key),
         )
       ) {
         return { error: "Darsda ruxsat etilmagan maydon bor." };
+      }
+      if (lesson._id !== undefined && !mongoose.isObjectIdOrHexString(lesson._id)) {
+        return { error: "Dars ID raqami noto‘g‘ri." };
       }
 
       const lessonTitle = validateText(lesson.title, "Dars nomi", 160);
@@ -127,6 +133,7 @@ function validateCurriculum(value) {
       }
 
       const normalizedLesson = {
+        ...(lesson._id !== undefined ? { _id: String(lesson._id) } : {}),
         title: lessonTitle.value,
         description: lessonDescription.value,
       };
@@ -213,6 +220,7 @@ function validateCurriculum(value) {
     }
 
     modules.push({
+      ...(module._id !== undefined ? { _id: String(module._id) } : {}),
       title: title.value,
       description: description.value,
       lessons,
@@ -587,22 +595,31 @@ function mergeCurriculumPreservingLessonIds(existingModules, incomingModules) {
 
   return incomingModules.map((incomingModule, moduleIndex) => {
     const existingModule = existingModules?.find(
+      (module) => incomingModule._id && String(module._id) === String(incomingModule._id),
+    ) || existingModules?.find(
       (module) => module.title === incomingModule.title,
     ) || existingModules?.[moduleIndex];
     const incomingLessons = Array.isArray(incomingModule.lessons)
       ? incomingModule.lessons
       : [];
+    const moduleData = { ...incomingModule };
+    delete moduleData._id;
 
     return {
-      ...incomingModule,
+      ...moduleData,
+      ...(existingModule ? { _id: existingModule._id } : {}),
       lessons: incomingLessons.map((incomingLesson, lessonIndex) => {
         const existingLesson = existingModule?.lessons?.find(
+          (lesson) => incomingLesson._id && String(lesson._id) === String(incomingLesson._id),
+        ) || existingModule?.lessons?.find(
           (lesson) => lesson.title === incomingLesson.title,
         ) || existingModule?.lessons?.[lessonIndex];
-        if (!existingLesson) return incomingLesson;
+        const lessonData = { ...incomingLesson };
+        delete lessonData._id;
+        if (!existingLesson) return lessonData;
 
         return {
-          ...incomingLesson,
+          ...lessonData,
           _id: existingLesson._id,
           videoUrl: incomingLesson.videoUrl || existingLesson.videoUrl || "",
           content: incomingLesson.content || existingLesson.content || "",

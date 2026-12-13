@@ -83,7 +83,7 @@
 
 .course-card-rating {
   flex: 0 0 auto;
-  color: #966318;
+  color: var(--rating-ink);
   font-size: 13px;
   font-weight: 650;
 }
@@ -148,7 +148,7 @@
   border: 1px solid var(--accent-primary);
   border-radius: var(--radius-sm);
   background: var(--accent-primary);
-  color: #fff;
+  color: var(--ink-on-accent);
   font-size: 13px;
   font-weight: 650;
   text-decoration: none;
@@ -166,6 +166,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .course-card,
   .course-card-image,
   .course-card-action {

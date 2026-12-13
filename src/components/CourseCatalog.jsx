@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "./Navbar.jsx";
 import CourseCard from "./CourseCard.jsx";
 import DashboardSidebar from "./DashboardSidebar.jsx";
+import usePreferences from "../context/usePreferences.js";
 import useAuth from "../context/useAuth.js";
 import { getCoursesCatalog } from "../api/courses.js";
 import { getMyEnrollments } from "../api/enrollments.js";
@@ -12,6 +13,7 @@ import {
 import "./CourseCatalog.css";
 
 export default function CourseCatalog({ showNavbar = false }) {
+  const { t } = usePreferences();
   const { user, request } = useAuth();
   const [courses, setCourses] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -144,18 +146,18 @@ export default function CourseCatalog({ showNavbar = false }) {
     >
       <div className="course-catalog-heading">
         <div>
-          <h1 id="course-catalog-title">Mavjud Kurslarni ko'rib chiqing...</h1>
+          <h1 id="course-catalog-title">{t("catalog.title")}</h1>
         </div>
         {!isLoading && !error && (
           <p className="course-results-count" aria-live="polite">
-            {pagination?.total ?? filteredCourses.length} ta kurs
+            {pagination?.total ?? filteredCourses.length} {t("catalog.courses")}
           </p>
         )}
       </div>
 
       <div className="course-catalog-controls">
         <label className="course-search">
-          <span className="sr-only">Kurslarni qidirish</span>
+          <span className="sr-only">{t("catalog.search")}</span>
           <span className="course-search-icon" aria-hidden="true">⌕</span>
           <input
             type="search"
@@ -164,25 +166,25 @@ export default function CourseCatalog({ showNavbar = false }) {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Kurs nomi, mavzu yoki o‘qituvchi..."
+            placeholder={t("catalog.searchPlaceholder")}
           />
         </label>
 
         <label className="course-sort">
-          <span>Tartiblash</span>
+          <span>{t("catalog.sort")}</span>
           <select value={sortBy} onChange={(event) => {
             setSortBy(event.target.value);
             setPage(1);
           }}>
-            <option value="newest">Eng yangi</option>
-            <option value="oldest">Eng eski</option>
-            <option value="title">Nomi bo‘yicha</option>
+            <option value="newest">{t("catalog.newest")}</option>
+            <option value="oldest">{t("catalog.oldest")}</option>
+            <option value="title">{t("catalog.titleSort")}</option>
           </select>
         </label>
       </div>
 
       <div className="course-filter-row">
-        <div className="course-category-pills" role="group" aria-label="Toifa bo‘yicha filtrlash">
+        <div className="course-category-pills" role="group" aria-label={t("catalog.all")}>
           <button
             type="button"
             className={`course-pill ${selectedCategory === "" ? "is-active" : ""}`}
@@ -192,7 +194,7 @@ export default function CourseCatalog({ showNavbar = false }) {
             }}
             aria-pressed={selectedCategory === ""}
           >
-            Barchasi
+            {t("catalog.all")}
           </button>
           {categoryOptions.map(({ value, label }) => (
             <button
@@ -211,7 +213,7 @@ export default function CourseCatalog({ showNavbar = false }) {
         </div>
 
         <label className="course-difficulty-filter">
-          <span>Daraja</span>
+          <span>{t("catalog.level")}</span>
           <select
             value={selectedDifficulty}
             onChange={(event) => {
@@ -221,7 +223,7 @@ export default function CourseCatalog({ showNavbar = false }) {
             disabled={difficultyOptions.length === 0}
           >
             <option value="">
-              {difficultyOptions.length ? "Barcha darajalar" : "Daraja ko‘rsatilmagan"}
+              {difficultyOptions.length ? t("catalog.allLevels") : t("catalog.noLevel")}
             </option>
             {difficultyOptions.map(({ value, label }) => (
               <option key={value} value={value}>{label}</option>
@@ -233,30 +235,30 @@ export default function CourseCatalog({ showNavbar = false }) {
       {enrollmentError && (
         <div className="course-enrollment-notice" role="status">
           <span>{enrollmentError}</span>
-          <button type="button" onClick={retryEnrollments}>Qayta urinish</button>
+          <button type="button" onClick={retryEnrollments}>{t("catalog.retry")}</button>
         </div>
       )}
 
       {isLoading && (
-        <p className="course-feedback" role="status">Kurslar yuklanmoqda…</p>
+        <p className="course-feedback" role="status">{t("catalog.loading")}</p>
       )}
 
       {!isLoading && error && (
         <div className="course-feedback course-feedback-error" role="alert">
           <p>{error}</p>
-          <button type="button" onClick={retryCourses}>Qayta urinish</button>
+          <button type="button" onClick={retryCourses}>{t("catalog.retry")}</button>
         </div>
       )}
 
       {!isLoading && !error && pagination?.total === 0 && !hasFilters && (
         <p className="course-feedback">
-          Hozircha kurslar mavjud emas. Keyinroq yana tekshiring.
+          {t("catalog.empty")}
         </p>
       )}
 
       {!isLoading && !error && pagination?.total === 0 && hasFilters && (
         <div className="course-feedback">
-          <p>Qidiruv mezonlariga mos kurs topilmadi.</p>
+          <p>{t("catalog.noResults")}</p>
           <button
             type="button"
             onClick={() => {
@@ -266,7 +268,7 @@ export default function CourseCatalog({ showNavbar = false }) {
               setPage(1);
             }}
           >
-            Filtrlarni tozalash
+            {t("catalog.clearFilters")}
           </button>
         </div>
       )}
@@ -294,8 +296,8 @@ export default function CourseCatalog({ showNavbar = false }) {
                 onClick={() => setPage((current) => current + 1)}
               >
                 {isLoadingMore
-                  ? "Yuklanmoqda…"
-                  : `Yana yuklash (${Math.max(0, pagination.total - courses.length)} ta qoldi)`}
+                  ? t("catalog.loading")
+                  : `${t("catalog.loadMore")} (${Math.max(0, pagination.total - courses.length)} ${t("catalog.remaining")})`}
               </button>
             </div>
           )}

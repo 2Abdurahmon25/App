@@ -807,6 +807,80 @@ export function me(req, res) {
   return res.status(200).json({ user: req.user });
 }
 
+// PATCH /api/auth/profile
+export async function updateProfile(req, res, next) {
+  const { name } = req.body || {};
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+    return res.status(400).json({
+      message: "Ism bo‘sh bo‘lmagan matn bo‘lishi va 80 belgidan oshmasligi kerak.",
+    });
+  }
+
+  try {
+    const trimmedName = name.trim();
+    const result = await User.updateOne(
+      { _id: req.user.id },
+      { $set: { name: trimmedName } },
+    );
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    }
+
+    return res.status(200).json({
+      user: { ...req.user, name: trimmedName },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/auth/password
+export async function updatePassword(req, res, next) {
+  const { currentPassword, newPassword } = req.body || {};
+  if (
+    typeof currentPassword !== "string"
+    || !currentPassword
+    || Buffer.byteLength(currentPassword, "utf8") > maximumPasswordBytes
+    || !isValidPassword(newPassword)
+  ) {
+    return res.status(400).json({
+      message: "Joriy parol va kamida 8 belgidan iborat yangi parol talab qilinadi (har biri UTF-8 formatida 72 baytdan oshmasligi kerak).",
+    });
+  }
+
+  try {
+    const user = await User.findById(req.user.id).select("+password");
+    if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
+      return res.status(401).json({ message: "Joriy parol noto‘g‘ri." });
+    }
+
+    const updated = await User.updateOne(
+      { _id: user._id, password: user.password },
+      {
+        $set: {
+          password: await bcrypt.hash(newPassword, saltRounds),
+          "refreshTokens.$[session].revokedAt": new Date(),
+        },
+      },
+      {
+        arrayFilters: [
+          {
+            "session.familyId": { $ne: req.sessionFamilyId },
+            "session.revokedAt": null,
+          },
+        ],
+      },
+    );
+    if (updated.modifiedCount !== 1) {
+      return res.status(401).json({ message: "Joriy parol noto‘g‘ri." });
+    }
+
+    return res.status(200).json({ message: "Parol muvaffaqiyatli yangilandi." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // POST /api/auth/forgot-password
 export async function forgotPassword(req, res, next) {
   const { email } = req.body || {};

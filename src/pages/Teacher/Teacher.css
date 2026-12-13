@@ -1,6 +1,6 @@
 .teacher-page {
   min-height: 100vh;
-  background: #f7faf8;
+  background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
@@ -64,7 +64,7 @@
   border: 1px solid var(--accent-primary);
   border-radius: 5px;
   background: var(--accent-primary);
-  color: #fff;
+  color: var(--ink-on-accent);
   font-size: 12px;
   font-weight: 650;
   text-decoration: none;
@@ -153,7 +153,7 @@
   font-size: 24px;
 }
 
-.teacher-section-heading > a {
+.teacher-section-heading>a {
   color: var(--accent-primary);
   font-size: 12px;
   font-weight: 650;
@@ -192,7 +192,7 @@
   border-radius: 4px;
 }
 
-.teacher-course-row > img {
+.teacher-course-row>img {
   width: 62px;
   height: 48px;
   border-radius: 3px;
@@ -344,7 +344,7 @@
   font-size: 11px;
 }
 
-.teacher-pagination > div {
+.teacher-pagination>div {
   display: flex;
   gap: 7px;
 }

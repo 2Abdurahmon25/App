@@ -1,6 +1,6 @@
 .course-detail-page {
   min-height: 100vh;
-  background: #f7faf8;
+  background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
@@ -41,7 +41,7 @@
   isolation: isolate;
 }
 
-.course-detail-hero > img,
+.course-detail-hero>img,
 .course-detail-hero-shade {
   position: absolute;
   z-index: -1;
@@ -50,7 +50,7 @@
   height: 100%;
 }
 
-.course-detail-hero > img {
+.course-detail-hero>img {
   object-fit: cover;
   object-position: center 45%;
 }
@@ -206,31 +206,31 @@
   font-weight: 700;
 }
 
-.course-curriculum > .course-detail-list > li > strong {
+.course-curriculum>.course-detail-list>li>strong {
   color: #344039;
 }
 
-.course-curriculum > .course-detail-list > li > p,
-.course-curriculum > .course-detail-list > li > ol > li > p {
+.course-curriculum>.course-detail-list>li>p,
+.course-curriculum>.course-detail-list>li>ol>li>p {
   margin: 4px 0;
   color: var(--ink-muted);
   font-size: 11px;
 }
 
-.course-curriculum > .course-detail-list > li > ol {
+.course-curriculum>.course-detail-list>li>ol {
   display: grid;
   gap: 5px;
   margin: 7px 0 0;
   padding-left: 19px;
 }
 
-.course-curriculum > .course-detail-list > li > ol > li > small {
+.course-curriculum>.course-detail-list>li>ol>li>small {
   display: block;
   color: var(--ink-muted);
   font-size: 10px;
 }
 
-.course-curriculum > .course-detail-list > li > ol > li {
+.course-curriculum>.course-detail-list>li>ol>li {
   padding: 4px 0;
 }
 

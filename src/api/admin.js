@@ -21,3 +21,17 @@ export async function getAdminTeachers(request, params = {}) {
 export async function getAdminCourses(request, params = {}) {
   return request(`/admin/courses?${buildQuery(params)}`);
 }
+
+export async function updateAdminUserRole(request, userId, role) {
+  return request(`/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: "PATCH",
+    body: { role },
+  });
+}
+
+export async function updateAdminCourseStatus(request, courseId, status) {
+  return request(`/admin/courses/${encodeURIComponent(courseId)}/status`, {
+    method: "PATCH",
+    body: { status },
+  });
+}

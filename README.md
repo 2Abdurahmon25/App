@@ -53,6 +53,31 @@ npm run dev
 
 The API connects to MongoDB before it starts listening. You can also use `npm run dev:api` and `npm run dev:web` in separate terminals.
 
+## Demo data
+
+With a non-production `NODE_ENV` and a configured `MONGO_URI`, create sample accounts, published courses and lessons, enrollments, a quiz, announcements, and discussions:
+
+```bash
+npm --prefix backend run seed
+```
+
+The script is idempotent. To remove and recreate only its own demo users and records, run:
+
+```bash
+npm --prefix backend run seed -- --reset
+```
+
+It prints the demo login credentials after seeding. The default development password is `EduFlowDemo2026!` for these sample accounts:
+
+| Role | Email |
+| --- | --- |
+| Admin | `admin@eduflow.local` |
+| Teacher | `teacher@eduflow.local` |
+| Student | `student1@eduflow.local` |
+| Student | `student2@eduflow.local` |
+
+These are local demonstration credentials, not production credentials. The script refuses to run when `NODE_ENV=production`.
+
 ## Authentication architecture
 
 - Public registration continues to create `student` accounts and hash passwords with bcryptjs. A cryptographically random verification token is emailed as a frontend link; MongoDB stores only its SHA-256 hash and expiry.
@@ -78,6 +103,8 @@ All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: ap
 | `POST /refresh` | Refresh cookie | Rotate refresh session and return an access JWT |
 | `POST /logout` | Refresh cookie | Revoke the current refresh-token family |
 | `GET /me` | Bearer access JWT | Return the authenticated safe user |
+| `PATCH /profile` | Bearer access JWT | Update the account name using `{ "name": "..." }` |
+| `PATCH /password` | Bearer access JWT | Change the password using `{ "currentPassword": "...", "newPassword": "..." }` and revoke other refresh sessions |
 | `POST /forgot-password` | Public | Request a reset code using `{ "email": "..." }` |
 | `POST /reset-password` | Public | Set a new password with `{ "email": "...", "code": "123456", "password": "..." }` |
 
@@ -199,7 +226,7 @@ All endpoints are prefixed with `/api/courses`:
 | `PATCH /:courseId` | Owning teacher or admin | Update one or more course fields |
 | `DELETE /:courseId` | Owning teacher or admin | Delete a course and its stored cover |
 
-Course input supports `title`, `description`, `category`, `difficulty` (`beginner`, `intermediate`, or `advanced`), `status` (`draft` or `published`), `learningObjectives`, and `curriculum`. Curriculum is an array of modules; each module has a title, optional description, and lessons with a title, optional description, and optional `durationMinutes`. Titles are limited to 120 characters, descriptions to 5,000, categories to 60, and the API also bounds the number and size of modules, lessons, and objectives. Teacher ownership is taken from the authenticated session; a teacher cannot select another owner.
+Course input supports `title`, `description`, `category`, `difficulty` (`beginner`, `intermediate`, or `advanced`), `status` (`draft` or `published`), `learningObjectives`, and `curriculum`. Curriculum is an array of modules; each module has a title, optional description, and lessons with optional preserved `_id` values, descriptions, durations, content, video URLs, objectives, practice instructions, takeaways, resources, status, and order. Module and lesson IDs are matched to the existing curriculum during updates, so reordering does not replace subdocuments or lose their rich lesson data. Titles are limited to 120 characters, descriptions to 5,000, categories to 60, and the API also bounds the number and size of modules, lessons, and objectives. Teacher ownership is taken from the authenticated session; a teacher cannot select another owner.
 
 The public catalog accepts `search`, `category`, `difficulty`, `sort` (`newest`, `oldest`, `title`, or `popular`), `page`, and `limit` query parameters. Filtering, sorting, counting, and pagination run in MongoDB; the response includes available categories/difficulties and pagination metadata. Public course responses contain only published lesson outlines, never lesson content, resources, practice instructions, private video URLs, or teacher email addresses. Course deletion removes its quizzes, attempts, announcements, discussions, notes, bookmarks, and enrollments in one transaction. Admin reassignment updates the teacher reference on existing quizzes and announcements as well.
 
@@ -217,6 +244,10 @@ The admin-only workspace at `/admin/dashboard` shows platform statistics and pag
 | `GET /api/admin/users` | Search/filter users with `role`, `search`, `page`, and `limit` query parameters |
 | `GET /api/admin/teachers` | Search and paginate teacher accounts, including each teacher's course count |
 | `GET /api/admin/courses` | Search/filter courses with `status`, `search`, `page`, and `limit` query parameters |
+| `PATCH /api/admin/users/:userId/role` | Set a student/teacher role; administrators cannot be changed |
+| `PATCH /api/admin/courses/:courseId/status` | Publish or unpublish a course |
+
+The admin workspace supports inline role changes and course publication controls; successful changes refresh the dashboard statistics. On the student dashboard, completed enrollments receive printable certificates, and lesson videos use provider embeds only for HTTPS YouTube/Vimeo links. Account name and password changes are available at `/settings`.
 
 ## Learning content, quizzes, and student tools
 

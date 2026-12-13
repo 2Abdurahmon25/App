@@ -550,6 +550,106 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(edited.status, 200);
   assert.equal((await edited.json()).course.title, "Advanced Algebra");
 
+  const storedCourse = courses.find((course) => course._id === courseId);
+  storedCourse.curriculum = [
+    {
+      _id: "64b000000000000000000031",
+      title: "Module One",
+      description: "First module",
+      lessons: [
+        {
+          _id: "64b000000000000000000041",
+          title: "Lesson One",
+          description: "First lesson",
+          content: "Keep this rich lesson content.",
+          videoUrl: "https://example.com/lesson-one.mp4",
+          practiceInstructions: "Complete the first exercise.",
+          resources: [{ name: "Guide", description: "", type: "link", url: "https://example.com/guide" }],
+          status: "published",
+          order: 0,
+        },
+        {
+          _id: "64b000000000000000000042",
+          title: "Lesson Two",
+          description: "Second lesson",
+          content: "Keep this second lesson content.",
+          status: "draft",
+          order: 1,
+        },
+      ],
+    },
+    {
+      _id: "64b000000000000000000032",
+      title: "Module Two",
+      description: "Second module",
+      lessons: [{ _id: "64b000000000000000000043", title: "Lesson Three", description: "Third lesson" }],
+    },
+  ];
+  const reordered = await request(`/api/courses/${courseId}`, {
+    method: "PATCH",
+    id: teacherId,
+    body: {
+      curriculum: [
+        {
+          _id: "64b000000000000000000032",
+          title: "Module Two",
+          description: "Second module",
+          lessons: [{ _id: "64b000000000000000000043", title: "Lesson Three", description: "Third lesson" }],
+        },
+        {
+          _id: "64b000000000000000000031",
+          title: "Module One",
+          description: "First module",
+          lessons: [
+            {
+              _id: "64b000000000000000000042",
+              title: "Lesson Two",
+              description: "Second lesson",
+              content: "Keep this second lesson content.",
+              status: "draft",
+              order: 0,
+            },
+            {
+              _id: "64b000000000000000000041",
+              title: "Lesson One",
+              description: "First lesson",
+              content: "Keep this rich lesson content.",
+              videoUrl: "https://example.com/lesson-one.mp4",
+              practiceInstructions: "Complete the first exercise.",
+              resources: [{ name: "Guide", description: "", type: "link", url: "https://example.com/guide" }],
+              status: "published",
+              order: 1,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  assert.equal(reordered.status, 200);
+  const reorderedCurriculum = (await reordered.json()).course.curriculum;
+  assert.deepEqual(reorderedCurriculum.map((module) => module._id), [
+    "64b000000000000000000032",
+    "64b000000000000000000031",
+  ]);
+  assert.deepEqual(reorderedCurriculum[1].lessons.map((lesson) => lesson._id), [
+    "64b000000000000000000042",
+    "64b000000000000000000041",
+  ]);
+  assert.equal(reorderedCurriculum[1].lessons[1].status, "published");
+  assert.equal(reorderedCurriculum[1].lessons[1].content, "Keep this rich lesson content.");
+  assert.equal(reorderedCurriculum[1].lessons[1].practiceInstructions, "Complete the first exercise.");
+  assert.equal(reorderedCurriculum[1].lessons[1].resources[0].name, "Guide");
+  assert.equal(reorderedCurriculum[1].lessons[0].status, "draft");
+
+  const invalidNestedId = await request(`/api/courses/${courseId}`, {
+    method: "PATCH",
+    id: teacherId,
+    body: {
+      curriculum: [{ _id: "not-an-id", title: "Invalid", lessons: [] }],
+    },
+  });
+  assert.equal(invalidNestedId.status, 400);
+
   const hiddenFromCatalog = await request("/api/courses");
   assert.deepEqual((await hiddenFromCatalog.json()).courses, []);
   const hiddenDetail = await request(`/api/courses/${courseId}`);

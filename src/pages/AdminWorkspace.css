@@ -1,6 +1,6 @@
 .admin-workspace-page {
   min-height: 100vh;
-  background: #f7faf8;
+  background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
@@ -57,7 +57,7 @@
 }
 
 .admin-primary-link,
-.admin-panel-heading > a {
+.admin-panel-heading>a {
   color: var(--accent-primary);
   font-size: 12px;
   font-weight: 650;
@@ -73,7 +73,7 @@
   border: 1px solid var(--accent-primary);
   border-radius: 5px;
   background: var(--accent-primary);
-  color: #fff;
+  color: var(--ink-on-accent);
 }
 
 .admin-primary-link:hover {
@@ -155,7 +155,7 @@
   font-weight: 500;
 }
 
-.admin-workspace-panel > p,
+.admin-workspace-panel>p,
 .admin-panel-heading p {
   color: var(--ink-muted);
   font-size: 12px;
@@ -246,6 +246,55 @@
   color: var(--ink-secondary);
 }
 
+.admin-inline-role {
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 11px;
+}
+
+.admin-inline-role:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.admin-course-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-course-actions button {
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-course-actions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.admin-action-error {
+  padding: 10px 12px;
+  border: 1px solid var(--status-error-border);
+  border-radius: 4px;
+  background: var(--status-error-bg);
+  color: var(--status-error-ink);
+  font-size: 12px;
+}
+
 .admin-workspace-table strong,
 .admin-workspace-table small {
   display: block;
@@ -312,7 +361,7 @@
   font-size: 11px;
 }
 
-.admin-pagination > div {
+.admin-pagination>div {
   display: flex;
   gap: 7px;
 }
@@ -366,4 +415,3 @@
     flex-direction: column;
   }
 }
-

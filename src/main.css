@@ -1,11 +1,16 @@
 :root {
-  /* Color Palette — Soft White & Forest Green */
+  color-scheme: light;
+
+  /* Shared light-theme tokens */
   --bg-canvas: #f7faf8;
   --bg-surface: #fbfcfb;
   --bg-sunken: #edf3ef;
+  --bg-elevated: #ffffff;
   --ink-primary: #101828;
   --ink-secondary: #475467;
   --ink-muted: #667085;
+  --ink-heading: #29322b;
+  --ink-on-accent: #ffffff;
   --accent-primary: #245c45;
   --accent-primary-hover: #1c4937;
   --accent-primary-active: #15382a;
@@ -14,6 +19,9 @@
   --accent-warm-tint: #eaf2ec;
   --border-subtle: #e2e6ec;
   --border-strong: #cdd4df;
+  --border-table: #edf0ea;
+  --overlay-scrim: rgba(16, 24, 40, 0.58);
+  --navbar-glass: rgba(248, 249, 250, 0.9);
 
   /* Feedback */
   --status-success-bg: #ecfdf3;
@@ -25,6 +33,10 @@
   --status-warn-bg: #fffaeb;
   --status-warn-border: #fedf89;
   --status-warn-ink: #b54708;
+  --status-success-surface: #e8f7ee;
+  --status-error-surface: #fef3f2;
+  --status-warn-surface: #fff7e6;
+  --rating-ink: #966318;
 
   /* Typography */
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -49,6 +61,46 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #171d1a;
+  --bg-surface: #202824;
+  --bg-sunken: #131916;
+  --bg-elevated: #28322d;
+  --ink-primary: #edf3ef;
+  --ink-secondary: #c2cec6;
+  --ink-muted: #98a79d;
+  --ink-heading: #e5eee8;
+  --ink-on-accent: #14251b;
+  --accent-primary: #82c5a1;
+  --accent-primary-hover: #9bd5b4;
+  --accent-primary-active: #b0e1c4;
+  --accent-tint: #293b31;
+  --accent-warm: #e9aa70;
+  --accent-warm-tint: #3a3025;
+  --border-subtle: #35423b;
+  --border-strong: #4a5a50;
+  --border-table: #303b35;
+  --overlay-scrim: rgba(3, 8, 5, 0.72);
+  --navbar-glass: rgba(23, 29, 26, 0.92);
+  --status-success-bg: #1d382b;
+  --status-success-border: #315d43;
+  --status-success-ink: #a6e4b7;
+  --status-error-bg: #3a2422;
+  --status-error-border: #653c38;
+  --status-error-ink: #ffb4a9;
+  --status-warn-bg: #3a3020;
+  --status-warn-border: #66512c;
+  --status-warn-ink: #f4cd83;
+  --status-success-surface: #24402e;
+  --status-error-surface: #3a2422;
+  --status-warn-surface: #3a3020;
+  --rating-ink: #f0c77b;
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --shadow-focus: 0 0 0 3px rgba(130, 197, 161, 0.28);
 }
 
 *,
@@ -97,6 +149,92 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+}
+
+:root[data-theme="dark"] :is(.home-page,
+  .course-catalog-page,
+  .course-detail-page,
+  .course-management-page,
+  .dashboard-page,
+  .admin-workspace-page,
+  .teacher-page,
+  .learning-page,
+  .learning-tools-page,
+  .auth-page,
+  .verify-page) {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is([class$="-card"],
+  [class$="-panel"],
+  [class$="-form"],
+  [class$="-section"],
+  [class$="-dialog"]) {
+  border-color: var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(input, select, textarea) {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: var(--ink-muted);
+}
+
+:root[data-theme="dark"] :is(h1, h2, h3, h4) {
+  color: var(--ink-heading);
+}
+
+:root[data-theme="dark"] :is(.admin-workspace-table th,
+  .admin-workspace-table td,
+  .course-management-field,
+  .course-detail-category,
+  .course-detail-level,
+  .course-card-rating) {
+  color: var(--ink-secondary);
+}
+
+:root[data-theme="dark"] .course-card-rating {
+  color: var(--rating-ink);
+}
+
+:root[data-theme="dark"] .learning-tools-primary {
+  background: var(--accent-primary) !important;
+  color: var(--ink-on-accent) !important;
+}
+
+:root[data-theme="dark"] :is(.lesson-tools button, .quiz-shell button) {
+  color: var(--ink-on-accent);
+}
+
+:root[data-theme="dark"] .course-detail-hero {
+  background-color: var(--bg-elevated);
+}
+
+:root[data-theme="dark"] .course-detail-hero-shade {
+  background: linear-gradient(90deg, rgba(19, 25, 22, 0.96), rgba(19, 25, 22, 0.52));
+}
+
+:root[data-theme="dark"] .auth-showcase {
+  background: linear-gradient(145deg, #1a241e 0%, var(--bg-canvas) 56%, #1b2024 100%);
+  color: var(--ink-primary);
+}
+
+:root[data-theme="dark"] :is(.course-management-success, [class*="status-success"]) {
+  border-color: var(--status-success-border);
+  background-color: var(--status-success-bg);
+  color: var(--status-success-ink);
+}
+
+:root[data-theme="dark"] :is(.course-management-error, [class*="status-error"]) {
+  border-color: var(--status-error-border);
+  background-color: var(--status-error-bg);
+  color: var(--status-error-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

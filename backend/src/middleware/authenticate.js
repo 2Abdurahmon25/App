@@ -41,6 +41,7 @@ export default async function authenticate(req, res, next) {
       email: user.email,
       role: user.role === "instructor" ? "teacher" : user.role,
     };
+    req.sessionFamilyId = payload.sid;
 
     return next();
   } catch (error) {

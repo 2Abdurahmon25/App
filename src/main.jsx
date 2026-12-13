@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { PreferencesProvider } from "./context/PreferencesContext.jsx";
 import Home from "./pages/Home.jsx";
 import AuthLayout from "./pages/Accounts/AuthLayout.jsx";
 import Login from "./pages/Accounts/Login.jsx";
@@ -23,12 +24,14 @@ import TeacherAnalytics from "./pages/Teacher/TeacherAnalytics.jsx";
 import AdminWorkspace from "./pages/AdminWorkspace.jsx";
 import LearningWorkspace from "./pages/LearningWorkspace.jsx";
 import TeacherLearningTools from "./pages/TeacherLearningTools.jsx";
+import AccountSettings from "./pages/AccountSettings.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
+        <PreferencesProvider>
+          <Routes>
           <Route path="/" element={<Home />} />
           <Route element={<AuthLayout />}>
             <Route path="/create-account" element={<CreateAccount />} />
@@ -47,6 +50,14 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             element={
               <RequireAuth>
                 <RoleDashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <RequireAuth>
+                <AccountSettings />
               </RequireAuth>
             }
           />
@@ -114,7 +125,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               </RequireAuth>
             }
           />
-        </Routes>
+          </Routes>
+        </PreferencesProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

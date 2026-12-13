@@ -243,6 +243,23 @@ export function AuthProvider({ children }) {
     [request],
   );
 
+  const updateProfile = useCallback(async (name) => {
+    const data = await request("/auth/profile", {
+      method: "PATCH",
+      body: { name },
+    });
+    setUser(data.user);
+    return data.user;
+  }, [request]);
+
+  const updatePassword = useCallback(
+    (currentPassword, newPassword) => request("/auth/password", {
+      method: "PATCH",
+      body: { currentPassword, newPassword },
+    }),
+    [request],
+  );
+
   const value = {
     user,
     accessToken,
@@ -257,6 +274,8 @@ export function AuthProvider({ children }) {
     resendVerification,
     forgotPassword,
     resetPassword,
+    updateProfile,
+    updatePassword,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

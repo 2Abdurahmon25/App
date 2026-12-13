@@ -6,6 +6,7 @@ import {
   getCourseLessonCount,
   getLocalizedCourseCategory,
 } from "../utils/course.js";
+import usePreferences from "../context/usePreferences.js";
 import "./CourseCard.css";
 
 function getInstructor(course) {
@@ -15,6 +16,7 @@ function getInstructor(course) {
 }
 
 export default function CourseCard({ course, enrolled = false }) {
+  const { t } = usePreferences();
   const courseId = course._id || course.id;
   const category = getLocalizedCourseCategory(course);
   const difficulty = getCourseDifficulty(course);
@@ -24,9 +26,9 @@ export default function CourseCard({ course, enrolled = false }) {
   const studentCount = course.studentCount ?? course.enrollmentCount;
   const rating = course.rating ?? course.averageRating;
   const metadata = [
-    lessonCount != null ? `${lessonCount} ta dars` : "",
+    lessonCount != null ? `${lessonCount} ${t("course.lessons")}` : "",
     duration || "",
-    studentCount != null ? `${studentCount} nafar tinglovchi` : "",
+    studentCount != null ? `${studentCount} ${t("course.students")}` : "",
   ].filter(Boolean);
 
   return (
@@ -61,20 +63,20 @@ export default function CourseCard({ course, enrolled = false }) {
           <span className="course-instructor-avatar" aria-hidden="true">
             {instructor ? instructor.trim().charAt(0).toLocaleUpperCase() : "—"}
           </span>
-          <span>{instructor || "O‘qituvchi haqida ma’lumot yo‘q"}</span>
+          <span>{instructor || t("course.instructorMissing")}</span>
         </div>
 
         <div className="course-card-footer">
           <div className="course-card-meta" aria-label="Kurs ma’lumotlari">
             {metadata.length > 0
               ? metadata.map((item) => <span key={item}>{item}</span>)
-              : <span>Kurs tafsilotlari e’lon qilinmagan</span>}
+              : <span>{t("course.detailsMissing")}</span>}
           </div>
           <Link
             className="course-card-action"
             to={`/courses/${encodeURIComponent(courseId)}`}
           >
-            {enrolled ? "O‘qishni davom ettirish" : "Kursni ko‘rish"}
+            {enrolled ? t("course.continue") : t("course.view")}
             <span aria-hidden="true">→</span>
           </Link>
         </div>

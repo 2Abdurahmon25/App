@@ -182,7 +182,7 @@
 .course-pill.is-active {
   border-color: var(--accent-primary);
   background: var(--accent-primary);
-  color: #fff;
+  color: var(--ink-on-accent);
 }
 
 .course-grid {

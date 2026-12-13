@@ -142,13 +142,11 @@ export default function Login() {
           Edu’da yangimisiz?{" "}
           <Link className="auth-link" to="/create-account">Hisob yarating</Link>
         </p>
-        {import.meta.env.MODE !== "production" && (
-          <p className="auth-footer">
-            <Link className="auth-link" to="/skip-account" state={location.state}>
-              Hisob yaratishni o‘tkazib yuborish (Test)
-            </Link>
-          </p>
-        )}
+        <p className="auth-footer">
+          <Link className="auth-link" to="/skip-account" state={location.state}>
+            Hisob yaratishni o‘tkazib yuborish (Test)
+          </Link>
+        </p>
         {needsVerification && (
           <p className="auth-footer">
             <Link className="auth-link" to="/verify-email">

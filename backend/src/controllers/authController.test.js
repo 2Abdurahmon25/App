@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
+import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 process.env.JWT_ACCESS_SECRET = "test-only-signing-secret-with-32-bytes-minimum";
@@ -71,6 +72,9 @@ function conditionMatches(value, condition) {
     }
     if (Object.hasOwn(condition, "$in")) {
       return condition.$in.includes(value);
+    }
+    if (Object.hasOwn(condition, "$ne")) {
+      return value !== condition.$ne;
     }
   }
 
@@ -297,6 +301,17 @@ async function post(path, body, cookie) {
     headers: {
       "Content-Type": "application/json",
       ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function patch(path, body, accessToken) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -568,6 +583,105 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     headers: { Authorization: `Bearer ${secondLoginData.accessToken}` },
   });
   assert.equal(loggedOutAccess.status, 401);
+});
+
+test("profile updates validate and return the trimmed public user", async () => {
+  users.length = 0;
+  const account = await post("/api/auth/quick-account", {
+    name: "Profile User",
+    email: "profile@example.com",
+    password: "examplepassword",
+    role: "student",
+  });
+  const { accessToken } = await readJson(account);
+
+  assert.equal((await patch("/api/auth/profile", { name: "New Name" })).status, 401);
+  assert.equal((await patch("/api/auth/profile", { name: "" }, accessToken)).status, 400);
+  assert.equal((await patch("/api/auth/profile", { name: "   " }, accessToken)).status, 400);
+  assert.equal((await patch(
+    "/api/auth/profile",
+    { name: "a".repeat(81) },
+    accessToken,
+  )).status, 400);
+
+  const response = await patch(
+    "/api/auth/profile",
+    { name: "  Updated Profile  " },
+    accessToken,
+  );
+  assert.equal(response.status, 200);
+  const data = await readJson(response);
+  assert.equal(data.user.name, "Updated Profile");
+  assert.equal(users[0].name, "Updated Profile");
+  assert.equal(data.user.email, "profile@example.com");
+  assert.equal(Object.hasOwn(data.user, "password"), false);
+  assert.equal(Object.hasOwn(data.user, "refreshTokens"), false);
+});
+
+test("password changes verify byte limits and preserve only the current refresh family", async () => {
+  users.length = 0;
+  const account = await post("/api/auth/quick-account", {
+    name: "Password User",
+    email: "password@example.com",
+    password: "examplepassword",
+    role: "student",
+  });
+  const { accessToken } = await readJson(account);
+  const familyId = jwt.decode(accessToken).sid;
+  const currentFamilySibling = {
+    tokenHash: "same-family-token",
+    familyId,
+    expiresAt: new Date(Date.now() + 60_000),
+    revokedAt: null,
+    createdAt: new Date(),
+  };
+  const otherSession = {
+    tokenHash: "other-family-token",
+    familyId: "other-family",
+    expiresAt: new Date(Date.now() + 60_000),
+    revokedAt: null,
+    createdAt: new Date(),
+  };
+  users[0].refreshTokens.push(currentFamilySibling, otherSession);
+
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "examplepassword",
+    newPassword: "newpassword",
+  })).status, 401);
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "",
+    newPassword: "newpassword",
+  }, accessToken)).status, 400);
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "é".repeat(37),
+    newPassword: "newpassword",
+  }, accessToken)).status, 400);
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "examplepassword",
+    newPassword: "short",
+  }, accessToken)).status, 400);
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "examplepassword",
+    newPassword: "é".repeat(37),
+  }, accessToken)).status, 400);
+  assert.equal((await patch("/api/auth/password", {
+    currentPassword: "incorrect-password",
+    newPassword: "newpassword",
+  }, accessToken)).status, 401);
+
+  const response = await patch("/api/auth/password", {
+    currentPassword: "examplepassword",
+    newPassword: "NewPassword2026!",
+  }, accessToken);
+  assert.equal(response.status, 200);
+  assert.equal(typeof (await readJson(response)).message, "string");
+  assert.equal(await bcrypt.compare("NewPassword2026!", users[0].password), true);
+  assert.equal(users[0].refreshTokens.find(
+    (session) => session.tokenHash === currentFamilySibling.tokenHash,
+  ).revokedAt, null);
+  assert.ok(users[0].refreshTokens.find(
+    (session) => session.tokenHash === otherSession.tokenHash,
+  ).revokedAt instanceof Date);
 });
 
 test("simultaneous refreshes preserve the active family and do not clear its cookie", async () => {

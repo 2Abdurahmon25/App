@@ -18,6 +18,8 @@ const navigation = [
   { label: "Quizzes", section: "quizzes", icon: "✓" },
   { label: "Announcements", section: "announcements", icon: "✉" },
   { label: "Bookmarks", section: "bookmarks", icon: "☆" },
+  { label: "Certificates", section: "certificates", icon: "◇" },
+  { label: "Settings", to: "/settings", icon: "⚙" },
 ];
 const uzbekMonths = [
   "yanvar", "fevral", "mart", "aprel", "may", "iyun",
@@ -43,6 +45,18 @@ function formatActivityDate(value) {
   return Number.isNaN(date.getTime())
     ? ""
     : date.toLocaleDateString("uz-UZ", { day: "numeric", month: "short" });
+}
+
+function formatCertificateDate(value) {
+  if (!value) return "Sana ko‘rsatilmagan";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Sana ko‘rsatilmagan"
+    : date.toLocaleDateString("uz-UZ", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
 }
 
 function EmptyState({ children }) {
@@ -74,6 +88,7 @@ export default function Dashboard() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [selectedCertificate, setSelectedCertificate] = useState(null);
   const [activeSection, setActiveSection] = useState(
     () => window.location.hash.slice(1) || "overview",
   );
@@ -190,6 +205,12 @@ export default function Dashboard() {
     ).slice(0, 3),
     [coursesState.items, enrolledCourseIds],
   );
+  const completedEnrollments = useMemo(
+    () => enrollments.filter(
+      (enrollment) => enrollment.progressPercent === 100 || enrollment.status === "completed",
+    ),
+    [enrollments],
+  );
   const weeklyActivity = enrollmentsState.weeklyActivity;
   const highestDailyCount = Math.max(
     1,
@@ -235,7 +256,7 @@ export default function Dashboard() {
           {navigation.map((item) => item.to ? (
             <Link
               key={item.label}
-              className="dashboard-nav-link"
+              className={`dashboard-nav-link ${item.to === "/settings" ? "dashboard-settings-link" : ""}`}
               to={item.to}
               onClick={() => setIsNavOpen(false)}
             >
@@ -611,6 +632,44 @@ export default function Dashboard() {
             )}
           </section>
 
+          <section className="dashboard-panel dashboard-certificates-panel" id="certificates">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-section-kicker">ERISHILGAN YUTUQLAR</span>
+                <h2>Sertifikatlar</h2>
+              </div>
+            </div>
+            {enrollmentStatus === "loading" ? (
+              <p className="dashboard-panel-state" role="status">Sertifikatlar yuklanmoqda…</p>
+            ) : enrollmentStatus === "error" ? (
+              <p className="dashboard-panel-state">Sertifikatlarni yuklab bo‘lmadi.</p>
+            ) : completedEnrollments.length === 0 ? (
+              <EmptyState>Kursni yakunlaganingizda sertifikatlaringiz shu yerda ko‘rinadi.</EmptyState>
+            ) : (
+              <div className="dashboard-certificate-grid">
+                {completedEnrollments.map((enrollment) => (
+                  <article
+                    className="dashboard-certificate-card"
+                    key={enrollment._id || enrollment.course?._id}
+                  >
+                    <span className="dashboard-certificate-icon" aria-hidden="true">◇</span>
+                    <div>
+                      <span className="dashboard-certificate-label">YAKUNLANGAN KURS</span>
+                      <h3>{enrollment.course?.title || "Kurs"}</h3>
+                      <p>{formatCertificateDate(enrollment.completedAt)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCertificate(enrollment)}
+                    >
+                      Sertifikatni ko‘rish
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className="dashboard-tools-panel" aria-label="Boshqa xizmatlar">
             <div className="dashboard-section-heading">
               <div>
@@ -622,9 +681,7 @@ export default function Dashboard() {
               {[
                 ["messages", "✉", "Messages", "Xabarlar xizmati hozircha mavjud emas."],
                 ["grades", "✓", "Grades", "Baholash ma’lumotlari hali kiritilmagan."],
-                ["certificates", "◇", "Certificates", "Sertifikatlar hozircha mavjud emas."],
                 ["resources", "▧", "Resources", "O‘quv resurslari hali joylanmagan."],
-                ["settings", "⚙", "Settings", "Hisob sozlamalari bu versiyada mavjud emas."],
                 ["help", "?", "Help & Support", "Yordam bo‘limi uchun aloqa ma’lumoti sozlanmagan."],
               ].map(([section, icon, title, description]) => (
                 <article className="dashboard-tool-card" id={section} key={section}>
@@ -639,6 +696,48 @@ export default function Dashboard() {
           </section>
         </div>
       </main>
+      {selectedCertificate && (
+        <div
+          className="dashboard-certificate-overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedCertificate(null);
+          }}
+        >
+          <section
+            className="dashboard-certificate-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="certificate-title"
+          >
+            <div className="dashboard-certificate-actions">
+              <button type="button" onClick={() => setSelectedCertificate(null)}>Yopish</button>
+              <button type="button" onClick={() => window.print()}>Chop etish / PDF saqlash</button>
+            </div>
+            <article className="dashboard-certificate">
+              <span className="dashboard-certificate-brand">edu<span>.</span></span>
+              <p className="dashboard-certificate-kicker">MUVAFFAQIYAT SERTIFIKATI</p>
+              <h2 id="certificate-title">Kursni muvaffaqiyatli yakunladi</h2>
+              <p className="dashboard-certificate-caption">Ushbu sertifikat quyidagiga taqdim etiladi</p>
+              <p className="dashboard-certificate-student">{user?.name || "Talaba"}</p>
+              <p className="dashboard-certificate-caption">quyidagi kursni tugatgani uchun</p>
+              <p className="dashboard-certificate-course">
+                {selectedCertificate.course?.title || "Kurs"}
+              </p>
+              <div className="dashboard-certificate-details">
+                <span>
+                  <small>O‘qituvchi</small>
+                  <strong>{selectedCertificate.course?.teacher?.name || "Ko‘rsatilmagan"}</strong>
+                </span>
+                <span>
+                  <small>Tugallangan sana</small>
+                  <strong>{formatCertificateDate(selectedCertificate.completedAt)}</strong>
+                </span>
+              </div>
+            </article>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

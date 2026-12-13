@@ -10,10 +10,12 @@ const teacherNavigation = [
   { label: "Students", to: "/teacher/students", active: "students", icon: "♙" },
   { label: "Analytics", to: "/teacher/analytics", active: "analytics", icon: "▥" },
   { label: "Learning Tools", to: "/teacher/learning-tools", active: "learning-tools", icon: "✎" },
+  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
 const adminNavigation = [
   { label: "Overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
   { label: "Manage Courses", to: "/manage/courses", active: "manage", icon: "▤" },
+  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
 
 function getInitials(name) {
@@ -35,7 +37,7 @@ const navigation = [
   { label: "Grades", section: "grades", icon: "✓" },
   { label: "Certificates", section: "certificates", icon: "◇" },
   { label: "Resources", section: "resources", icon: "▧" },
-  { label: "Settings", section: "settings", icon: "⚙" },
+  { label: "Settings", to: "/settings", active: "settings", icon: "⚙" },
   { label: "Help & Support", section: "help", icon: "?" },
 ];
 
@@ -96,7 +98,9 @@ export default function DashboardSidebar({ activeItem = "" }) {
           {visibleNavigation.map((item) => item.to ? (
             <Link
               key={item.label}
-              className={`dashboard-nav-link ${activeItem === item.active ? "is-active" : ""}`}
+              className={`dashboard-nav-link ${
+                activeItem === item.active || location.pathname === item.to ? "is-active" : ""
+              }`}
               to={item.to}
               onClick={closeMenu}
             >
@@ -111,7 +115,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
                   ? "is-active"
                   : ""
               }`}
-              to={`/dashboard#${item.section}`}
+              to={`/student/dashboard#${item.section}`}
               onClick={closeMenu}
             >
               <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>

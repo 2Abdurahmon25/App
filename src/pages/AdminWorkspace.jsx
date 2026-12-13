@@ -7,6 +7,8 @@ import {
   getAdminDashboard,
   getAdminTeachers,
   getAdminUsers,
+  updateAdminCourseStatus,
+  updateAdminUserRole,
 } from "../api/admin.js";
 import "./AdminWorkspace.css";
 
@@ -28,14 +30,8 @@ function formatDate(value) {
     : date.toLocaleDateString("uz-UZ", { year: "numeric", month: "short", day: "numeric" });
 }
 
-function roleLabel(role) {
-  if (role === "teacher" || role === "instructor") return "O‘qituvchi";
-  if (role === "admin") return "Administrator";
-  return "Talaba";
-}
-
 export default function AdminWorkspace() {
-  const { request } = useAuth();
+  const { request, user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const [records, setRecords] = useState([]);
@@ -47,6 +43,8 @@ export default function AdminWorkspace() {
   const [isListLoading, setIsListLoading] = useState(false);
   const [statsError, setStatsError] = useState("");
   const [listError, setListError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [updatingRecordId, setUpdatingRecordId] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -121,6 +119,46 @@ export default function AdminWorkspace() {
     setIsLoading(true);
     setIsListLoading(activeTab !== "overview");
     setRetry((count) => count + 1);
+  }
+
+  async function changeUserRole(targetUser, nextRole) {
+    setUpdatingRecordId(`user:${targetUser._id}`);
+    setActionError("");
+    try {
+      const result = await updateAdminUserRole(request, targetUser._id, nextRole);
+      setRecords((current) => current.map((record) => (
+        String(record._id) === String(targetUser._id)
+          ? { ...record, role: result.user.role }
+          : record
+      )));
+      setIsLoading(true);
+      setIsListLoading(true);
+      setRetry((count) => count + 1);
+    } catch (requestError) {
+      setActionError(requestError.message || "Foydalanuvchi rolini yangilab bo‘lmadi.");
+    } finally {
+      setUpdatingRecordId("");
+    }
+  }
+
+  async function changeCourseStatus(course, nextStatus) {
+    setUpdatingRecordId(`course:${course._id}`);
+    setActionError("");
+    try {
+      const result = await updateAdminCourseStatus(request, course._id, nextStatus);
+      setRecords((current) => current.map((record) => (
+        String(record._id) === String(course._id)
+          ? { ...record, status: result.course.status }
+          : record
+      )));
+      setIsLoading(true);
+      setIsListLoading(true);
+      setRetry((count) => count + 1);
+    } catch (requestError) {
+      setActionError(requestError.message || "Kurs holatini yangilab bo‘lmadi.");
+    } finally {
+      setUpdatingRecordId("");
+    }
   }
 
   const statCards = stats ? [
@@ -235,6 +273,8 @@ export default function AdminWorkspace() {
                 )}
               </div>
 
+              {actionError && <p className="admin-action-error" role="alert">{actionError}</p>}
+
               {isListLoading ? (
                 <p className="admin-workspace-state" role="status">Ro‘yxat yuklanmoqda...</p>
               ) : records.length === 0 ? (
@@ -248,7 +288,26 @@ export default function AdminWorkspace() {
                         <tbody>{records.map((user) => (
                           <tr key={user._id}>
                             <td><strong>{user.name}</strong></td>
-                            <td>{roleLabel(user.role)}</td>
+                            <td>
+                              <select
+                                className="admin-inline-role"
+                                value={user.role === "instructor" ? "teacher" : user.role}
+                                aria-label={`${user.name} foydalanuvchi roli`}
+                                disabled={
+                                  user.role === "admin"
+                                  || String(user._id) === String(currentUser?.id)
+                                  || updatingRecordId === `user:${user._id}`
+                                }
+                                onChange={(event) => changeUserRole(user, event.target.value)}
+                              >
+                                <option value="student">Talaba</option>
+                                <option value="teacher">O‘qituvchi</option>
+                                <option value="admin" disabled>Administrator</option>
+                              </select>
+                              {updatingRecordId === `user:${user._id}` && (
+                                <small role="status">Saqlanmoqda…</small>
+                              )}
+                            </td>
                             <td>{user.email} <small>{user.emailVerified ? "Tasdiqlangan" : "Tasdiqlanmagan"}</small></td>
                             <td>{formatDate(user.createdAt)}</td>
                           </tr>
@@ -273,9 +332,27 @@ export default function AdminWorkspace() {
                           <tr key={course._id}>
                             <td><strong>{course.title}</strong><small>{course.category}</small></td>
                             <td>{course.teacher?.name || "O‘qituvchi ko‘rsatilmagan"}</td>
-                            <td>{course.status === "published" ? "Nashr qilingan" : "Qoralama"}</td>
+                            <td>
+                              <span>{course.status === "published" ? "Nashr qilingan" : "Qoralama"}</span>
+                            </td>
                             <td>{formatDate(course.updatedAt)}</td>
-                            <td><Link to="/manage/courses">Boshqarish</Link></td>
+                            <td>
+                              <div className="admin-course-actions">
+                                <button
+                                  type="button"
+                                  disabled={updatingRecordId === `course:${course._id}`}
+                                  onClick={() => changeCourseStatus(
+                                    course,
+                                    course.status === "published" ? "draft" : "published",
+                                  )}
+                                >
+                                  {updatingRecordId === `course:${course._id}`
+                                    ? "Saqlanmoqda…"
+                                    : course.status === "published" ? "Unpublish" : "Publish"}
+                                </button>
+                                <Link to="/manage/courses">Boshqarish</Link>
+                              </div>
+                            </td>
                           </tr>
                         ))}</tbody>
                       </>

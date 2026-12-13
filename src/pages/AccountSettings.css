@@ -1,0 +1,127 @@
+.account-settings-page {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.account-settings-main {
+  width: min(900px, 100%);
+  margin-left: 248px;
+  padding: 48px clamp(22px, 4vw, 55px) 70px;
+}
+
+.account-settings-heading {
+  margin-bottom: 24px;
+}
+
+.account-settings-eyebrow {
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.account-settings-heading h1 {
+  margin: 8px 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 42px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.account-settings-heading p,
+.account-settings-panel>p {
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.account-settings-panel {
+  margin-bottom: 16px;
+  padding: 24px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-subtle);
+}
+
+.account-settings-panel h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.account-settings-panel form {
+  display: grid;
+  max-width: 520px;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.account-settings-panel label {
+  display: grid;
+  gap: 7px;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.account-settings-panel input {
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: inherit;
+}
+
+.account-settings-panel input:focus-visible {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+.account-settings-panel button {
+  width: fit-content;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+  background: var(--accent-primary);
+  color: var(--ink-on-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.account-settings-panel button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.account-settings-error,
+.account-settings-success {
+  margin: 0;
+  font-size: 12px;
+}
+
+.account-settings-error {
+  color: var(--status-error-ink);
+}
+
+.account-settings-success {
+  color: var(--status-success-ink);
+}
+
+@media (max-width: 680px) {
+  .account-settings-main {
+    margin-left: 0;
+    padding: 28px 18px 48px;
+  }
+
+  .account-settings-panel {
+    padding: 18px;
+  }
+}

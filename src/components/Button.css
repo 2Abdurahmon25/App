@@ -38,7 +38,7 @@
 }
 
 .btn-primary {
-  color: #ffffff;
+  color: var(--ink-on-accent);
   background-color: var(--accent-primary);
   box-shadow: var(--shadow-subtle);
 }

@@ -54,10 +54,12 @@ function getFormValues(course) {
     status: course.status || "published",
     curriculum: Array.isArray(course.curriculum)
       ? course.curriculum.map((module) => ({
+          ...module,
           title: module.title || "",
           description: module.description || "",
           lessons: Array.isArray(module.lessons)
             ? module.lessons.map((lesson) => ({
+                ...lesson,
                 title: lesson.title || "",
                 description: lesson.description || "",
                 durationMinutes: lesson.durationMinutes || "",
@@ -435,6 +437,30 @@ export default function CourseManagement() {
     }));
   }
 
+  function moveModule(index, direction) {
+    setForm((current) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= current.curriculum.length) return current;
+      const curriculum = [...current.curriculum];
+      [curriculum[index], curriculum[targetIndex]] = [curriculum[targetIndex], curriculum[index]];
+      return { ...current, curriculum };
+    });
+  }
+
+  function moveLesson(moduleIndex, lessonIndex, direction) {
+    setForm((current) => ({
+      ...current,
+      curriculum: current.curriculum.map((module, index) => {
+        if (index !== moduleIndex) return module;
+        const targetIndex = lessonIndex + direction;
+        if (targetIndex < 0 || targetIndex >= module.lessons.length) return module;
+        const lessons = [...module.lessons];
+        [lessons[lessonIndex], lessons[targetIndex]] = [lessons[targetIndex], lessons[lessonIndex]];
+        return { ...module, lessons };
+      }),
+    }));
+  }
+
   function addModule() {
     setForm((current) => ({
       ...current,
@@ -495,11 +521,13 @@ export default function CourseManagement() {
       curriculum: form.curriculum
         .filter((module) => module.title.trim())
         .map((module) => ({
+          ...module,
           title: module.title.trim(),
           description: module.description.trim(),
           lessons: module.lessons
             .filter((lesson) => lesson.title.trim())
             .map((lesson) => ({
+              ...lesson,
               title: lesson.title.trim(),
               description: lesson.description.trim(),
               ...(lesson.durationMinutes
@@ -830,12 +858,31 @@ export default function CourseManagement() {
                 )}
 
                 {form.curriculum.map((module, moduleIndex) => (
-                  <fieldset className="course-management-module" key={moduleIndex}>
+                  <fieldset className="course-management-module" key={module._id || `module-${moduleIndex}`}>
                     <legend>Modul {moduleIndex + 1}</legend>
                     <div className="course-management-module-heading">
+                      <div className="course-management-order-actions">
+                        <button
+                          type="button"
+                          className="course-management-text-button"
+                          disabled={isSaving || moduleIndex === 0}
+                          onClick={() => moveModule(moduleIndex, -1)}
+                        >
+                          Yuqoriga
+                        </button>
+                        <button
+                          type="button"
+                          className="course-management-text-button"
+                          disabled={isSaving || moduleIndex === form.curriculum.length - 1}
+                          onClick={() => moveModule(moduleIndex, 1)}
+                        >
+                          Pastga
+                        </button>
+                      </div>
                       <button
                         type="button"
                         className="course-management-text-button"
+                        disabled={isSaving}
                         onClick={() => removeModule(moduleIndex)}
                       >
                         Modulni olib tashlash
@@ -861,12 +908,31 @@ export default function CourseManagement() {
                     </label>
 
                     {module.lessons.map((lesson, lessonIndex) => (
-                      <div className="course-management-lesson" key={lessonIndex}>
+                      <div className="course-management-lesson" key={lesson._id || `lesson-${moduleIndex}-${lessonIndex}`}>
                         <div className="course-management-lesson-heading">
                           <strong>Dars {lessonIndex + 1}</strong>
+                          <div className="course-management-order-actions">
+                            <button
+                              type="button"
+                              className="course-management-text-button"
+                              disabled={isSaving || lessonIndex === 0}
+                              onClick={() => moveLesson(moduleIndex, lessonIndex, -1)}
+                            >
+                              Yuqoriga
+                            </button>
+                            <button
+                              type="button"
+                              className="course-management-text-button"
+                              disabled={isSaving || lessonIndex === module.lessons.length - 1}
+                              onClick={() => moveLesson(moduleIndex, lessonIndex, 1)}
+                            >
+                              Pastga
+                            </button>
+                          </div>
                           <button
                             type="button"
                             className="course-management-text-button"
+                            disabled={isSaving}
                             onClick={() => removeLesson(moduleIndex, lessonIndex)}
                           >
                             Olib tashlash
