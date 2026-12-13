@@ -50,7 +50,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <section className="auth-card" aria-labelledby="reset-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -144,6 +144,6 @@ export default function ResetPassword() {
           </p>
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import "./AuthPages.css";
@@ -8,6 +8,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Signup() {
   const { register } = useAuth();
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -79,7 +80,7 @@ export default function Signup() {
     try {
       await register({ name, email, password: form.password });
       sessionStorage.setItem("verificationEmail", email);
-      window.location.assign("/verify-email");
+      navigate("/verify-email", { replace: true });
     } catch (requestError) {
       setFeedback({
         type: "error",
@@ -91,7 +92,7 @@ export default function Signup() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <section className="auth-card" aria-labelledby="signup-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -190,6 +191,6 @@ export default function Signup() {
           </Link>
         </p>
       </section>
-    </main>
+    </div>
   );
 }

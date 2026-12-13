@@ -49,7 +49,7 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -150,6 +150,6 @@ export default function Login() {
           </p>
         )}
       </section>
-    </main>
+    </div>
   );
 }

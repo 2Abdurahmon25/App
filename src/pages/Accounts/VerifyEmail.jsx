@@ -73,7 +73,7 @@ export default function VerifyEmail() {
   }
 
   return (
-    <main className="verify-page">
+    <div className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -133,6 +133,6 @@ export default function VerifyEmail() {
           </Link>
         </p>
       </section>
-    </main>
+    </div>
   );
 }

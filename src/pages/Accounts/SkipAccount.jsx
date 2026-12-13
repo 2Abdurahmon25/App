@@ -59,7 +59,7 @@ export default function SkipAccount() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <section className="auth-card" aria-labelledby="skip-account-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -167,6 +167,6 @@ export default function SkipAccount() {
           <Link className="auth-link" to="/create-account">Hisob yaratish</Link>
         </p>
       </section>
-    </main>
+    </div>
   );
 }

@@ -1,0 +1,418 @@
+.auth-showcase {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  align-items: stretch;
+  padding: clamp(30px, 4vw, 64px);
+  background:
+    radial-gradient(ellipse at 2% 2%, rgba(216, 233, 223, 0.82), transparent 48%),
+    linear-gradient(145deg, #f3f7f4 0%, #f8faf8 56%, #f4f6f7 100%);
+  color: var(--ink-primary);
+}
+
+.auth-showcase-glow {
+  position: absolute;
+  right: -120px;
+  bottom: -180px;
+  width: 380px;
+  height: 380px;
+  border: 1px solid rgba(36, 92, 69, 0.09);
+  border-radius: 50%;
+  box-shadow: 0 0 0 36px rgba(36, 92, 69, 0.025), 0 0 0 72px rgba(36, 92, 69, 0.018);
+  pointer-events: none;
+}
+
+.auth-showcase-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(100%, 620px);
+  min-height: 0;
+  flex-direction: column;
+  margin: 0 auto;
+}
+
+.auth-showcase-brand {
+  width: fit-content;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.07em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.auth-showcase-brand span {
+  color: var(--accent-primary);
+}
+
+.auth-showcase-heading {
+  max-width: 510px;
+  margin: clamp(28px, 4vh, 48px) 0 22px;
+}
+
+.auth-showcase-eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+}
+
+.auth-showcase-heading h2 {
+  max-width: 480px;
+  margin: 0;
+  color: #172a3e;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.4vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.auth-showcase-description {
+  max-width: 440px;
+  margin: 13px 0 0;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.auth-course-window {
+  position: relative;
+  min-height: 260px;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 2px 3px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 4%, #000 96%, transparent 100%);
+}
+
+.auth-course-track {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-course-track.is-animated {
+  animation: auth-course-scroll var(--auth-scroll-duration) linear infinite;
+  will-change: transform;
+}
+
+.auth-course-window:hover .auth-course-track.is-animated,
+.auth-course-window:focus-within .auth-course-track.is-animated {
+  animation-play-state: paused;
+}
+
+.auth-course-list {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.auth-course-card {
+  display: grid;
+  min-height: 136px;
+  grid-template-columns: minmax(92px, 0.34fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 11px;
+  border: 1px solid rgba(226, 230, 236, 0.92);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 5px 18px rgba(16, 24, 40, 0.045);
+}
+
+.auth-course-thumbnail {
+  min-height: 112px;
+  overflow: hidden;
+  border-radius: 8px;
+  background:
+    linear-gradient(145deg, rgba(36, 92, 69, 0.14), rgba(36, 92, 69, 0.02)),
+    #e8eee9;
+}
+
+.auth-course-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.auth-course-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.auth-course-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.auth-course-tags span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef4ef;
+  color: #315d47;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.auth-course-tags span + span {
+  background: #f2f4f7;
+  color: #596679;
+}
+
+.auth-course-details h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: #182b3f;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.auth-course-instructor,
+.auth-course-lessons {
+  margin: 5px 0 0;
+  color: var(--ink-secondary);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.auth-course-lessons {
+  margin-top: 2px;
+  color: var(--ink-muted);
+}
+
+.auth-course-skeletons {
+  display: grid;
+  gap: 12px;
+}
+
+.auth-course-skeleton {
+  display: grid;
+  min-height: 136px;
+  grid-template-columns: minmax(92px, 0.34fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 11px;
+  border: 1px solid rgba(226, 230, 236, 0.8);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.auth-course-skeleton > span,
+.auth-course-skeleton div span {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #edf1ee 25%, #f7f8f7 50%, #edf1ee 75%);
+  background-size: 200% 100%;
+  animation: auth-skeleton-shimmer 1.8s ease-in-out infinite;
+}
+
+.auth-course-skeleton > span {
+  min-height: 112px;
+}
+
+.auth-course-skeleton div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+}
+
+.auth-course-skeleton div span {
+  height: 10px;
+}
+
+.auth-course-skeleton div span:first-child {
+  width: 42%;
+  height: 18px;
+}
+
+.auth-course-skeleton div span:nth-child(2) {
+  width: 90%;
+}
+
+.auth-course-skeleton div span:last-child {
+  width: 58%;
+}
+
+.auth-course-empty {
+  display: grid;
+  min-height: 100%;
+  align-content: center;
+  justify-items: center;
+  padding: 34px 24px;
+  border: 1px dashed #cbd8cf;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.66);
+  text-align: center;
+}
+
+.auth-course-empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #d6e2d9;
+  border-radius: 15px;
+  background: #edf4ef;
+  color: var(--accent-primary);
+  font-size: 22px;
+}
+
+.auth-course-empty h2 {
+  margin: 15px 0 5px;
+  color: #1c3043;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.auth-course-empty p {
+  max-width: 330px;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.auth-showcase-footnote {
+  margin: 16px 0 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+@keyframes auth-course-scroll {
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes auth-skeleton-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 1080px) {
+  .auth-showcase {
+    padding: 34px 28px;
+  }
+
+  .auth-showcase-heading h2 {
+    font-size: clamp(30px, 4vw, 42px);
+  }
+
+  .auth-course-card,
+  .auth-course-skeleton {
+    grid-template-columns: minmax(78px, 0.32fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .auth-showcase {
+    min-height: 0;
+    padding: 22px 22px 12px;
+  }
+
+  .auth-showcase-brand {
+    font-size: 26px;
+  }
+
+  .auth-showcase-heading {
+    margin: 16px 0 12px;
+  }
+
+  .auth-showcase-eyebrow {
+    margin-bottom: 6px;
+    font-size: 9px;
+  }
+
+  .auth-showcase-heading h2 {
+    max-width: 540px;
+    font-size: clamp(26px, 6vw, 34px);
+  }
+
+  .auth-showcase-description,
+  .auth-showcase-footnote {
+    display: none;
+  }
+
+  .auth-course-window {
+    min-height: 142px;
+    max-height: 142px;
+    flex: 0 0 142px;
+    mask-image: linear-gradient(to bottom, transparent 0, #000 8%, #000 92%, transparent 100%);
+  }
+
+  .auth-course-card {
+    min-height: 118px;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px;
+  }
+
+  .auth-course-thumbnail {
+    min-height: 100px;
+  }
+
+  .auth-course-skeleton {
+    min-height: 118px;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px;
+  }
+
+  .auth-course-skeleton > span {
+    min-height: 100px;
+  }
+
+  .auth-course-empty {
+    padding: 16px;
+  }
+
+  .auth-course-empty-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .auth-course-empty h2 {
+    margin-top: 8px;
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-course-track.is-animated {
+    animation: none;
+    will-change: auto;
+  }
+
+  .auth-course-list--duplicate {
+    display: none;
+  }
+
+  .auth-course-skeleton > span,
+  .auth-course-skeleton div span {
+    animation: none;
+  }
+}

@@ -1,9 +1,10 @@
 .auth-page {
   display: grid;
-  min-height: 100vh;
+  width: 100%;
+  min-height: 100%;
   place-items: center;
-  padding: 32px 18px;
-  background: var(--bg-canvas);
+  padding: 0;
+  background: transparent;
   color: var(--ink-primary);
 }
 

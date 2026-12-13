@@ -37,7 +37,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-title">
         <Link className="auth-brand" to="/" aria-label="Edu bosh sahifasi">
           edu<span className="auth-brand-dot" aria-hidden="true">.</span>
@@ -80,6 +80,6 @@ export default function ForgotPassword() {
           <Link className="auth-link" to="/login">Kirish sahifasiga qaytish</Link>
         </p>
       </section>
-    </main>
+    </div>
   );
 }
