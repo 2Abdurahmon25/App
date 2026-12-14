@@ -511,6 +511,14 @@
   font-size: 12px;
 }
 
+.course-lesson-quiz-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 :root[data-theme="dark"] .course-detail-hero-shade {
   background: linear-gradient(90deg, rgba(19, 31, 25, 0.96), rgba(19, 31, 25, 0.58));
 }

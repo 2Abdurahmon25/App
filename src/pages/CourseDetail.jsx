@@ -257,7 +257,7 @@ export default function CourseDetail() {
     getCourseQuizzes(request, courseId)
       .then((data) => {
         if (active) {
-          setCourseQuizzes((data.quizzes || []).filter((quiz) => !quiz.lesson));
+          setCourseQuizzes(data.quizzes || []);
           setCourseQuizzesError("");
         }
       })
@@ -289,14 +289,16 @@ export default function CourseDetail() {
       .filter((lessonId) => allCourseLessonIds.has(lessonId)),
   );
   const completedLessonCount = completedLessonIds.size;
+  const studentCount = course?.studentCount ?? course?.enrollmentCount;
+  const rating = course?.rating ?? course?.averageRating;
   const courseFacts = course
     ? [
         lessonCount != null ? `${lessonCount} ${t("course.lessons")}` : "",
         getCourseDuration(course, t),
         getCourseDifficulty(course, t),
-        course.studentCount != null ? `${course.studentCount} ${t("course.students")}` : "",
-        course.rating != null
-          ? `★ ${course.rating}${course.ratingCount ? ` (${course.ratingCount})` : ""}`
+        studentCount != null ? `${studentCount} ${t("course.students")}` : "",
+        rating != null
+          ? `★ ${rating}${course.ratingCount ? ` (${course.ratingCount})` : ""}`
           : "",
       ].filter(Boolean)
     : [];
@@ -385,10 +387,30 @@ export default function CourseDetail() {
         rating: Number(reviewRating),
         comment: reviewComment,
       });
-      setReviews((previous) => [
-        data.review,
-        ...previous.filter((review) => String(review._id) !== String(data.review._id)),
-      ]);
+      setReviews((previous) => {
+        const nextReviews = [
+          data.review,
+          ...previous.filter((review) => String(review._id) !== String(data.review._id)),
+        ];
+        const averageRating = nextReviews.length
+          ? Math.round(
+              (nextReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0)
+                / nextReviews.length) * 10,
+            ) / 10
+          : null;
+        setResult((current) => current.courseId === courseId
+          ? {
+              ...current,
+              course: {
+                ...current.course,
+                rating: averageRating,
+                averageRating,
+                ratingCount: nextReviews.length,
+              },
+            }
+          : current);
+        return nextReviews;
+      });
       setReviewComment(data.review.comment || "");
       setReviewRating(data.review.rating);
       setReviewMessage(t("courseDetail.reviewSaved"));
@@ -404,9 +426,29 @@ export default function CourseDetail() {
     setReviewMessage("");
     try {
       await deleteMyCourseReview(request, courseId);
-      setReviews((previous) => previous.filter(
-        (review) => String(review.student?._id || review.student) !== currentUserId,
-      ));
+      setReviews((previous) => {
+        const nextReviews = previous.filter(
+          (review) => String(review.student?._id || review.student) !== currentUserId,
+        );
+        const averageRating = nextReviews.length
+          ? Math.round(
+              (nextReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0)
+                / nextReviews.length) * 10,
+            ) / 10
+          : null;
+        setResult((current) => current.courseId === courseId
+          ? {
+              ...current,
+              course: {
+                ...current.course,
+                rating: averageRating,
+                averageRating,
+                ratingCount: nextReviews.length,
+              },
+            }
+          : current);
+        return nextReviews;
+      });
       setReviewComment("");
       setReviewRating(5);
       setReviewMessage(t("courseDetail.reviewDeleted"));
@@ -627,6 +669,18 @@ export default function CourseDetail() {
                                     {lesson?.durationMinutes && (
                                       <small>{lesson.durationMinutes} {t("course.duration.minutes")}</small>
                                     )}
+                                    {lessonId && courseQuizzes
+                                      .filter((quiz) => quiz.status === "published"
+                                        && String(quiz.lesson) === lessonId)
+                                      .map((quiz) => (
+                                        <Link
+                                          key={quiz._id}
+                                          className="course-lesson-quiz-link"
+                                          to={`/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}/quizzes/${encodeURIComponent(quiz._id)}`}
+                                        >
+                                          {quiz.title}
+                                        </Link>
+                                      ))}
                                     {isStudent && currentEnrollment.enrolled && lessonId && (
                                       <button
                                         className="course-lesson-progress-button"
@@ -727,7 +781,7 @@ export default function CourseDetail() {
                           {courseQuizzes.length > 0 && (
                             <div className="course-level-quizzes">
                               <strong>{t("courseDetail.courseQuizzes")}</strong>
-                              {courseQuizzes.map((quiz) => (
+                              {courseQuizzes.filter((quiz) => !quiz.lesson).map((quiz) => (
                                 <Link
                                   key={quiz._id}
                                   to={`/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quiz._id)}`}

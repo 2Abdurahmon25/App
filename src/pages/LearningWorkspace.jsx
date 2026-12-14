@@ -178,6 +178,7 @@ export default function LearningWorkspace() {
   const [timerNowValue, setTimerNowValue] = useState(0);
   const [timerExpired, setTimerExpired] = useState(false);
   const timeoutHandledAttempt = useRef("");
+  const timeoutAttemptCounted = useRef(false);
   const currentUserId = String(user?._id || user?.id || "");
   const enrollmentKey = `${courseId}:${currentUserId}`;
   const quizKey = `${enrollmentKey}:${quizId || ""}`;
@@ -467,15 +468,22 @@ export default function LearningWorkspace() {
         limitReason: mayRetry ? "" : quiz.allowRetry ? "maxAttempts" : "retryDisabled",
       }));
       setTimerExpired(false);
+      timeoutAttemptCounted.current = false;
     } catch (requestError) {
       if (requestError.status === 410) {
-        updateQuizData((current) => ({
-          ...current,
-          activeAttempt: null,
-          attemptsUsed: current.attemptsUsed + 1,
-          canStartQuiz: canRetakeAfterTimeout,
-          limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
-        }));
+        updateQuizData((current) => {
+          if (timeoutAttemptCounted.current) {
+            return { ...current, activeAttempt: null };
+          }
+          timeoutAttemptCounted.current = true;
+          return {
+            ...current,
+            activeAttempt: null,
+            attemptsUsed: current.attemptsUsed + 1,
+            canStartQuiz: canRetakeAfterTimeout,
+            limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
+          };
+        });
         setTimerExpired(true);
       } else {
         setActionError(requestError.message);
@@ -505,13 +513,19 @@ export default function LearningWorkspace() {
       if (now < deadline || timeoutHandledAttempt.current === activeAttemptId) return;
       timeoutHandledAttempt.current = activeAttemptId;
       if (hasUnansweredQuestion) {
-        updateQuizData((current) => ({
-          ...current,
-          activeAttempt: null,
-          attemptsUsed: current.attemptsUsed + 1,
-          canStartQuiz: canRetakeAfterTimeout,
-          limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
-        }));
+        updateQuizData((current) => {
+          if (timeoutAttemptCounted.current) {
+            return { ...current, activeAttempt: null };
+          }
+          timeoutAttemptCounted.current = true;
+          return {
+            ...current,
+            activeAttempt: null,
+            attemptsUsed: current.attemptsUsed + 1,
+            canStartQuiz: canRetakeAfterTimeout,
+            limitReason: canRetakeAfterTimeout ? "" : "maxAttempts",
+          };
+        });
         setTimerExpired(true);
       } else {
         handleSubmitQuiz();
@@ -562,9 +576,9 @@ export default function LearningWorkspace() {
         answers: quiz.questions.map(() => null),
         quizAttempt: null,
         canStartQuiz: false,
-        ...(timerExpired ? { attemptsUsed: current.attemptsUsed + 1 } : {}),
       }));
       setTimerExpired(false);
+      timeoutAttemptCounted.current = false;
       if (timeoutHandledAttempt.current === activeAttemptId) {
         timeoutHandledAttempt.current = "";
       }
@@ -1064,7 +1078,7 @@ export default function LearningWorkspace() {
                   </section>
                 )}
 
-                {isEnrolledStudent && (
+                {canDiscuss && (
                   <div className="lesson-completion-actions">
                     <button
                       type="button"

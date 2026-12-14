@@ -380,6 +380,22 @@
   font-size: 12px;
 }
 
+.course-management-lesson-status {
+  position: static;
+  flex: 0 0 auto;
+}
+
+.course-management-lesson-status-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.course-management-lesson-status-select select {
+  min-width: 120px;
+}
+
 .course-management-add-lesson {
   justify-self: start;
 }

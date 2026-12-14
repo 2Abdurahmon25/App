@@ -811,6 +811,7 @@ export async function deleteCourse(req, res, next) {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
     await Enrollment.deleteMany({ course: courseId });
+    await CourseReview.deleteMany({ course: courseId });
     await Quiz.deleteMany({ course: courseId });
     await QuizAttempt.deleteMany({ course: courseId });
     await Announcement.deleteMany({ course: courseId });

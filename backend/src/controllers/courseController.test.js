@@ -12,7 +12,7 @@ const [
   { default: Enrollment },
   { default: mongoose },
   { default: User },
-  { Announcement, Discussion, LessonBookmark, LessonNote, Quiz, QuizAttempt },
+  { Announcement, CourseReview, Discussion, LessonBookmark, LessonNote, Quiz, QuizAttempt },
   { signAccessToken },
 ] = await Promise.all([
   import("../app.js"),
@@ -38,6 +38,7 @@ const announcements = [];
 const discussions = [];
 const lessonNotes = [];
 const lessonBookmarks = [];
+const courseReviews = [];
 const originalMethods = {
   userFindById: User.findById,
   userFind: User.find,
@@ -54,6 +55,7 @@ const originalMethods = {
   courseFindOneAndUpdate: Course.findOneAndUpdate,
   courseFindOneAndDelete: Course.findOneAndDelete,
   enrollmentDeleteMany: Enrollment.deleteMany,
+  courseReviewDeleteMany: CourseReview.deleteMany,
   quizUpdateMany: Quiz.updateMany,
   quizDeleteMany: Quiz.deleteMany,
   quizAttemptDeleteMany: QuizAttempt.deleteMany,
@@ -328,6 +330,7 @@ before(async () => {
   Discussion.deleteMany = (filter) => deleteByCourse(discussions, filter);
   LessonNote.deleteMany = (filter) => deleteByCourse(lessonNotes, filter);
   LessonBookmark.deleteMany = (filter) => deleteByCourse(lessonBookmarks, filter);
+  CourseReview.deleteMany = (filter) => deleteByCourse(courseReviews, filter);
   mongoose.startSession = async () => ({
     async withTransaction(callback) {
       const courseSnapshot = courses.map((entry) => ({ ...entry }));
@@ -378,6 +381,7 @@ after(async () => {
   Course.findOneAndUpdate = originalMethods.courseFindOneAndUpdate;
   Course.findOneAndDelete = originalMethods.courseFindOneAndDelete;
   Enrollment.deleteMany = originalMethods.enrollmentDeleteMany;
+  CourseReview.deleteMany = originalMethods.courseReviewDeleteMany;
   Quiz.updateMany = originalMethods.quizUpdateMany;
   Quiz.deleteMany = originalMethods.quizDeleteMany;
   QuizAttempt.deleteMany = originalMethods.quizAttemptDeleteMany;
@@ -680,6 +684,17 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   discussions.push({ course: courseId });
   lessonNotes.push({ course: courseId });
   lessonBookmarks.push({ course: courseId });
+  courseReviews.push({ course: courseId, student: studentId, rating: 5 });
+  let courseReviewCleanupCount = 0;
+  CourseReview.deleteMany = async (filter) => {
+    courseReviewCleanupCount += 1;
+    const remaining = courseReviews.filter(
+      (entry) => String(entry.course) !== String(filter.course),
+    );
+    const deletedCount = courseReviews.length - remaining.length;
+    courseReviews.splice(0, courseReviews.length, ...remaining);
+    return { deletedCount };
+  };
   const deleteMany = Enrollment.deleteMany;
   Enrollment.deleteMany = async () => {
     throw new Error("Enrollment cleanup failed");
@@ -698,6 +713,7 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(discussions.length, 1);
   assert.equal(lessonNotes.length, 1);
   assert.equal(lessonBookmarks.length, 1);
+  assert.equal(courseReviews.length, 1);
 
   const deleted = await request(`/api/courses/${courseId}`, {
     method: "DELETE",
@@ -711,6 +727,8 @@ test("course CRUD validates input and protects teacher ownership", async () => {
   assert.equal(discussions.length, 0);
   assert.equal(lessonNotes.length, 0);
   assert.equal(lessonBookmarks.length, 0);
+  assert.equal(courseReviews.length, 0);
+  assert.equal(courseReviewCleanupCount, 1);
 });
 
 test("public course responses expose only safe content from published free-preview lessons", async () => {

@@ -25,6 +25,7 @@ import AdminWorkspace from "./pages/AdminWorkspace.jsx";
 import LearningWorkspace from "./pages/LearningWorkspace.jsx";
 import TeacherLearningTools from "./pages/TeacherLearningTools.jsx";
 import AccountSettings from "./pages/AccountSettings.jsx";
+import NotFound from "./pages/NotFound.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -126,6 +127,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               </RequireAuth>
             }
           />
+          <Route path="*" element={<NotFound />} />
           </Routes>
         </PreferencesProvider>
       </AuthProvider>

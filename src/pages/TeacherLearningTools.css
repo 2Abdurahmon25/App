@@ -187,6 +187,33 @@
   color: var(--ink-muted);
 }
 
+.lesson-editor-format {
+  display: grid;
+  gap: 8px;
+}
+
+.lesson-editor-format small {
+  color: var(--ink-muted);
+}
+
+.lesson-editor-preview-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.lesson-editor-preview-toggle button.active {
+  background: var(--accent-primary);
+  color: var(--ink-on-accent);
+}
+
+.lesson-editor-preview {
+  min-height: 120px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
 .quiz-meta,
 .question-settings {
   display: grid;

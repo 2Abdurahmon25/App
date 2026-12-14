@@ -3,6 +3,7 @@ import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getManagedCourses } from "../api/courses.js";
+import SafeMarkdown from "../components/SafeMarkdown.jsx";
 import {
   deleteAnnouncement,
   deleteManagedQuiz,
@@ -50,6 +51,7 @@ export default function TeacherLearningTools() {
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
   const [selectedLessonKey,setSelectedLessonKey]=useState("");
+  const [lessonEditorMode,setLessonEditorMode]=useState("write");
 
   useEffect(()=> {
     let active=true;
@@ -112,7 +114,7 @@ export default function TeacherLearningTools() {
     event.preventDefault();
     if(!lesson?._id)return;
     try {
-      await updateLesson(request,courseId,lesson._id,{
+      const data = await updateLesson(request,courseId,lesson._id,{
         title:lesson.title,
         description:lesson.description||"",
         durationMinutes:lesson.durationMinutes ?? null,
@@ -125,6 +127,30 @@ export default function TeacherLearningTools() {
         status:lesson.status||"draft",
         isFreePreview:lesson.isFreePreview===true,
       });
+      const savedLesson = data.lesson || lesson;
+      setLesson({
+        ...savedLesson,
+        resources:Array.isArray(savedLesson.resources)?savedLesson.resources:[],
+      });
+      setCourses((current) => current.map((course) => (
+        String(course._id||course.id) === courseId
+          ? {
+              ...course,
+              curriculum:(course.curriculum||[]).map((module) => ({
+                ...module,
+                lessons:(module.lessons||[]).map((item) => (
+                  String(item._id) === String(savedLesson._id)
+                    ? {
+                        ...item,
+                        ...savedLesson,
+                        resources:Array.isArray(savedLesson.resources)?savedLesson.resources:[]
+                      }
+                    : item
+                )),
+              })),
+            }
+          : course
+      )));
       setMessage(t("learningTools.lessonSaved"));
     } catch(requestError) { setError(requestError.message); }
   }
@@ -282,7 +308,7 @@ export default function TeacherLearningTools() {
           <nav className="learning-tools-tabs" aria-label={t("learningTools.title")}>{["lessons","quizzes","announcements"].map((item)=><button type="button" key={item} className={tab===item?"active":""} onClick={()=>setTab(item)}>{t(`learningTools.${item}`)}</button>)}</nav>
 
           {tab==="lessons"&&<section className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.lessonEdit")}</span><h2>{t("learningTools.material")}</h2></div><select aria-label={t("learningTools.chooseLesson")} onChange={selectLesson} value={selectedLessonKey}><option value="" disabled>{t("learningTools.chooseLesson")}</option>{lessonOptions.map(({item,moduleIndex,lessonIndex,label})=><option key={item._id||`${moduleIndex}:${lessonIndex}`} value={`${moduleIndex}:${lessonIndex}`}>{label}</option>)}</select></div>
-            {lesson?<form onSubmit={saveLesson} className="lesson-editor"><label>{t("learningTools.titleField")}<input required value={lesson.title||""} onChange={(event)=>setLesson({...lesson,title:event.target.value})}/></label><label>{t("learningTools.descriptionField")}<textarea rows={3} value={lesson.description||""} onChange={(event)=>setLesson({...lesson,description:event.target.value})}/></label><label>{t("learningTools.content")}<textarea rows={12} value={lesson.content||""} onChange={(event)=>setLesson({...lesson,content:event.target.value})}/></label><label>{t("learningTools.videoUrl")}<input type="url" value={lesson.videoUrl||""} onChange={(event)=>setLesson({...lesson,videoUrl:event.target.value})}/></label><label>{t("learningTools.practice")}<textarea rows={4} value={lesson.practiceInstructions||""} onChange={(event)=>setLesson({...lesson,practiceInstructions:event.target.value})}/></label><label>{t("learningTools.duration")}<input type="number" min="1" max="1440" value={lesson.durationMinutes??""} onChange={(event)=>setLesson({...lesson,durationMinutes:event.target.value?Number(event.target.value):null})}/></label><label>{t("learningTools.status")}<select value={lesson.status||"draft"} onChange={(event)=>setLesson({...lesson,status:event.target.value})}><option value="draft">{t("shared.draft")}</option><option value="published">{t("shared.published")}</option></select></label><label className="checkbox-label"><input type="checkbox" checked={lesson.isFreePreview===true} onChange={(event)=>setLesson({...lesson,isFreePreview:event.target.checked})}/>{t("learningTools.freePreview")}</label><fieldset><legend>{t("learningTools.externalResources")}</legend>{(lesson.resources||[]).map((resource,index)=><div className="resource-editor" key={index}><input aria-label={t("learningTools.resourceName")} placeholder={t("learningTools.resourceName")} value={resource.name||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,name:event.target.value}:item)})}/><input aria-label={t("learningTools.resourceUrl")} type="url" placeholder="https://..." value={resource.url||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,url:event.target.value}:item)})}/><button type="button" onClick={()=>setLesson({...lesson,resources:lesson.resources.filter((_,itemIndex)=>itemIndex!==index)})}>{t("shared.remove")}</button></div>)}<button type="button" onClick={()=>setLesson({...lesson,resources:[...(lesson.resources||[]),{name:"",description:"",type:"documentation",url:""}]})}>{t("learningTools.addResource")}</button></fieldset><button className="learning-tools-primary" type="submit">{t("learningTools.saveLesson")}</button></form>:<p className="learning-tools-empty">{t("learningTools.selectLesson")}</p>}
+            {lesson?<form onSubmit={saveLesson} className="lesson-editor"><label>{t("learningTools.titleField")}<input required value={lesson.title||""} onChange={(event)=>setLesson({...lesson,title:event.target.value})}/></label><label>{t("learningTools.descriptionField")}<textarea rows={3} value={lesson.description||""} onChange={(event)=>setLesson({...lesson,description:event.target.value})}/></label>            <div className="lesson-editor-format"><label>{t("learningTools.content")}<textarea rows={12} value={lesson.content||""} onChange={(event)=>setLesson({...lesson,content:event.target.value})}/></label><small>{t("learningTools.markdownHint")}</small><div className="lesson-editor-preview-toggle" role="group" aria-label={t("learningTools.previewMode")}><button type="button" className={lessonEditorMode==="write"?"active":""} onClick={()=>setLessonEditorMode("write")}>{t("learningTools.write")}</button><button type="button" className={lessonEditorMode==="preview"?"active":""} onClick={()=>setLessonEditorMode("preview")}>{t("learningTools.preview")}</button></div>{lessonEditorMode==="preview"&&<div className="lesson-editor-preview"><SafeMarkdown>{lesson.content}</SafeMarkdown>{lesson.practiceInstructions&&<section><h3>{t("learningTools.practice")}</h3><SafeMarkdown>{lesson.practiceInstructions}</SafeMarkdown></section>}</div>}</div><label>{t("learningTools.videoUrl")}<input type="url" value={lesson.videoUrl||""} onChange={(event)=>setLesson({...lesson,videoUrl:event.target.value})}/></label><label>{t("learningTools.practice")}<textarea rows={4} value={lesson.practiceInstructions||""} onChange={(event)=>setLesson({...lesson,practiceInstructions:event.target.value})}/></label><label>{t("learningTools.duration")}<input type="number" min="1" max="1440" value={lesson.durationMinutes??""} onChange={(event)=>setLesson({...lesson,durationMinutes:event.target.value?Number(event.target.value):null})}/></label><label>{t("learningTools.status")}<select value={lesson.status||"draft"} onChange={(event)=>setLesson({...lesson,status:event.target.value})}><option value="draft">{t("shared.draft")}</option><option value="published">{t("shared.published")}</option></select></label><label className="checkbox-label"><input type="checkbox" checked={lesson.isFreePreview===true} onChange={(event)=>setLesson({...lesson,isFreePreview:event.target.checked})}/>{t("learningTools.freePreview")}</label><fieldset><legend>{t("learningTools.externalResources")}</legend>{(lesson.resources||[]).map((resource,index)=><div className="resource-editor" key={index}><input aria-label={t("learningTools.resourceName")} placeholder={t("learningTools.resourceName")} value={resource.name||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,name:event.target.value}:item)})}/><input aria-label={t("learningTools.resourceUrl")} type="url" placeholder="https://..." value={resource.url||""} onChange={(event)=>setLesson({...lesson,resources:lesson.resources.map((item,itemIndex)=>itemIndex===index?{...item,url:event.target.value}:item)})}/><button type="button" onClick={()=>setLesson({...lesson,resources:lesson.resources.filter((_,itemIndex)=>itemIndex!==index)})}>{t("shared.remove")}</button></div>)}<button type="button" onClick={()=>setLesson({...lesson,resources:[...(lesson.resources||[]),{name:"",description:"",type:"documentation",url:""}]})}>{t("learningTools.addResource")}</button></fieldset><button className="learning-tools-primary" type="submit">{t("learningTools.saveLesson")}</button></form>:<p className="learning-tools-empty">{t("learningTools.selectLesson")}</p>}
           </section>}
 
           {tab==="quizzes"&&<section className="learning-tools-grid"><div className="learning-tools-panel"><div className="learning-tools-panel-heading"><div><span>{t("learningTools.quizList")}</span><h2>{editingQuizId?t("learningTools.editQuiz"):t("learningTools.newQuiz")}</h2></div></div><form className="quiz-editor" onSubmit={saveQuiz}><div className="quiz-meta"><label>{t("learningTools.titleField")}<input required value={quiz.title} onChange={(event)=>setQuiz({...quiz,title:event.target.value})}/></label><label>{t("learningTools.descriptionField")}<textarea rows={2} value={quiz.description} onChange={(event)=>setQuiz({...quiz,description:event.target.value})}/></label><label>{t("learningTools.lesson")}<select value={quiz.lesson||""} onChange={(event)=>setQuiz({...quiz,lesson:event.target.value})}><option value="">{t("learningTools.courseGeneral")}</option>{lessonOptions.map(({item})=><option key={item._id} value={item._id}>{item.title}</option>)}</select></label><label>{t("learningTools.passingScore")}<input type="number" min="0" max="100" value={quiz.passingScore} onChange={(event)=>setQuiz({...quiz,passingScore:event.target.value})}/></label><label>{t("learningTools.timeLimit")}<input type="number" min="1" value={quiz.timeLimitMinutes} onChange={(event)=>setQuiz({...quiz,timeLimitMinutes:event.target.value})}/></label><label>{t("learningTools.maxAttempts")}<input type="number" min="1" max="100" value={quiz.maxAttempts} onChange={(event)=>setQuiz({...quiz,maxAttempts:event.target.value})}/></label><label>{t("learningTools.status")}<select value={quiz.status} onChange={(event)=>setQuiz({...quiz,status:event.target.value})}><option value="draft">{t("shared.draft")}</option><option value="published">{t("shared.published")}</option></select></label><label className="checkbox-label"><input type="checkbox" checked={quiz.allowRetry} onChange={(event)=>setQuiz({...quiz,allowRetry:event.target.checked})}/>{t("learningTools.allowRetry")}</label></div>

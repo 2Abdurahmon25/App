@@ -64,6 +64,8 @@ function getFormValues(course) {
                 title: lesson.title || "",
                 description: lesson.description || "",
                 durationMinutes: lesson.durationMinutes || "",
+                status: lesson.status || "draft",
+                isFreePreview: lesson.isFreePreview === true,
               }))
             : [],
         }))
@@ -488,7 +490,13 @@ export default function CourseManagement() {
               ...module,
               lessons: [
                 ...module.lessons,
-                { title: "", description: "", durationMinutes: "" },
+                {
+                  title: "",
+                  description: "",
+                  durationMinutes: "",
+                  status: "draft",
+                  isFreePreview: false,
+                },
               ],
             }
           : module
@@ -509,6 +517,19 @@ export default function CourseManagement() {
             }
           : module
       )),
+    }));
+  }
+
+  function publishAllLessons() {
+    setForm((current) => ({
+      ...current,
+      curriculum: current.curriculum.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => ({
+          ...lesson,
+          status: "published",
+        })),
+      })),
     }));
   }
 
@@ -538,6 +559,8 @@ export default function CourseManagement() {
                 || lesson.durationMinutes == null
                 ? null
                 : Number(lesson.durationMinutes),
+              status: lesson.status || "draft",
+              isFreePreview: lesson.isFreePreview === true,
             })),
         })),
       ...(isAdmin ? { instructorId: form.instructorId } : {}),
@@ -882,7 +905,14 @@ export default function CourseManagement() {
                     <span className="course-management-eyebrow">{t("courseManagement.curriculum")}</span>
                     <h3>{t("courseManagement.modulesLessons")}</h3>
                   </div>
-                  <button type="button" onClick={addModule}>{t("courseManagement.addModule")}</button>
+                  <div className="course-management-order-actions">
+                    <button type="button" onClick={publishAllLessons}>
+                      {t("courseManagement.publishAllLessons")}
+                    </button>
+                    <button type="button" onClick={addModule}>
+                      {t("courseManagement.addModule")}
+                    </button>
+                  </div>
                 </div>
 
                 {form.curriculum.length === 0 && (
@@ -945,6 +975,26 @@ export default function CourseManagement() {
                       <div className="course-management-lesson" key={lesson._id || `lesson-${moduleIndex}-${lessonIndex}`}>
                         <div className="course-management-lesson-heading">
                           <strong>{t("courseManagement.lesson")} {lessonIndex + 1}</strong>
+                          <span className={`course-management-status is-${lesson.status || "draft"} course-management-lesson-status`}>
+                            {lesson.status === "published"
+                              ? t("courseManagement.published")
+                              : t("courseManagement.draft")}
+                          </span>
+                          <label className="course-management-lesson-status-select">
+                            <span>{t("courseManagement.lessonStatus")}</span>
+                            <select
+                              value={lesson.status || "draft"}
+                              onChange={(event) => updateLesson(
+                                moduleIndex,
+                                lessonIndex,
+                                "status",
+                                event.target.value,
+                              )}
+                            >
+                              <option value="draft">{t("courseManagement.draft")}</option>
+                              <option value="published">{t("courseManagement.published")}</option>
+                            </select>
+                          </label>
                           <div className="course-management-order-actions">
                             <button
                               type="button"
