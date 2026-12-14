@@ -167,9 +167,9 @@ export function AuthProvider({ children }) {
   }, [request, updateSession]);
 
   const register = useCallback(
-    ({ name, email, password }) => request("/auth/register", {
+    ({ name, email, password, role }) => request("/auth/register", {
       method: "POST",
-      body: { name, email, password },
+      body: { name, email, password, role },
       authenticated: false,
       retry: false,
     }),

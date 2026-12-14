@@ -12,6 +12,9 @@ export default function VerifyEmail() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
+  const verificationRole = location.state?.role
+    || sessionStorage.getItem("verificationRole")
+    || "";
   const { verifyEmail, resendVerification } = useAuth();
   const { t } = usePreferences();
   const translationRef = useRef(t);
@@ -51,8 +54,11 @@ export default function VerifyEmail() {
     let active = true;
 
     verifyEmail(token)
-      .then(() => {
+      .then((verification) => {
         if (!active) return;
+        if (typeof verification.email === "string") {
+          setEmail(verification.email);
+        }
         setState("success");
         setFeedback({
           type: "success",
@@ -222,7 +228,11 @@ export default function VerifyEmail() {
         )}
 
         {state === "success" && (
-          <Link className="btn btn-primary verify-continue" to="/login">
+          <Link
+            className="btn btn-primary verify-continue"
+            to="/login"
+            state={{ email, role: verificationRole }}
+          >
             {t("auth.verifyContinue")}
           </Link>
         )}

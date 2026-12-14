@@ -360,16 +360,24 @@ test("registration, email verification, and invalid/expired links work through t
   const missing = await post("/api/auth/register", { name: "Sam" });
   assert.equal(missing.status, 400);
 
-  const registration = await post("/api/auth/register", {
+  const invalidRole = await post("/api/auth/register", {
     name: "Sam",
     email: " SAM@example.com ",
     password: "examplepassword",
     role: "admin",
   });
+  assert.equal(invalidRole.status, 400);
+
+  const registration = await post("/api/auth/register", {
+    name: "Sam",
+    email: " SAM@example.com ",
+    password: "examplepassword",
+    role: "teacher",
+  });
   assert.equal(registration.status, 201);
   const registered = await readJson(registration);
   assert.equal(registered.emailSent, true);
-  assert.equal(registered.user.role, "student");
+  assert.equal(registered.user.role, "teacher");
   assert.equal(Object.hasOwn(registered.user, "password"), false);
   assert.equal(Object.hasOwn(registered.user, "emailVerificationTokenHash"), false);
   assert.notEqual(users[0].password, "examplepassword");
@@ -403,11 +411,14 @@ test("registration, email verification, and invalid/expired links work through t
   const validToken = emailToken(sentEmails[1], "/verify-email");
   const verified = await post("/api/auth/verify-email", { token: validToken });
   assert.equal(verified.status, 200);
+  assert.equal((await readJson(verified)).email, "taylor@example.com");
   assert.equal(users[1].emailVerified, true);
 
   const repeated = await post("/api/auth/verify-email", { token: validToken });
   assert.equal(repeated.status, 200);
-  assert.match((await readJson(repeated)).message, /avvaldan tasdiqlangan/i);
+  const repeatedData = await readJson(repeated);
+  assert.match(repeatedData.message, /avvaldan tasdiqlangan/i);
+  assert.equal(repeatedData.email, "taylor@example.com");
 
   await t.test("resends links with a cooldown and does not reveal account existence", async () => {
     const resendBeforeCooldown = await post("/api/auth/resend-verification", {
@@ -508,6 +519,13 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     (await readJson(wrongPassword)).message,
     "Elektron pochta manzili yoki parol noto‘g‘ri.",
   );
+  const roleHintLogin = await post("/api/auth/login", {
+    email: "verified@example.com",
+    password: "examplepassword",
+    role: "teacher",
+  });
+  assert.equal(roleHintLogin.status, 200);
+  assert.equal((await readJson(roleHintLogin)).user.role, "student");
 
   const missingAuth = await fetch(`${baseUrl}/api/auth/me`);
   assert.equal(missingAuth.status, 401);

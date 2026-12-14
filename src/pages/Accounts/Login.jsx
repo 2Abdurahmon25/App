@@ -12,8 +12,12 @@ export default function Login() {
   const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => location.state?.email || "");
   const [password, setPassword] = useState("");
+  const signupRole =
+    location.state?.role === "student" || location.state?.role === "teacher"
+      ? location.state.role
+      : "";
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +39,11 @@ export default function Login() {
     setNeedsVerification(false);
 
     try {
-      await login({ email: normalizedEmail, password, rememberMe });
+      await login({
+        email: normalizedEmail,
+        password,
+        rememberMe,
+      });
       const returnTo = location.state?.from?.pathname;
       const search = location.state?.from?.search || "";
       const hash = location.state?.from?.hash || "";
@@ -133,7 +141,7 @@ export default function Login() {
             <Link
               className="auth-link auth-verification-link"
               to="/verify-email"
-              state={{ email: email.trim().toLowerCase() }}
+              state={{ email: email.trim().toLowerCase(), role: signupRole }}
             >
               {t("auth.verifyResendLink")}
             </Link>
@@ -151,7 +159,9 @@ export default function Login() {
 
         <p className="auth-footer">
           {t("auth.newHere")}{" "}
-          <Link className="auth-link" to="/create-account">{t("auth.createAccount")}</Link>
+          <Link className="auth-link" to="/create-account" state={{ role: signupRole || undefined }}>
+            {t("auth.createAccount")}
+          </Link>
         </p>
         <p className="auth-footer">
           <Link className="auth-link" to="/skip-account" state={location.state}>

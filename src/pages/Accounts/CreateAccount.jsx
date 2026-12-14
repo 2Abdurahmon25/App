@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import usePreferences from "../../context/usePreferences.js";
@@ -10,12 +10,15 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function Signup() {
   const { register } = useAuth();
   const { t } = usePreferences();
+  const location = useLocation();
   const navigate = useNavigate();
+  const requestedRole = location.state?.role;
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
     confirmPassword: "",
+    role: requestedRole === "teacher" ? "teacher" : "student",
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -88,13 +91,20 @@ export default function Signup() {
     setFeedback({ type: "", message: "" });
 
     try {
-      const result = await register({ name, email, password: form.password });
+      const result = await register({
+        name,
+        email,
+        password: form.password,
+        role: form.role,
+      });
       sessionStorage.setItem("verificationEmail", email);
+      sessionStorage.setItem("verificationRole", form.role);
       navigate("/verify-email", {
         replace: true,
         state: {
           emailSent: result?.emailSent,
           email,
+          role: form.role,
         },
       });
     } catch (requestError) {
@@ -119,6 +129,18 @@ export default function Signup() {
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          <label htmlFor="signup-role">{t("auth.accountType")}</label>
+          <select
+            id="signup-role"
+            name="role"
+            value={form.role}
+            onChange={handleChange}
+            disabled={isSubmitting}
+          >
+            <option value="student">{t("auth.studentRole")}</option>
+            <option value="teacher">{t("auth.teacherRole")}</option>
+          </select>
+
           <label htmlFor="signup-name">{t("auth.fullName")}</label>
           <input
             id="signup-name"
@@ -199,7 +221,7 @@ export default function Signup() {
 
         <p className="auth-footer">
           {t("auth.hasAccount")}{" "}
-          <Link className="auth-link" to="/login">
+          <Link className="auth-link" to="/login" state={{ role: form.role }}>
             {t("auth.signIn")}
           </Link>
         </p>

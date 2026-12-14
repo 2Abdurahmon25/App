@@ -229,7 +229,7 @@ export async function register(req, res, next) {
     return res.status(400).json({ message: "JSON obyekti talab qilinadi." });
   }
 
-  const { name, email, password } = body;
+  const { name, email, password, role = "student" } = body;
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -239,6 +239,12 @@ export async function register(req, res, next) {
   ) {
     return res.status(400).json({
       message: "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
+    });
+  }
+
+  if (role !== "student" && role !== "teacher") {
+    return res.status(400).json({
+      message: "Rol faqat 'student' yoki 'teacher' bo‘lishi mumkin.",
     });
   }
 
@@ -276,7 +282,7 @@ export async function register(req, res, next) {
       name: normalizedName,
       email: normalizedEmail,
       password: await bcrypt.hash(password, saltRounds),
-      role: "student",
+      role,
       emailVerified: false,
       emailVerificationTokenHash: tokenHash,
       emailVerificationExpiresAt: expiresAt,
@@ -338,7 +344,10 @@ export async function verifyEmail(req, res, next) {
     }
 
     if (user.emailVerified) {
-      return res.status(200).json({ message: "Bu elektron pochta manzili avvaldan tasdiqlangan." });
+      return res.status(200).json({
+        message: "Bu elektron pochta manzili avvaldan tasdiqlangan.",
+        email: user.email,
+      });
     }
 
     if (!user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() <= Date.now()) {
@@ -374,13 +383,19 @@ export async function verifyEmail(req, res, next) {
         emailVerificationTokenHash: tokenHash,
       });
       if (verifiedUser) {
-        return res.status(200).json({ message: "Bu elektron pochta manzili avvaldan tasdiqlangan." });
+        return res.status(200).json({
+          message: "Bu elektron pochta manzili avvaldan tasdiqlangan.",
+          email: user.email,
+        });
       }
 
       return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
     }
 
-    return res.status(200).json({ message: "Elektron pochta manzili muvaffaqiyatli tasdiqlandi." });
+    return res.status(200).json({
+      message: "Elektron pochta manzili muvaffaqiyatli tasdiqlandi.",
+      email: user.email,
+    });
   } catch (error) {
     return next(error);
   }
@@ -586,7 +601,6 @@ export async function login(req, res, next) {
   ) {
     return res.status(400).json({ message: "Yaroqli elektron pochta manzili va parol talab qilinadi." });
   }
-
   const rememberMe = body.rememberMe !== false;
 
   try {
