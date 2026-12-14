@@ -1078,7 +1078,7 @@ export default function LearningWorkspace() {
                   </section>
                 )}
 
-                {canDiscuss && (
+                {isEnrolledStudent && (
                   <div className="lesson-completion-actions">
                     <button
                       type="button"
@@ -1173,7 +1173,7 @@ export default function LearningWorkspace() {
               {discussionTree.length === 0
                 ? <p>{t("learning.noDiscussion")}</p>
                 : discussionTree.map((item) => renderDiscussion(item))}
-              {isEnrolledStudent && (
+              {canDiscuss && (
                 <form onSubmit={(event) => {
                   event.preventDefault();
                   handlePostDiscussion();
