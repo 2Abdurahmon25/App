@@ -1,6 +1,7 @@
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
+import { revokeAllUserSessions } from "../services/tokenService.js";
 import mongoose from "mongoose";
 
 const userRoles = ["student", "teacher", "instructor", "admin"];
@@ -187,6 +188,7 @@ export async function updateAdminUserRole(req, res, next) {
 
     user.role = role;
     await user.save();
+    await revokeAllUserSessions(user._id);
     return res.status(200).json({ user: publicAdminUser(user) });
   } catch (error) {
     return next(error);

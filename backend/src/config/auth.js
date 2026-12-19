@@ -26,6 +26,19 @@ export function getAccessTokenSecret() {
   return secret;
 }
 
+export function getPasswordResetHmacSecret() {
+  const secret = process.env.PASSWORD_RESET_HMAC_SECRET?.trim();
+  if (secret && Buffer.byteLength(secret, "utf8") >= 32) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "PASSWORD_RESET_HMAC_SECRET must be at least 32 characters in production.",
+    );
+  }
+  return secret || "dev-only-password-reset-hmac-secret-change-in-production";
+}
+
 export function getAccessTokenExpiry() {
   const expiry = process.env.JWT_ACCESS_EXPIRES_IN?.trim() || "15m";
   const match = /^([1-9]\d*)(s|m|h)$/i.exec(expiry);
@@ -125,6 +138,7 @@ export function getRefreshCookieSameSite() {
 
 export function assertAuthConfiguration() {
   getAccessTokenSecret();
+  getPasswordResetHmacSecret();
   getAccessTokenExpiry();
   getRefreshTokenLifetimeMs();
   getVerificationTokenLifetimeMs();

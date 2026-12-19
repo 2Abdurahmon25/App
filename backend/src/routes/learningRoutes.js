@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import authenticate from "../middleware/authenticate.js";
 import authorizeRoles from "../middleware/authorizeRoles.js";
 import {
@@ -12,6 +13,20 @@ import {
 } from "../controllers/learningController.js";
 
 const router = Router();
+const quizSubmitLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Test topshirish so‘rovlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring." },
+});
+const discussionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Muhokama xabarlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring." },
+});
 router.get("/courses/:courseId/reviews", listCourseReviews);
 router.use(authenticate);
 
@@ -27,7 +42,7 @@ router.delete("/courses/:courseId/quizzes/:quizId", authorizeRoles("teacher","ad
 router.get("/courses/:courseId/quizzes", authorizeRoles("student"), listStudentQuizzes);
 router.get("/courses/:courseId/quizzes/:quizId", authorizeRoles("student"), getStudentQuiz);
 router.post("/courses/:courseId/quizzes/:quizId/start", authorizeRoles("student"), startQuiz);
-router.post("/courses/:courseId/quizzes/:quizId/attempts", authorizeRoles("student"), submitQuiz);
+router.post("/courses/:courseId/quizzes/:quizId/attempts", authorizeRoles("student"), quizSubmitLimiter, submitQuiz);
 router.get("/courses/:courseId/quiz-analytics", authorizeRoles("teacher","admin"), quizAnalytics);
 
 router.get("/courses/:courseId/announcements", authorizeRoles("student"), listAnnouncements);
@@ -37,7 +52,7 @@ router.patch("/courses/:courseId/announcements/:announcementId", authorizeRoles(
 router.delete("/courses/:courseId/announcements/:announcementId", authorizeRoles("teacher","admin"), deleteAnnouncement);
 
 router.get("/courses/:courseId/lessons/:lessonId/discussions", authorizeRoles("student","teacher","admin"), listDiscussion);
-router.post("/courses/:courseId/lessons/:lessonId/discussions", authorizeRoles("student","teacher","admin"), createDiscussion);
+router.post("/courses/:courseId/lessons/:lessonId/discussions", authorizeRoles("student","teacher","admin"), discussionLimiter, createDiscussion);
 router.delete("/courses/:courseId/discussions/:discussionId", authorizeRoles("teacher","admin"), removeDiscussion);
 
 router.get("/courses/:courseId/notes", authorizeRoles("student"), listNotes);

@@ -8,15 +8,23 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import User from "../models/User.js";
+import RefreshSession from "../models/RefreshSession.js";
 import transporter from "../config/nodemailer.js";
 import {
-  getAccessTokenSecret,
+  getAllowedFrontendOrigins,
   getPasswordResetTokenLifetimeMs,
-  getRefreshCookieSameSite,
-  getRefreshTokenLifetimeMs,
   getVerificationTokenLifetimeMs,
   signAccessToken,
 } from "../config/auth.js";
+import {
+  createRefreshSession,
+  getRefreshCookieOptions,
+  hashPasswordResetCode,
+  hashToken as hashSessionToken,
+  REFRESH_COOKIE_NAME,
+  revokeAllUserSessions,
+  revokeSessionFamily,
+} from "../services/tokenService.js";
 
 const saltRounds = 12;
 const minimumPasswordLength = 8;
@@ -64,12 +72,6 @@ function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function hashPasswordResetCode(code) {
-  return createHmac("sha256", getAccessTokenSecret())
-    .update(code)
-    .digest("hex");
-}
-
 function passwordResetCodeMatches(storedHash, code) {
   if (typeof storedHash !== "string" || !/^[\da-f]{64}$/i.test(storedHash)) {
     return false;
@@ -98,9 +100,7 @@ function getPublicUser(user) {
 }
 
 function getFrontendOrigin() {
-  const configuredOrigin =
-    process.env.FRONTEND_ORIGIN || "http://localhost:5173";
-  return new URL(configuredOrigin).origin;
+  return getAllowedFrontendOrigins()[0];
 }
 
 function emailIsConfigured() {
@@ -287,18 +287,9 @@ export async function register(req, res, next) {
   try {
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      if (!existingUser.emailVerified) {
-        return res.status(409).json({
-          message:
-            "Bu elektron pochta manzili allaqachon ishlatilgan. Hisob hali tasdiqlanmagan bo‘lsa, tasdiqlash xatini qayta yuboring.",
-        });
-      }
-
-      return res
-        .status(409)
-        .json({
-          message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud.",
-        });
+      return res.status(202).json({
+        message: verificationResponseMessage,
+      });
     }
 
     const token = createToken();
@@ -639,11 +630,6 @@ export async function quickAccount(req, res, next) {
       });
     }
 
-    const now = new Date();
-    const refreshToken = createToken();
-    const refreshExpiresAt = new Date(
-      now.getTime() + getRefreshTokenLifetimeMs(),
-    );
     const familyId = randomUUID();
 
     const user = await User.create({
@@ -652,24 +638,26 @@ export async function quickAccount(req, res, next) {
       password: await bcrypt.hash(password, saltRounds),
       role,
       emailVerified: true,
-      refreshTokens: [
-        {
-          tokenHash: hashToken(refreshToken),
-          familyId,
-          expiresAt: refreshExpiresAt,
-          rememberMe: true,
-          revokedAt: null,
-          createdAt: now,
-        },
-      ],
     });
 
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, true);
+    const { refreshToken } = await createRefreshSession({
+      userId: user._id,
+      familyId,
+      rememberMe: true,
+    });
+
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(true));
     return res.status(201).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        message:
+          "Bu elektron pochta manzili bilan hisob allaqachon mavjud. Boshqa manzil kiriting yoki tizimga kiring.",
+      });
+    }
     return next(error);
   }
 }
@@ -695,7 +683,7 @@ export async function login(req, res, next) {
   try {
     const user = await User.findOne({
       email: normalizeEmail(body.email),
-    }).select("+password +refreshTokens");
+    }).select("+password");
     const passwordMatches =
       user && (await bcrypt.compare(body.password, user.password));
 
@@ -711,37 +699,16 @@ export async function login(req, res, next) {
       });
     }
 
-    const now = new Date();
-    const refreshToken = createToken();
-    const refreshExpiresAt = new Date(
-      now.getTime() + getRefreshTokenLifetimeMs(),
-    );
-    await User.updateOne(
-      { _id: user._id },
-      { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
-    );
-    const familyId = randomUUID();
-    const stored = await User.updateOne(
-      { _id: user._id },
-      {
-        $push: {
-          refreshTokens: {
-            tokenHash: hashToken(refreshToken),
-            familyId,
-            expiresAt: refreshExpiresAt,
-            rememberMe,
-            revokedAt: null,
-            createdAt: now,
-          },
-        },
-      },
-    );
+    const { refreshToken, familyId } = await createRefreshSession({
+      userId: user._id,
+      rememberMe,
+    });
 
-    if (stored.modifiedCount !== 1) {
-      return next(new Error("Seansni yangilash tokenini yaratib bo‘lmadi."));
-    }
-
-    setRefreshCookie(res, refreshToken, refreshExpiresAt, rememberMe);
+    res.cookie(
+      REFRESH_COOKIE_NAME,
+      refreshToken,
+      getRefreshCookieOptions(rememberMe),
+    );
     return res.status(200).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -761,12 +728,18 @@ export async function refresh(req, res, next) {
       .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
   }
 
-  const tokenHash = hashToken(refreshToken);
+  const tokenHash = hashSessionToken(refreshToken);
 
   try {
-    const user = await User.findOne({
-      "refreshTokens.tokenHash": tokenHash,
-    }).select("+refreshTokens");
+    const session = await RefreshSession.findOne({ tokenHash });
+    if (!session || new Date(session.expiresAt).getTime() <= Date.now()) {
+      clearRefreshCookie(res);
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+    }
+
+    const user = await User.findById(session.user);
     if (!user) {
       clearRefreshCookie(res);
       return res
@@ -775,36 +748,33 @@ export async function refresh(req, res, next) {
     }
 
     const now = new Date();
-    await User.updateOne(
-      { _id: user._id },
-      { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
-    );
-    const session = user.refreshTokens.find(
-      (entry) => entry.tokenHash === tokenHash,
-    );
-    if (!session) {
-      clearRefreshCookie(res);
-      return res
-        .status(401)
-        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
-    }
 
-    if (new Date(session.expiresAt).getTime() <= Date.now()) {
-      clearRefreshCookie(res);
-      return res
-        .status(401)
-        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
-    }
+    const hasRecentSuccessor = async (revokedAt) => {
+      const revokedMs = new Date(revokedAt).getTime();
+      const successor = await RefreshSession.findOne({
+        user: user._id,
+        familyId: session.familyId,
+        revokedAt: null,
+        expiresAt: { $gt: now },
+        createdAt: {
+          $gte: new Date(revokedMs - 1000),
+          $lte: new Date(revokedMs + refreshConcurrencyGraceMs),
+        },
+      })
+        .select("_id")
+        .lean();
+      return Boolean(successor);
+    };
 
     if (session.revokedAt) {
-      if (hasRecentRefreshSuccessor(user, session)) {
+      if (await hasRecentSuccessor(session.revokedAt)) {
         return res.status(200).json({
           accessToken: signAccessToken(user, session.familyId),
           user: getPublicUser(user),
         });
       }
 
-      await revokeRefreshFamily(user._id, session.familyId);
+      await revokeSessionFamily(user._id, session.familyId);
       clearRefreshCookie(res);
       return res
         .status(401)
@@ -812,93 +782,52 @@ export async function refresh(req, res, next) {
     }
 
     if (!user.emailVerified) {
-      await revokeRefreshFamily(user._id, session.familyId);
+      await revokeSessionFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res
-        .status(403)
-        .json({
-          message:
-            "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
-        });
+      return res.status(403).json({
+        message:
+          "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
+      });
     }
 
-    const nextRefreshToken = createToken();
-    const nextExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
-    const rotated = await User.updateOne(
+    const revoked = await RefreshSession.findOneAndUpdate(
       {
-        _id: user._id,
-        refreshTokens: {
-          $elemMatch: {
-            tokenHash,
-            revokedAt: null,
-            expiresAt: { $gt: now },
-          },
-        },
+        _id: session._id,
+        revokedAt: null,
+        expiresAt: { $gt: now },
       },
-      [
-        {
-          $set: {
-            refreshTokens: {
-              $concatArrays: [
-                {
-                  $map: {
-                    input: "$refreshTokens",
-                    as: "session",
-                    in: {
-                      $cond: [
-                        { $eq: ["$$session.tokenHash", tokenHash] },
-                        { $mergeObjects: ["$$session", { revokedAt: now }] },
-                        "$$session",
-                      ],
-                    },
-                  },
-                },
-                [
-                  {
-                    tokenHash: hashToken(nextRefreshToken),
-                    familyId: session.familyId,
-                    expiresAt: nextExpiresAt,
-                    rememberMe: session.rememberMe === true,
-                    revokedAt: null,
-                    createdAt: now,
-                  },
-                ],
-              ],
-            },
-          },
-        },
-      ],
+      { $set: { revokedAt: now } },
     );
 
-    if (rotated.modifiedCount !== 1) {
-      const currentUser = await User.findOne({
-        "refreshTokens.tokenHash": tokenHash,
-      }).select("+refreshTokens");
-      const currentSession = currentUser?.refreshTokens.find(
-        (entry) => entry.tokenHash === tokenHash,
-      );
+    if (!revoked) {
+      const latestSession = await RefreshSession.findById(session._id);
       if (
-        currentSession?.revokedAt &&
-        hasRecentRefreshSuccessor(currentUser, currentSession)
+        latestSession?.revokedAt &&
+        (await hasRecentSuccessor(latestSession.revokedAt))
       ) {
         return res.status(200).json({
-          accessToken: signAccessToken(currentUser, currentSession.familyId),
-          user: getPublicUser(currentUser),
+          accessToken: signAccessToken(user, session.familyId),
+          user: getPublicUser(user),
         });
       }
 
-      await revokeRefreshFamily(user._id, session.familyId);
+      await revokeSessionFamily(user._id, session.familyId);
       clearRefreshCookie(res);
       return res
         .status(401)
         .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
-    setRefreshCookie(
-      res,
+    const { refreshToken: nextRefreshToken } = await createRefreshSession({
+      userId: user._id,
+      familyId: session.familyId,
+      rememberMe: session.rememberMe === true,
+    });
+
+    res.cookie(
+      REFRESH_COOKIE_NAME,
       nextRefreshToken,
-      nextExpiresAt,
-      session.rememberMe === true,
+      getRefreshCookieOptions(session.rememberMe === true),
     );
     return res.status(200).json({
       accessToken: signAccessToken(user, session.familyId),
@@ -911,7 +840,7 @@ export async function refresh(req, res, next) {
 
 // POST /api/auth/logout
 export async function logout(req, res, next) {
-  const refreshToken = req.cookies?.[refreshCookieName];
+  const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
   clearRefreshCookie(res);
 
   if (!tokenHasValidFormat(refreshToken)) {
@@ -921,15 +850,12 @@ export async function logout(req, res, next) {
   }
 
   try {
-    const user = await User.findOne({
-      "refreshTokens.tokenHash": hashToken(refreshToken),
-    }).select("+refreshTokens");
-    const session = user?.refreshTokens.find(
-      (entry) => entry.tokenHash === hashToken(refreshToken),
-    );
+    const session = await RefreshSession.findOne({
+      tokenHash: hashSessionToken(refreshToken),
+    });
 
-    if (user && session) {
-      await revokeRefreshFamily(user._id, session.familyId);
+    if (session) {
+      await revokeSessionFamily(session.user, session.familyId);
     }
 
     return res
@@ -999,21 +925,16 @@ export async function updatePassword(req, res, next) {
       {
         $set: {
           password: await bcrypt.hash(newPassword, saltRounds),
-          "refreshTokens.$[session].revokedAt": new Date(),
         },
-      },
-      {
-        arrayFilters: [
-          {
-            "session.familyId": { $ne: req.sessionFamilyId },
-            "session.revokedAt": null,
-          },
-        ],
       },
     );
     if (updated.modifiedCount !== 1) {
       return res.status(401).json({ message: "Joriy parol noto‘g‘ri." });
     }
+
+    await revokeAllUserSessions(req.user.id, {
+      exceptFamilyId: req.sessionFamilyId,
+    });
 
     return res
       .status(200)
@@ -1045,46 +966,53 @@ export async function forgotPassword(req, res, next) {
     const user = await User.findOne({
       email: normalizeEmail(email),
       emailVerified: true,
-    });
+    }).select("+passwordResetSentAt");
 
     if (user) {
-      const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-      const codeHash = hashPasswordResetCode(code);
-      const expiresAt = new Date(
-        Date.now() + getPasswordResetTokenLifetimeMs(),
-      );
-      await User.updateOne(
-        { _id: user._id, emailVerified: true },
-        {
-          $set: {
-            passwordResetCodeHash: codeHash,
-            passwordResetExpiresAt: expiresAt,
-            passwordResetAttempts: 0,
-          },
-          $unset: {
-            passwordResetTokenHash: "",
-          },
-        },
-      );
+      const recentlySent =
+        user.passwordResetSentAt &&
+        Date.now() - new Date(user.passwordResetSentAt).getTime() <
+          verificationResendCooldownMs;
 
-      const expiresInMinutes = getPasswordResetTokenLifetimeMs() / (60 * 1000);
-      const sent = await sendAccountEmail({
-        to: user.email,
-        subject: "EduFlow parolni tiklash kodi",
-        text: `Assalomu alaykum, ${user.name}!\n\nParolni tiklash kodi: ${code}\n\nKod ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
-      });
-
-      if (!sent) {
+      if (!recentlySent) {
+        const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+        const codeHash = hashPasswordResetCode(code);
+        const expiresAt = new Date(
+          Date.now() + getPasswordResetTokenLifetimeMs(),
+        );
         await User.updateOne(
-          { _id: user._id, passwordResetCodeHash: codeHash },
+          { _id: user._id, emailVerified: true },
           {
-            $unset: {
-              passwordResetCodeHash: "",
-              passwordResetExpiresAt: "",
-              passwordResetAttempts: "",
+            $set: {
+              passwordResetCodeHash: codeHash,
+              passwordResetExpiresAt: expiresAt,
+              passwordResetSentAt: new Date(),
+              passwordResetAttempts: 0,
             },
           },
         );
+
+        const expiresInMinutes =
+          getPasswordResetTokenLifetimeMs() / (60 * 1000);
+        const sent = await sendAccountEmail({
+          to: user.email,
+          subject: "EduFlow parolni tiklash kodi",
+          text: `Assalomu alaykum, ${user.name}!\n\nParolni tiklash kodi: ${code}\n\nKod ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
+        });
+
+        if (!sent) {
+          await User.updateOne(
+            { _id: user._id, passwordResetCodeHash: codeHash },
+            {
+              $unset: {
+                passwordResetCodeHash: "",
+                passwordResetExpiresAt: "",
+                passwordResetSentAt: "",
+                passwordResetAttempts: "",
+              },
+            },
+          );
+        }
       }
     }
 
@@ -1151,23 +1079,21 @@ export async function resetPassword(req, res, next) {
       {
         $set: {
           password: await bcrypt.hash(password, saltRounds),
-          "refreshTokens.$[session].revokedAt": new Date(),
         },
         $unset: {
           passwordResetCodeHash: "",
           passwordResetExpiresAt: "",
+          passwordResetSentAt: "",
           passwordResetAttempts: "",
-          passwordResetTokenHash: "",
         },
-      },
-      {
-        arrayFilters: [{ "session.revokedAt": null }],
       },
     );
 
     if (updated.modifiedCount !== 1) {
       return res.status(400).json({ message: invalidPasswordResetCodeMessage });
     }
+
+    await revokeAllUserSessions(user._id);
 
     return res
       .status(200)

@@ -171,6 +171,8 @@ const courseSchema = new mongoose.Schema(
   },
 );
 
+courseSchema.index({ status: 1, category: 1, difficulty: 1 });
+
 const Course = mongoose.model("Course", courseSchema);
 
 export default Course;

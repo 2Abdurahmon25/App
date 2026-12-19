@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import { verifyAccessToken } from "../config/auth.js";
+import { hasActiveSessionFamily } from "../services/tokenService.js";
 
 export default async function authenticate(req, res, next) {
   const authorization = req.get("authorization") || "";
@@ -20,13 +21,10 @@ export default async function authenticate(req, res, next) {
     }
 
     const user = await User.findById(payload.sub)
-      .select("name email role emailVerified +refreshTokens");
-    const activeSession = user?.refreshTokens?.some(
-      (session) =>
-        session.familyId === payload.sid &&
-        !session.revokedAt &&
-        session.expiresAt.getTime() > Date.now(),
-    );
+      .select("name email role emailVerified");
+    const activeSession = user
+      ? await hasActiveSessionFamily(user.id || String(user._id), payload.sid)
+      : false;
     if (
       !user ||
       !user.emailVerified ||
@@ -69,13 +67,10 @@ export async function optionalAuthenticate(req, res, next) {
       typeof payload.sid === "string"
     ) {
       const user = await User.findById(payload.sub)
-        .select("name email role emailVerified +refreshTokens");
-      const activeSession = user?.refreshTokens?.some(
-        (session) =>
-          session.familyId === payload.sid &&
-          !session.revokedAt &&
-          session.expiresAt.getTime() > Date.now(),
-      );
+        .select("name email role emailVerified");
+      const activeSession = user
+        ? await hasActiveSessionFamily(user.id || String(user._id), payload.sid)
+        : false;
       if (user && user.emailVerified && activeSession) {
         req.user = {
           id: user.id,

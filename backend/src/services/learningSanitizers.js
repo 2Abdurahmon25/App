@@ -4,6 +4,7 @@ export function publicQuiz(quiz) {
     const safe = { ...question };
     delete safe.correctAnswerIndex;
     delete safe.correctBooleanAnswer;
+    delete safe.explanation;
     if (Array.isArray(safe.options)) {
       safe.options = safe.options.map(({ text, _id }) => ({ text, _id }));
     }

@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
+import { buildPaginatedResponse, parsePagination } from "../utils/pagination.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
 import {
@@ -513,10 +514,19 @@ export async function listCourses(req, res, next) {
 export async function listManagedCourses(req, res, next) {
   try {
     const filter = req.user.role === "admin" ? {} : { teacher: req.user.id };
-    const courses = await Course.find(filter)
-      .populate("teacher", "name")
-      .sort({ updatedAt: -1 });
-    return res.json({ courses });
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
+    const [courses, total] = await Promise.all([
+      Course.find(filter)
+        .populate("teacher", "name")
+        .sort({ updatedAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Course.countDocuments(filter),
+    ]);
+    return res.json({
+      courses,
+      ...buildPaginatedResponse(courses, total, pagination),
+    });
   } catch (error) {
     return next(error);
   }
@@ -728,36 +738,27 @@ async function updateCourseFields(req, res, next, partial) {
 
     let course;
     if (validated.instructorId) {
-      const previousTeacher = existingCourse.teacher;
-      const updatedModels = [];
+      const session = await mongoose.startSession();
       try {
-        await Announcement.updateMany(
-          { course: existingCourse._id },
-          { $set: { teacher: courseData.teacher } },
-        );
-        updatedModels.push(Announcement);
-        await Quiz.updateMany(
-          { course: existingCourse._id },
-          { $set: { teacher: courseData.teacher } },
-        );
-        updatedModels.push(Quiz);
-        course = await Course.findOneAndUpdate(
-          filter,
-          { $set: courseData },
-          { new: true, runValidators: true },
-        );
-      } catch (error) {
-        await Promise.all(updatedModels.map((model) => model.updateMany(
-          { course: existingCourse._id },
-          { $set: { teacher: previousTeacher } },
-        )));
-        throw error;
-      }
-      if (!course) {
-        await Promise.all(updatedModels.map((model) => model.updateMany(
-          { course: existingCourse._id },
-          { $set: { teacher: previousTeacher } },
-        )));
+        await session.withTransaction(async () => {
+          await Announcement.updateMany(
+            { course: existingCourse._id },
+            { $set: { teacher: courseData.teacher } },
+            { session },
+          );
+          await Quiz.updateMany(
+            { course: existingCourse._id },
+            { $set: { teacher: courseData.teacher } },
+            { session },
+          );
+          course = await Course.findOneAndUpdate(
+            filter,
+            { $set: courseData },
+            { new: true, runValidators: true, session },
+          );
+        });
+      } finally {
+        await session.endSession();
       }
     } else {
       course = await Course.findOneAndUpdate(
@@ -805,25 +806,34 @@ export async function deleteCourse(req, res, next) {
   }
 
   try {
-    const course = await Course.findOne(ownerFilter(req, courseId));
-
-    if (!course) {
-      return res.status(404).json({ message: "Kurs topilmadi." });
+    let deletedCourse = null;
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        deletedCourse = await Course.findOneAndDelete(ownerFilter(req, courseId), {
+          session,
+        });
+        if (!deletedCourse) {
+          return;
+        }
+        await Enrollment.deleteMany({ course: courseId }, { session });
+        await CourseReview.deleteMany({ course: courseId }, { session });
+        await Quiz.deleteMany({ course: courseId }, { session });
+        await QuizAttempt.deleteMany({ course: courseId }, { session });
+        await Announcement.deleteMany({ course: courseId }, { session });
+        await Discussion.deleteMany({ course: courseId }, { session });
+        await LessonNote.deleteMany({ course: courseId }, { session });
+        await LessonBookmark.deleteMany({ course: courseId }, { session });
+      });
+    } finally {
+      await session.endSession();
     }
-    await Enrollment.deleteMany({ course: courseId });
-    await CourseReview.deleteMany({ course: courseId });
-    await Quiz.deleteMany({ course: courseId });
-    await QuizAttempt.deleteMany({ course: courseId });
-    await Announcement.deleteMany({ course: courseId });
-    await Discussion.deleteMany({ course: courseId });
-    await LessonNote.deleteMany({ course: courseId });
-    await LessonBookmark.deleteMany({ course: courseId });
-    const deletedCourse = await Course.findOneAndDelete(ownerFilter(req, courseId));
+
     if (!deletedCourse) {
       return res.status(404).json({ message: "Kurs topilmadi." });
     }
-    if (isStoredCourseCover(course.coverImage)) {
-      await removeCourseCover(course.coverImage);
+    if (isStoredCourseCover(deletedCourse.coverImage)) {
+      await removeCourseCover(deletedCourse.coverImage);
     }
 
     return res.json({ message: "Kurs o‘chirildi." });

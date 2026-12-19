@@ -14,7 +14,7 @@ import {
 } from "../src/models/Learning.js";
 import User from "../src/models/User.js";
 
-const demoPassword = "EduFlowDemo2026!";
+const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim();
 const usersToSeed = [
   { key: "admin", name: "EduFlow Admin", email: "admin@eduflow.local", role: "admin" },
   { key: "teacher", name: "Amina Karimova", email: "teacher@eduflow.local", role: "teacher" },
@@ -841,7 +841,7 @@ async function seedData() {
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
   );
 
-  const htmlCourse = courses.find((c) => c._id.toString() === "64c200000000000000000004");
+  const htmlCourse = await Course.findById("64c200000000000000000004");
   if (htmlCourse) {
     await Quiz.findOneAndUpdate(
       { _id: htmlQuizId },
@@ -1131,7 +1131,7 @@ async function seedData() {
   ];
 
   for (const item of categoryQuizzes) {
-    const targetCourse = courses.find((c) => c._id.toString() === item.courseId);
+    const targetCourse = await Course.findById(item.courseId);
     if (!targetCourse) continue;
     await Quiz.findOneAndUpdate(
       { _id: item._id },
@@ -1222,6 +1222,12 @@ async function main() {
   }
   if (process.env.NODE_ENV === "production") {
     throw new Error("The demo seed script cannot run with NODE_ENV=production.");
+  }
+  if (process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error("ALLOW_DEMO_SEED=true is required to run the demo seed script.");
+  }
+  if (!demoPassword) {
+    throw new Error("SEED_DEMO_PASSWORD must be set to run the demo seed script.");
   }
 
   await connectDB();

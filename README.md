@@ -385,3 +385,22 @@ Use a MongoDB replica set (including a single-node replica set for local deploym
 ## Known integration gaps
 
 The current repository does not include a Telegram bot integration or Swagger/OpenAPI documentation. Backend tests are mocked; a separately configured MongoDB replica-set test database and integration suite are still needed to verify real transactions, indexes, and concurrent requests.
+
+## Architecture & Database Docs
+
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Database ERD](docs/ERD.md)
+
+## Authentication & Token Strategy
+
+EduFlow uses short-lived HS256 access JWTs stored in JavaScript memory alongside opaque, SHA-256-hashed rotating refresh tokens stored in an `HttpOnly` cookie (`eduflow_refresh`) and tracked in the `RefreshSession` collection with family-based reuse revocation. Keeping access tokens in memory prevents XSS-based token exfiltration from `localStorage`, while rotating `HttpOnly` refresh sessions with `Origin`/`Referer` checks on `/api/auth/refresh` and `/api/auth/logout` protects against CSRF and token replay.
+
+## Split-Origin Production Deployment
+
+When deploying the frontend (e.g., Vercel with `vercel.json` SPA fallback) and backend on different domains:
+
+- Set `NODE_ENV=production`
+- Set `FRONTEND_ORIGIN` to the exact frontend origin(s), comma-separated (e.g., `https://app.example.com`)
+- Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS
+- Set `PASSWORD_RESET_HMAC_SECRET` (at least 32 characters, separate from `JWT_ACCESS_SECRET`)
+- Use a MongoDB replica set (e.g., MongoDB Atlas) so multi-document transactions in course deletion, teacher reassignment, and unenrollment succeed.

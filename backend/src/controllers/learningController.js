@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import { publicQuiz } from "../services/learningSanitizers.js";
+import { buildPaginatedResponse, parsePagination } from "../utils/pagination.js";
 import {
   Announcement,
   CourseReview,
@@ -167,10 +168,19 @@ export async function listCourseReviews(req, res, next) {
   try {
     const course = await Course.findOne({ _id: req.params.courseId, status: "published" });
     if (!course) return res.status(404).json({ message: "Kurs topilmadi." });
-    const reviews = await CourseReview.find({ course: course._id })
-      .populate("student", "name")
-      .sort({ createdAt: -1 });
-    return res.json({ reviews });
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 50 });
+    const [reviews, total] = await Promise.all([
+      CourseReview.find({ course: course._id })
+        .populate("student", "name")
+        .sort({ createdAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      CourseReview.countDocuments({ course: course._id }),
+    ]);
+    return res.json({
+      reviews,
+      ...buildPaginatedResponse(reviews, total, pagination),
+    });
   } catch (error) {
     return next(error);
   }
@@ -820,10 +830,14 @@ export async function saveAnnouncement(req, res, next) {
     const title = text(req.body?.title, "E’lon sarlavhasi", 160, true);
     const message = text(req.body?.message, "E’lon matni", 5000, true);
     if (title.error || message.error) return res.status(400).json({ message:title.error || message.error });
-    const data = { course:course._id, teacher:req.user.id, title:title.value, message:message.value, pinned:req.body.pinned === true };
+    const updateData = { title: title.value, message: message.value, pinned: req.body.pinned === true };
     const announcement = req.params.announcementId
-      ? await Announcement.findOneAndUpdate({ _id:req.params.announcementId, course:course._id, teacher:req.user.role==="admin"?{$exists:true}:req.user.id }, data, { new:true, runValidators:true })
-      : await Announcement.create(data);
+      ? await Announcement.findOneAndUpdate(
+          { _id: req.params.announcementId, course: course._id, ...(req.user.role === "admin" ? {} : { teacher: req.user.id }) },
+          { $set: updateData },
+          { new: true, runValidators: true },
+        )
+      : await Announcement.create({ ...updateData, course: course._id, teacher: req.user.id });
     if (!announcement) return res.status(404).json({ message:"E’lon topilmadi." });
     return res.status(req.params.announcementId ? 200 : 201).json({ announcement });
   } catch (error) { return next(error); }
@@ -850,8 +864,20 @@ export async function listDiscussion(req, res, next) {
       ? findPublishedLesson(course, req.params.lessonId)
       : findLesson(course, req.params.lessonId);
     if (!course || !lesson) return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
-    const discussions = await Discussion.find({ course:req.params.courseId, lesson:req.params.lessonId, removed:false }).populate("author","name role").sort({ createdAt:1 });
-    return res.json({ discussions });
+    const pagination = parsePagination(req.query, { defaultLimit: 30, maxLimit: 100 });
+    const filter = { course:req.params.courseId, lesson:req.params.lessonId, removed:false };
+    const [discussions, total] = await Promise.all([
+      Discussion.find(filter)
+        .populate("author","name role")
+        .sort({ createdAt:1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Discussion.countDocuments(filter),
+    ]);
+    return res.json({
+      discussions,
+      ...buildPaginatedResponse(discussions, total, pagination),
+    });
   } catch (error) { return next(error); }
 }
 
@@ -899,12 +925,23 @@ export async function listNotes(req, res, next) {
     const access = await enrolledCourse(req, req.params.courseId);
     if (!access) return res.status(403).json({ message:"Kurs mazmuniga kirish huquqi yo‘q." });
     const lessonIds = publishedLessons(access.course).map((lesson) => lesson._id);
-    const notes = await LessonNote.find({
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
+    const filter = {
       student:req.user.id,
       course:req.params.courseId,
       lesson:{ $in:lessonIds },
-    }).sort({ updatedAt:-1 });
-    return res.json({ notes });
+    };
+    const [notes, total] = await Promise.all([
+      LessonNote.find(filter)
+        .sort({ updatedAt:-1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      LessonNote.countDocuments(filter),
+    ]);
+    return res.json({
+      notes,
+      ...buildPaginatedResponse(notes, total, pagination),
+    });
   } catch (error) { return next(error); }
 }
 
@@ -939,19 +976,38 @@ export async function toggleBookmark(req, res, next) {
       return res.status(403).json({ message:"Dars mazmuniga kirish huquqi yo‘q." });
     }
     const filter = { student:req.user.id, course:req.params.courseId, lesson:req.params.lessonId };
-    const existing = await LessonBookmark.findOne(filter);
-    if (existing) {
-      await existing.deleteOne();
+    const deleted = await LessonBookmark.findOneAndDelete(filter);
+    if (deleted) {
       return res.json({ bookmarked:false });
     }
-    await LessonBookmark.create(filter);
-    return res.status(201).json({ bookmarked:true });
+    try {
+      await LessonBookmark.create(filter);
+      return res.status(201).json({ bookmarked:true });
+    } catch (createError) {
+      if (createError?.code === 11000) {
+        return res.status(200).json({ bookmarked:true });
+      }
+      throw createError;
+    }
   } catch (error) { return next(error); }
 }
 
 export async function listBookmarks(req, res, next) {
   try {
-    const bookmarks = await LessonBookmark.find({ student:req.user.id }).populate("course","title coverImage").sort({ updatedAt:-1 });
-    return res.json({ bookmarks:await filterPublishedBookmarks(bookmarks) });
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
+    const filter = { student:req.user.id };
+    const [rawBookmarks, total] = await Promise.all([
+      LessonBookmark.find(filter)
+        .populate("course","title coverImage")
+        .sort({ updatedAt:-1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      LessonBookmark.countDocuments(filter),
+    ]);
+    const bookmarks = await filterPublishedBookmarks(rawBookmarks);
+    return res.json({
+      bookmarks,
+      ...buildPaginatedResponse(bookmarks, total, pagination),
+    });
   } catch (error) { return next(error); }
 }

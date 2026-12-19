@@ -94,6 +94,8 @@ const courseReviewSchema = new mongoose.Schema({
   comment: { type: String, trim: true, maxlength: 1000, default: "" },
 }, { timestamps: true });
 courseReviewSchema.index({ course: 1, student: 1 }, { unique: true });
+discussionSchema.index({ course: 1, lesson: 1, createdAt: 1 });
+announcementSchema.index({ course: 1, pinned: -1, createdAt: -1 });
 
 export const Quiz = mongoose.model("Quiz", quizSchema);
 export const QuizAttempt = mongoose.model("QuizAttempt", attemptSchema);

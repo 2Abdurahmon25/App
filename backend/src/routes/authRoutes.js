@@ -64,12 +64,46 @@ const resetPasswordLimiter = createLimiter(
   10,
   "Parolni tiklashga urinishlar soni oshib ketdi. Keyinroq qayta urinib ko‘ring.",
 );
+const profileUpdateLimiter = createLimiter(
+  15 * 60 * 1000,
+  20,
+  "Profilni yangilash so‘rovlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring.",
+);
+const passwordUpdateLimiter = createLimiter(
+  15 * 60 * 1000,
+  10,
+  "Parolni o‘zgartirish so‘rovlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring.",
+);
+
+function getRequestOrigin(req) {
+  const origin = req.get("origin");
+  if (origin) {
+    return origin;
+  }
+
+  const referer = req.get("referer");
+  if (!referer) {
+    return null;
+  }
+
+  try {
+    return new URL(referer).origin;
+  } catch {
+    return null;
+  }
+}
 
 function requireSameOrigin(req, res, next) {
-  const origin = req.get("origin");
+  const requestOrigin = getRequestOrigin(req);
   const allowedOrigins = getAllowedFrontendOrigins();
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (process.env.NODE_ENV === "production" && !requestOrigin) {
+    return res
+      .status(403)
+      .json({ message: "Bu so‘rov manbasiga ruxsat berilmagan." });
+  }
+
+  if (requestOrigin && !allowedOrigins.includes(requestOrigin)) {
     return res
       .status(403)
       .json({ message: "Bu so‘rov manbasiga ruxsat berilmagan." });
@@ -86,8 +120,8 @@ router.post("/login", loginLimiter, login);
 router.post("/refresh", refreshLimiter, requireSameOrigin, refresh);
 router.post("/logout", requireSameOrigin, logout);
 router.get("/me", authenticate, me);
-router.patch("/profile", authenticate, updateProfile);
-router.patch("/password", authenticate, updatePassword);
+router.patch("/profile", authenticate, profileUpdateLimiter, updateProfile);
+router.patch("/password", authenticate, passwordUpdateLimiter, updatePassword);
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
 

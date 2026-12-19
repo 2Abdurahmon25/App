@@ -58,7 +58,7 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "10kb" }));
+app.use(express.json({ limit: "512kb" }));
 app.use(cookieParser());
 app.use("/api", apiLimiter, rejectUnsafeMongoKeys);
 
@@ -82,12 +82,13 @@ app.use(
     maxAge: "1y",
     setHeaders(res) {
       res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     },
   }),
 );
 
 app.get("/", (req, res) => {
-  res.json({ status: "ok", service: "edu-api" });
+  res.json({ status: "ok", service: "eduflow-api" });
 });
 
 app.get("/api/stats", async (req, res, next) => {
@@ -121,6 +122,14 @@ app.use((error, req, res, next) => {
 
   if (error?.name === "ValidationError" || error?.name === "CastError") {
     return res.status(400).json({ message: "So‘rov ma’lumotlari noto‘g‘ri." });
+  }
+
+  if (error?.code === 11000) {
+    return res.status(409).json({ message: "Bu ma’lumot allaqachon mavjud." });
+  }
+
+  if (error?.name === "MulterError") {
+    return res.status(400).json({ message: error.message || "Fayl yuklashda xatolik." });
   }
 
   if (error?.type === "entity.parse.failed") {

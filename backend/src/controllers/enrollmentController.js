@@ -61,11 +61,32 @@ export async function unenrollCourse(req, res, next) {
   }
 
   try {
-    const enrollment = await Enrollment.findOneAndDelete({
-      student: req.user.id,
-      course: courseId,
-    });
-    if (!enrollment) {
+    const session = await mongoose.startSession();
+    let deletedEnrollment = null;
+    try {
+      await session.withTransaction(async () => {
+        deletedEnrollment = await Enrollment.findOneAndDelete(
+          {
+            student: req.user.id,
+            course: courseId,
+          },
+          { session },
+        );
+        if (!deletedEnrollment) {
+          return;
+        }
+        // Retention policy: LessonNote and QuizAttempt records are preserved on unenroll
+        // so students retain their study notes and graded quiz history if they re-enroll.
+        await LessonBookmark.deleteMany(
+          { student: req.user.id, course: courseId },
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (!deletedEnrollment) {
       return res.status(404).json({ message: "Kursga yozilish topilmadi." });
     }
     return res.json({ message: "Kursdan chiqdingiz." });
@@ -193,6 +214,9 @@ export async function toggleLessonProgress(req, res, next) {
       completedAt: changedAt,
       minutes: shouldBeCompleted ? targetLesson.durationMinutes : 0,
     });
+    if (enrollment.activityLog.length > 200) {
+      enrollment.activityLog = enrollment.activityLog.slice(-200);
+    }
     enrollment.completedLessons = Array.from(completedSet);
     const totalLessons = allLessons.length;
     const progressPercent = totalLessons > 0
