@@ -6,10 +6,10 @@ export default async function connectDB() {
   const mongoUri = process.env.MONGO_URI?.trim();
 
   if (!mongoUri) {
-    throw new Error(
-      "MONGO_URI is required to connect to MongoDB."
-    );
+    throw new Error("MONGO_URI is required to connect to MongoDB.");
   }
+
+  mongoose.set("sanitizeFilter", true);
 
   await mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 10000,

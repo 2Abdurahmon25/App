@@ -16,15 +16,14 @@ export default function SkipAccount() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("student");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   function fillSampleData() {
     const stamp = Date.now().toString().slice(-5);
-    setName(role === "teacher" ? t("auth.testTeacherName") : t("auth.testStudentName"));
-    setEmail(`${role}.${stamp}@example.com`);
+    setName(t("auth.testStudentName"));
+    setEmail(`student.${stamp}@example.com`);
     setPassword("TestPass123!");
     setError("");
   }
@@ -49,7 +48,6 @@ export default function SkipAccount() {
         name: trimmedName,
         email: normalizedEmail,
         password,
-        role,
       });
       const returnTo = location.state?.from?.pathname;
       const search = location.state?.from?.search || "";
@@ -69,7 +67,7 @@ export default function SkipAccount() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="skip-account-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          edu<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academi<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="skip-account-title">{t("auth.quickAccountTitle")}</h1>
         <p className="auth-description">
@@ -130,21 +128,6 @@ export default function SkipAccount() {
           >
             {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
           </button>
-
-          <label htmlFor="skip-role">{t("auth.accountType")}</label>
-          <select
-            id="skip-role"
-            name="role"
-            value={role}
-            onChange={(event) => {
-              setRole(event.target.value);
-              setError("");
-            }}
-            disabled={isSubmitting}
-          >
-            <option value="student">{t("auth.studentRole")}</option>
-            <option value="teacher">{t("auth.teacherRole")}</option>
-          </select>
 
           <div className="auth-inline-options">
             <button

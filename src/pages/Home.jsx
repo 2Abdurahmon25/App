@@ -104,7 +104,7 @@ function Home() {
       <footer className="home-footer">
         <div className="home-footer-inner">
           <Link className="navbar-logo" to="/">
-            edu<span className="navbar-logo-dot" aria-hidden="true">.</span>
+            Academi<span className="navbar-logo-dot" aria-hidden="true">.</span>
           </Link>
           <nav className="home-footer-links" aria-label="Footer navigatsiyasi">
             <Link to="/courses">{t("nav.courses")}</Link>

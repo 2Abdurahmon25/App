@@ -3,6 +3,14 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
+import swaggerUi from "swagger-ui-express";
+import { getAllowedFrontendOrigins } from "./config/auth.js";
+import openApiSpec from "./docs/openapi.js";
+import {
+  apiLimiter,
+  rejectUnsafeMongoKeys,
+  writeLimiter,
+} from "./middleware/security.js";
 import { courseCoverDirectory } from "./services/courseCoverStorage.js";
 import authRoutes from "./routes/authRoutes.js";
 import courseRoutes from "./routes/courseRoutes.js";
@@ -15,33 +23,68 @@ import Enrollment from "./models/Enrollment.js";
 import User from "./models/User.js";
 
 const app = express();
-const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
 
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
-app.use(helmet());
-app.use(cors({
-  origin: new URL(frontendOrigin).origin,
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
-}));
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", "data:", "https:"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+      },
+    },
+  }),
+);
+
+app.use(
+  cors({
+    origin(requestOrigin, callback) {
+      if (!requestOrigin) {
+        return callback(null, true);
+      }
+      const allowedOrigins = getAllowedFrontendOrigins();
+      if (allowedOrigins.includes(requestOrigin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
+app.use("/api", apiLimiter, rejectUnsafeMongoKeys);
+
+app.get("/api/docs.json", (req, res) => {
+  res.json(openApiSpec);
+});
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
 app.use("/api/auth", authRoutes);
-app.use("/api/courses", courseRoutes);
-app.use("/api/enrollments", enrollmentRoutes);
-app.use("/api/teacher", teacherRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/learning", learningRoutes);
-app.use("/course-covers", express.static(courseCoverDirectory, {
-  dotfiles: "deny",
-  index: false,
-  immutable: true,
-  maxAge: "1y",
-  setHeaders(res) {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-  },
-}));
+app.use("/api/courses", writeLimiter, courseRoutes);
+app.use("/api/enrollments", writeLimiter, enrollmentRoutes);
+app.use("/api/teacher", writeLimiter, teacherRoutes);
+app.use("/api/admin", writeLimiter, adminRoutes);
+app.use("/api/learning", writeLimiter, learningRoutes);
+app.use(
+  "/course-covers",
+  express.static(courseCoverDirectory, {
+    dotfiles: "deny",
+    index: false,
+    immutable: true,
+    maxAge: "1y",
+    setHeaders(res) {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    },
+  }),
+);
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "edu-api" });
@@ -49,12 +92,13 @@ app.get("/", (req, res) => {
 
 app.get("/api/stats", async (req, res, next) => {
   try {
-    const [totalCourses, totalStudents, totalInstructors, totalEnrollments] = await Promise.all([
-      Course.countDocuments({ status: { $ne: "draft" } }),
-      User.countDocuments({ role: "student" }),
-      User.countDocuments({ role: { $in: ["teacher", "instructor"] } }),
-      Enrollment.countDocuments(),
-    ]);
+    const [totalCourses, totalStudents, totalInstructors, totalEnrollments] =
+      await Promise.all([
+        Course.countDocuments({ status: { $ne: "draft" } }),
+        User.countDocuments({ role: "student" }),
+        User.countDocuments({ role: { $in: ["teacher", "instructor"] } }),
+        Enrollment.countDocuments(),
+      ]);
     res.json({
       totalCourses,
       totalStudents,
@@ -80,7 +124,9 @@ app.use((error, req, res, next) => {
   }
 
   if (error?.type === "entity.parse.failed") {
-    return res.status(400).json({ message: "So‘rov tanasida yaroqli JSON bo‘lishi kerak." });
+    return res
+      .status(400)
+      .json({ message: "So‘rov tanasida yaroqli JSON bo‘lishi kerak." });
   }
 
   if (error?.type === "entity.too.large") {

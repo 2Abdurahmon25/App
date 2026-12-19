@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import SafeMarkdown from "../components/SafeMarkdown.jsx";
+import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getCourse } from "../api/courses.js";
@@ -1038,6 +1039,9 @@ export default function LearningWorkspace() {
                 <h1>{lesson.title}</h1>
                 {lesson.description && <p className="lesson-description">{lesson.description}</p>}
                 <LessonVideo videoUrl={lesson.videoUrl} t={t} />
+                {String(lesson._id || "").startsWith("64c2c100") && (
+                  <ChessLessonBoard key={lesson._id} lessonId={lesson._id} />
+                )}
                 {lesson.learningObjectives?.length > 0 && (
                   <section>
                     <h2>{t("learning.objectives")}</h2>

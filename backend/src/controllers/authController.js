@@ -12,6 +12,7 @@ import transporter from "../config/nodemailer.js";
 import {
   getAccessTokenSecret,
   getPasswordResetTokenLifetimeMs,
+  getRefreshCookieSameSite,
   getRefreshTokenLifetimeMs,
   getVerificationTokenLifetimeMs,
   signAccessToken,
@@ -32,7 +33,8 @@ const passwordResetResponseMessage =
 const invalidPasswordResetCodeMessage =
   "Tiklash kodi noto‘g‘ri, muddati tugagan yoki urinishlar soni oshib ketgan.";
 const maximumPasswordResetAttempts = 5;
-const invalidCredentialsMessage = "Elektron pochta manzili yoki parol noto‘g‘ri.";
+const invalidCredentialsMessage =
+  "Elektron pochta manzili yoki parol noto‘g‘ri.";
 
 function isValidEmail(email) {
   return (
@@ -63,7 +65,9 @@ function hashToken(token) {
 }
 
 function hashPasswordResetCode(code) {
-  return createHmac("sha256", getAccessTokenSecret()).update(code).digest("hex");
+  return createHmac("sha256", getAccessTokenSecret())
+    .update(code)
+    .digest("hex");
 }
 
 function passwordResetCodeMatches(storedHash, code) {
@@ -94,7 +98,8 @@ function getPublicUser(user) {
 }
 
 function getFrontendOrigin() {
-  const configuredOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+  const configuredOrigin =
+    process.env.FRONTEND_ORIGIN || "http://localhost:5173";
   return new URL(configuredOrigin).origin;
 }
 
@@ -106,16 +111,19 @@ function emailIsConfigured() {
 }
 
 function emailConfigurationError() {
-  return new Error("Hisob xatlarini yuborish uchun EMAIL_USER va EMAIL_PASS sozlanishi kerak.");
+  return new Error(
+    "Hisob xatlarini yuborish uchun EMAIL_USER va EMAIL_PASS sozlanishi kerak.",
+  );
 }
 
 function verificationEmailText(name, token, reason) {
   const verificationUrl = new URL("/verify-email", getFrontendOrigin());
   verificationUrl.searchParams.set("token", token);
   const expiresInHours = getVerificationTokenLifetimeMs() / (60 * 60 * 1000);
-  const requestText = reason === "registration"
-    ? "Agar hisobni siz yaratmagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring."
-    : "Agar bu xatni siz so‘ramagan bo‘lsangiz, uni e’tiborsiz qoldiring.";
+  const requestText =
+    reason === "registration"
+      ? "Agar hisobni siz yaratmagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring."
+      : "Agar bu xatni siz so‘ramagan bo‘lsangiz, uni e’tiborsiz qoldiring.";
 
   return {
     subject: "EduFlow hisobingizni tasdiqlang",
@@ -136,16 +144,22 @@ async function sendAccountEmail({ to, subject, text }) {
       text,
     });
 
-    const recipientAccepted = Array.isArray(info.accepted)
-      && info.accepted.some(
-        (address) => typeof address === "string"
-          && address.toLowerCase() === to.toLowerCase(),
+    const recipientAccepted =
+      Array.isArray(info.accepted) &&
+      info.accepted.some(
+        (address) =>
+          typeof address === "string" &&
+          address.toLowerCase() === to.toLowerCase(),
       );
     if (!recipientAccepted) {
       console.error("Account email recipient was not accepted:", {
         responseCode: info.responseCode,
-        acceptedRecipients: Array.isArray(info.accepted) ? info.accepted.length : 0,
-        rejectedRecipients: Array.isArray(info.rejected) ? info.rejected.length : 0,
+        acceptedRecipients: Array.isArray(info.accepted)
+          ? info.accepted.length
+          : 0,
+        rejectedRecipients: Array.isArray(info.rejected)
+          ? info.rejected.length
+          : 0,
       });
       return false;
     }
@@ -162,10 +176,11 @@ async function sendAccountEmail({ to, subject, text }) {
 }
 
 function setRefreshCookie(res, token, expiresAt, rememberMe) {
+  const sameSite = getRefreshCookieSameSite();
   const options = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || sameSite === "none",
+    sameSite,
     path: refreshCookiePath,
   };
 
@@ -177,10 +192,11 @@ function setRefreshCookie(res, token, expiresAt, rememberMe) {
 }
 
 function clearRefreshCookie(res) {
+  const sameSite = getRefreshCookieSameSite();
   res.clearCookie(refreshCookieName, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || sameSite === "none",
+    sameSite,
     path: refreshCookiePath,
   });
 }
@@ -210,11 +226,12 @@ function hasRecentRefreshSuccessor(user, session, now = Date.now()) {
     return false;
   }
 
-  return user.refreshTokens.some((entry) =>
-    entry.familyId === session.familyId &&
-    !entry.revokedAt &&
-    new Date(entry.expiresAt).getTime() > now &&
-    new Date(entry.createdAt).getTime() >= revokedAt
+  return user.refreshTokens.some(
+    (entry) =>
+      entry.familyId === session.familyId &&
+      !entry.revokedAt &&
+      new Date(entry.expiresAt).getTime() > now &&
+      new Date(entry.createdAt).getTime() >= revokedAt,
   );
 }
 
@@ -229,7 +246,7 @@ export async function register(req, res, next) {
     return res.status(400).json({ message: "JSON obyekti talab qilinadi." });
   }
 
-  const { name, email, password, role = "student" } = body;
+  const { name, email, password, role } = body;
   if (
     typeof name !== "string" ||
     !name.trim() ||
@@ -238,25 +255,29 @@ export async function register(req, res, next) {
     typeof password !== "string"
   ) {
     return res.status(400).json({
-      message: "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
+      message:
+        "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
     });
   }
 
-  if (role !== "student" && role !== "teacher") {
+  if (role !== undefined && role !== "student") {
     return res.status(400).json({
-      message: "Rol faqat 'student' yoki 'teacher' bo‘lishi mumkin.",
+      message:
+        "Ommaviy ro‘yxatdan o‘tish faqat 'student' roli uchun ruxsat etilgan.",
     });
   }
 
   if (!isValidPassword(password)) {
     return res.status(400).json({
-      message: "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
+      message:
+        "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
     });
   }
 
   if (!emailIsConfigured()) {
     return res.status(503).json({
-      message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling.",
+      message:
+        "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling.",
     });
   }
 
@@ -268,11 +289,16 @@ export async function register(req, res, next) {
     if (existingUser) {
       if (!existingUser.emailVerified) {
         return res.status(409).json({
-          message: "Bu elektron pochta manzili allaqachon ishlatilgan. Hisob hali tasdiqlanmagan bo‘lsa, tasdiqlash xatini qayta yuboring.",
+          message:
+            "Bu elektron pochta manzili allaqachon ishlatilgan. Hisob hali tasdiqlanmagan bo‘lsa, tasdiqlash xatini qayta yuboring.",
         });
       }
 
-      return res.status(409).json({ message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud." });
+      return res
+        .status(409)
+        .json({
+          message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud.",
+        });
     }
 
     const token = createToken();
@@ -282,14 +308,18 @@ export async function register(req, res, next) {
       name: normalizedName,
       email: normalizedEmail,
       password: await bcrypt.hash(password, saltRounds),
-      role,
+      role: "student",
       emailVerified: false,
       emailVerificationTokenHash: tokenHash,
       emailVerificationExpiresAt: expiresAt,
       lastVerificationEmailSentAt: new Date(),
     });
 
-    const verificationEmail = verificationEmailText(normalizedName, token, "registration");
+    const verificationEmail = verificationEmailText(
+      normalizedName,
+      token,
+      "registration",
+    );
     const sent = await sendAccountEmail({
       to: normalizedEmail,
       ...verificationEmail,
@@ -307,20 +337,26 @@ export async function register(req, res, next) {
         },
       );
       return res.status(201).json({
-        message: "Hisobingiz yaratildi, ammo tasdiqlash xatini yuborib bo‘lmadi. Yangi xat so‘rang.",
+        message:
+          "Hisobingiz yaratildi, ammo tasdiqlash xatini yuborib bo‘lmadi. Yangi xat so‘rang.",
         emailSent: false,
         user: getPublicUser(user),
       });
     }
 
     return res.status(201).json({
-      message: "Ro‘yxatdan o‘tish muvaffaqiyatli yakunlandi. Tasdiqlash havolasi elektron pochtangizga yuborildi.",
+      message:
+        "Ro‘yxatdan o‘tish muvaffaqiyatli yakunlandi. Tasdiqlash havolasi elektron pochtangizga yuborildi.",
       emailSent: true,
       user: getPublicUser(user),
     });
   } catch (error) {
     if (error?.code === 11000) {
-      return res.status(409).json({ message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud." });
+      return res
+        .status(409)
+        .json({
+          message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud.",
+        });
     }
     return next(error);
   }
@@ -330,17 +366,24 @@ export async function register(req, res, next) {
 export async function verifyEmail(req, res, next) {
   const { token } = req.body || {};
   if (!tokenHasValidFormat(token)) {
-    return res.status(400).json({ message: "Yaroqli tasdiqlash tokeni talab qilinadi." });
+    return res
+      .status(400)
+      .json({ message: "Yaroqli tasdiqlash tokeni talab qilinadi." });
   }
 
   const tokenHash = hashToken(token);
 
   try {
-    const user = await User.findOne({ emailVerificationTokenHash: tokenHash })
-      .select(getVerificationFields());
+    const user = await User.findOne({
+      emailVerificationTokenHash: tokenHash,
+    }).select(getVerificationFields());
 
     if (!user) {
-      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
+      return res
+        .status(400)
+        .json({
+          message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan.",
+        });
     }
 
     if (user.emailVerified) {
@@ -350,12 +393,28 @@ export async function verifyEmail(req, res, next) {
       });
     }
 
-    if (!user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() <= Date.now()) {
+    if (
+      !user.emailVerificationExpiresAt ||
+      user.emailVerificationExpiresAt.getTime() <= Date.now()
+    ) {
       await User.updateOne(
-        { _id: user._id, emailVerificationTokenHash: tokenHash, emailVerified: false },
-        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "" } },
+        {
+          _id: user._id,
+          emailVerificationTokenHash: tokenHash,
+          emailVerified: false,
+        },
+        {
+          $unset: {
+            emailVerificationTokenHash: "",
+            emailVerificationExpiresAt: "",
+          },
+        },
       );
-      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
+      return res
+        .status(400)
+        .json({
+          message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan.",
+        });
     }
 
     const result = await User.updateOne(
@@ -389,7 +448,11 @@ export async function verifyEmail(req, res, next) {
         });
       }
 
-      return res.status(400).json({ message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan." });
+      return res
+        .status(400)
+        .json({
+          message: "Tasdiqlash havolasi noto‘g‘ri yoki uning muddati tugagan.",
+        });
     }
 
     return res.status(200).json({
@@ -405,11 +468,18 @@ export async function verifyEmail(req, res, next) {
 export async function resendVerificationEmail(req, res, next) {
   const { email } = req.body || {};
   if (!isValidEmail(email)) {
-    return res.status(400).json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
+    return res
+      .status(400)
+      .json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
   }
 
   if (!emailIsConfigured()) {
-    return res.status(503).json({ message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling." });
+    return res
+      .status(503)
+      .json({
+        message:
+          "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling.",
+      });
   }
 
   try {
@@ -423,7 +493,10 @@ export async function resendVerificationEmail(req, res, next) {
     }
 
     const sentAt = user.lastVerificationEmailSentAt;
-    if (sentAt && sentAt.getTime() + verificationResendCooldownMs > Date.now()) {
+    if (
+      sentAt &&
+      sentAt.getTime() + verificationResendCooldownMs > Date.now()
+    ) {
       return res.status(200).json({ message: verificationResponseMessage });
     }
 
@@ -437,7 +510,11 @@ export async function resendVerificationEmail(req, res, next) {
     };
 
     const cooldownQuery = sentAt
-      ? { lastVerificationEmailSentAt: { $lte: new Date(Date.now() - verificationResendCooldownMs) } }
+      ? {
+          lastVerificationEmailSentAt: {
+            $lte: new Date(Date.now() - verificationResendCooldownMs),
+          },
+        }
       : {
           $or: [
             { lastVerificationEmailSentAt: { $exists: false } },
@@ -497,7 +574,8 @@ export async function resendVerificationEmail(req, res, next) {
         restore,
       );
       return res.status(503).json({
-        message: "Tasdiqlash xatini yuborib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
+        message:
+          "Tasdiqlash xatini yuborib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
       });
     }
 
@@ -512,7 +590,9 @@ export async function quickAccount(req, res, next) {
   const isDevelopmentOrTest =
     process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
   if (!isDevelopmentOrTest || process.env.ENABLE_QUICK_ACCOUNT !== "true") {
-    return res.status(404).json({ message: "Sahifa yoki yo‘nalish topilmadi." });
+    return res
+      .status(404)
+      .json({ message: "Sahifa yoki yo‘nalish topilmadi." });
   }
 
   const body = req.body;
@@ -529,13 +609,15 @@ export async function quickAccount(req, res, next) {
     typeof password !== "string"
   ) {
     return res.status(400).json({
-      message: "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
+      message:
+        "Iltimos, to‘g‘ri ism, elektron pochta manzili va parol kiriting.",
     });
   }
 
   if (!isValidPassword(password)) {
     return res.status(400).json({
-      message: "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
+      message:
+        "Parol kamida 8 ta belgidan iborat bo‘lishi va UTF-8 formatida 72 baytdan oshmasligi kerak.",
     });
   }
 
@@ -552,13 +634,16 @@ export async function quickAccount(req, res, next) {
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(409).json({
-        message: "Bu elektron pochta manzili bilan hisob allaqachon mavjud. Boshqa manzil kiriting yoki tizimga kiring.",
+        message:
+          "Bu elektron pochta manzili bilan hisob allaqachon mavjud. Boshqa manzil kiriting yoki tizimga kiring.",
       });
     }
 
     const now = new Date();
     const refreshToken = createToken();
-    const refreshExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    const refreshExpiresAt = new Date(
+      now.getTime() + getRefreshTokenLifetimeMs(),
+    );
     const familyId = randomUUID();
 
     const user = await User.create({
@@ -599,14 +684,20 @@ export async function login(req, res, next) {
     body.password.length === 0 ||
     Buffer.byteLength(body.password, "utf8") > maximumPasswordBytes
   ) {
-    return res.status(400).json({ message: "Yaroqli elektron pochta manzili va parol talab qilinadi." });
+    return res
+      .status(400)
+      .json({
+        message: "Yaroqli elektron pochta manzili va parol talab qilinadi.",
+      });
   }
   const rememberMe = body.rememberMe !== false;
 
   try {
-    const user = await User.findOne({ email: normalizeEmail(body.email) })
-      .select("+password +refreshTokens");
-    const passwordMatches = user && await bcrypt.compare(body.password, user.password);
+    const user = await User.findOne({
+      email: normalizeEmail(body.email),
+    }).select("+password +refreshTokens");
+    const passwordMatches =
+      user && (await bcrypt.compare(body.password, user.password));
 
     if (!passwordMatches) {
       return res.status(401).json({ message: invalidCredentialsMessage });
@@ -614,14 +705,17 @@ export async function login(req, res, next) {
 
     if (!user.emailVerified) {
       return res.status(403).json({
-        message: "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
+        message:
+          "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
         code: "EMAIL_NOT_VERIFIED",
       });
     }
 
     const now = new Date();
     const refreshToken = createToken();
-    const refreshExpiresAt = new Date(now.getTime() + getRefreshTokenLifetimeMs());
+    const refreshExpiresAt = new Date(
+      now.getTime() + getRefreshTokenLifetimeMs(),
+    );
     await User.updateOne(
       { _id: user._id },
       { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
@@ -662,17 +756,22 @@ export async function refresh(req, res, next) {
   const refreshToken = req.cookies?.[refreshCookieName];
   if (!tokenHasValidFormat(refreshToken)) {
     clearRefreshCookie(res);
-    return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+    return res
+      .status(401)
+      .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
   }
 
   const tokenHash = hashToken(refreshToken);
 
   try {
-    const user = await User.findOne({ "refreshTokens.tokenHash": tokenHash })
-      .select("+refreshTokens");
+    const user = await User.findOne({
+      "refreshTokens.tokenHash": tokenHash,
+    }).select("+refreshTokens");
     if (!user) {
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     const now = new Date();
@@ -680,15 +779,21 @@ export async function refresh(req, res, next) {
       { _id: user._id },
       { $pull: { refreshTokens: { expiresAt: { $lte: now } } } },
     );
-    const session = user.refreshTokens.find((entry) => entry.tokenHash === tokenHash);
+    const session = user.refreshTokens.find(
+      (entry) => entry.tokenHash === tokenHash,
+    );
     if (!session) {
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     if (new Date(session.expiresAt).getTime() <= Date.now()) {
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     if (session.revokedAt) {
@@ -701,13 +806,20 @@ export async function refresh(req, res, next) {
 
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
     if (!user.emailVerified) {
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(403).json({ message: "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang." });
+      return res
+        .status(403)
+        .json({
+          message:
+            "Tizimga kirishdan oldin elektron pochta manzilingizni tasdiqlang.",
+        });
     }
 
     const nextRefreshToken = createToken();
@@ -777,10 +889,17 @@ export async function refresh(req, res, next) {
 
       await revokeRefreshFamily(user._id, session.familyId);
       clearRefreshCookie(res);
-      return res.status(401).json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
+      return res
+        .status(401)
+        .json({ message: "Yaroqli seansni yangilash tokeni talab qilinadi." });
     }
 
-    setRefreshCookie(res, nextRefreshToken, nextExpiresAt, session.rememberMe === true);
+    setRefreshCookie(
+      res,
+      nextRefreshToken,
+      nextExpiresAt,
+      session.rememberMe === true,
+    );
     return res.status(200).json({
       accessToken: signAccessToken(user, session.familyId),
       user: getPublicUser(user),
@@ -796,12 +915,15 @@ export async function logout(req, res, next) {
   clearRefreshCookie(res);
 
   if (!tokenHasValidFormat(refreshToken)) {
-    return res.status(200).json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
+    return res
+      .status(200)
+      .json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
   }
 
   try {
-    const user = await User.findOne({ "refreshTokens.tokenHash": hashToken(refreshToken) })
-      .select("+refreshTokens");
+    const user = await User.findOne({
+      "refreshTokens.tokenHash": hashToken(refreshToken),
+    }).select("+refreshTokens");
     const session = user?.refreshTokens.find(
       (entry) => entry.tokenHash === hashToken(refreshToken),
     );
@@ -810,7 +932,9 @@ export async function logout(req, res, next) {
       await revokeRefreshFamily(user._id, session.familyId);
     }
 
-    return res.status(200).json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
+    return res
+      .status(200)
+      .json({ message: "Tizimdan muvaffaqiyatli chiqildi." });
   } catch (error) {
     return next(error);
   }
@@ -826,7 +950,8 @@ export async function updateProfile(req, res, next) {
   const { name } = req.body || {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
     return res.status(400).json({
-      message: "Ism bo‘sh bo‘lmagan matn bo‘lishi va 80 belgidan oshmasligi kerak.",
+      message:
+        "Ism bo‘sh bo‘lmagan matn bo‘lishi va 80 belgidan oshmasligi kerak.",
     });
   }
 
@@ -852,13 +977,14 @@ export async function updateProfile(req, res, next) {
 export async function updatePassword(req, res, next) {
   const { currentPassword, newPassword } = req.body || {};
   if (
-    typeof currentPassword !== "string"
-    || !currentPassword
-    || Buffer.byteLength(currentPassword, "utf8") > maximumPasswordBytes
-    || !isValidPassword(newPassword)
+    typeof currentPassword !== "string" ||
+    !currentPassword ||
+    Buffer.byteLength(currentPassword, "utf8") > maximumPasswordBytes ||
+    !isValidPassword(newPassword)
   ) {
     return res.status(400).json({
-      message: "Joriy parol va kamida 8 belgidan iborat yangi parol talab qilinadi (har biri UTF-8 formatida 72 baytdan oshmasligi kerak).",
+      message:
+        "Joriy parol va kamida 8 belgidan iborat yangi parol talab qilinadi (har biri UTF-8 formatida 72 baytdan oshmasligi kerak).",
     });
   }
 
@@ -889,7 +1015,9 @@ export async function updatePassword(req, res, next) {
       return res.status(401).json({ message: "Joriy parol noto‘g‘ri." });
     }
 
-    return res.status(200).json({ message: "Parol muvaffaqiyatli yangilandi." });
+    return res
+      .status(200)
+      .json({ message: "Parol muvaffaqiyatli yangilandi." });
   } catch (error) {
     return next(error);
   }
@@ -899,11 +1027,18 @@ export async function updatePassword(req, res, next) {
 export async function forgotPassword(req, res, next) {
   const { email } = req.body || {};
   if (!isValidEmail(email)) {
-    return res.status(400).json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
+    return res
+      .status(400)
+      .json({ message: "Yaroqli elektron pochta manzili talab qilinadi." });
   }
 
   if (!emailIsConfigured()) {
-    return res.status(503).json({ message: "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling." });
+    return res
+      .status(503)
+      .json({
+        message:
+          "Elektron pochta xizmati sozlanmagan. Yordam xizmatiga murojaat qiling.",
+      });
   }
 
   try {
@@ -915,7 +1050,9 @@ export async function forgotPassword(req, res, next) {
     if (user) {
       const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
       const codeHash = hashPasswordResetCode(code);
-      const expiresAt = new Date(Date.now() + getPasswordResetTokenLifetimeMs());
+      const expiresAt = new Date(
+        Date.now() + getPasswordResetTokenLifetimeMs(),
+      );
       await User.updateOne(
         { _id: user._id, emailVerified: true },
         {
@@ -961,13 +1098,14 @@ export async function forgotPassword(req, res, next) {
 export async function resetPassword(req, res, next) {
   const { email, code, password } = req.body || {};
   if (
-    !isValidEmail(email)
-    || typeof code !== "string"
-    || !/^\d{6}$/.test(code)
-    || !isValidPassword(password)
+    !isValidEmail(email) ||
+    typeof code !== "string" ||
+    !/^\d{6}$/.test(code) ||
+    !isValidPassword(password)
   ) {
     return res.status(400).json({
-      message: "Elektron pochta manzili, 6 xonali tiklash kodi va kamida 8 ta belgidan iborat parol talab qilinadi.",
+      message:
+        "Elektron pochta manzili, 6 xonali tiklash kodi va kamida 8 ta belgidan iborat parol talab qilinadi.",
     });
   }
 
@@ -995,7 +1133,9 @@ export async function resetPassword(req, res, next) {
       passwordResetCodeHash: { $exists: true },
       passwordResetExpiresAt: { $gt: new Date() },
       passwordResetAttempts: { $lte: maximumPasswordResetAttempts },
-    }).select("+passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts");
+    }).select(
+      "+passwordResetCodeHash +passwordResetExpiresAt +passwordResetAttempts",
+    );
 
     if (!user || !passwordResetCodeMatches(user.passwordResetCodeHash, code)) {
       return res.status(400).json({ message: invalidPasswordResetCodeMessage });
@@ -1029,7 +1169,11 @@ export async function resetPassword(req, res, next) {
       return res.status(400).json({ message: invalidPasswordResetCodeMessage });
     }
 
-    return res.status(200).json({ message: "Parolingiz tiklandi. Yangi parolingiz bilan tizimga kiring." });
+    return res
+      .status(200)
+      .json({
+        message: "Parolingiz tiklandi. Yangi parolingiz bilan tizimga kiring.",
+      });
   } catch (error) {
     return next(error);
   }

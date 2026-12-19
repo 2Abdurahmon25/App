@@ -4,7 +4,8 @@ import { after, before, test } from "node:test";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-process.env.JWT_ACCESS_SECRET = "test-only-signing-secret-with-32-bytes-minimum";
+process.env.JWT_ACCESS_SECRET =
+  "test-only-signing-secret-with-32-bytes-minimum";
 process.env.JWT_ACCESS_EXPIRES_IN = "15m";
 process.env.EMAIL_USER = "sender@example.com";
 process.env.EMAIL_PASS = "test-email-password";
@@ -42,29 +43,35 @@ function getPathValue(object, path) {
 }
 
 function conditionMatches(value, condition) {
-  if (condition && typeof condition === "object" && !(condition instanceof Date)) {
+  if (
+    condition &&
+    typeof condition === "object" &&
+    !(condition instanceof Date)
+  ) {
     if (Object.hasOwn(condition, "$elemMatch")) {
-      return Array.isArray(value) && value.some((entry) => matches(entry, condition.$elemMatch));
+      return (
+        Array.isArray(value) &&
+        value.some((entry) => matches(entry, condition.$elemMatch))
+      );
     }
     if (Object.hasOwn(condition, "$gt")) {
       const actual = value instanceof Date ? value.getTime() : value;
-      const expected = condition.$gt instanceof Date
-        ? condition.$gt.getTime()
-        : condition.$gt;
+      const expected =
+        condition.$gt instanceof Date ? condition.$gt.getTime() : condition.$gt;
       return actual > expected;
     }
     if (Object.hasOwn(condition, "$lte")) {
       const actual = value instanceof Date ? value.getTime() : value;
-      const expected = condition.$lte instanceof Date
-        ? condition.$lte.getTime()
-        : condition.$lte;
+      const expected =
+        condition.$lte instanceof Date
+          ? condition.$lte.getTime()
+          : condition.$lte;
       return actual <= expected;
     }
     if (Object.hasOwn(condition, "$lt")) {
       const actual = value instanceof Date ? value.getTime() : value;
-      const expected = condition.$lt instanceof Date
-        ? condition.$lt.getTime()
-        : condition.$lt;
+      const expected =
+        condition.$lt instanceof Date ? condition.$lt.getTime() : condition.$lt;
       return actual < expected;
     }
     if (Object.hasOwn(condition, "$exists")) {
@@ -118,11 +125,17 @@ function evaluateUpdateExpression(expression, document, variables = {}) {
     return expression;
   }
 
-  if (expression === null || typeof expression !== "object" || expression instanceof Date) {
+  if (
+    expression === null ||
+    typeof expression !== "object" ||
+    expression instanceof Date
+  ) {
     return expression;
   }
   if (Array.isArray(expression)) {
-    return expression.map((item) => evaluateUpdateExpression(item, document, variables));
+    return expression.map((item) =>
+      evaluateUpdateExpression(item, document, variables),
+    );
   }
   if (Object.hasOwn(expression, "$concatArrays")) {
     return expression.$concatArrays.flatMap((item) =>
@@ -132,7 +145,10 @@ function evaluateUpdateExpression(expression, document, variables = {}) {
   if (Object.hasOwn(expression, "$map")) {
     const { input, as = "this", in: mappedExpression } = expression.$map;
     return evaluateUpdateExpression(input, document, variables).map((item) =>
-      evaluateUpdateExpression(mappedExpression, document, { ...variables, [as]: item }),
+      evaluateUpdateExpression(mappedExpression, document, {
+        ...variables,
+        [as]: item,
+      }),
     );
   }
   if (Object.hasOwn(expression, "$cond")) {
@@ -182,7 +198,10 @@ function applyUpdate(document, query, update, options = {}) {
     return;
   }
 
-  if (update.$set?.["refreshTokens.$.revokedAt"] && update.$push?.refreshTokens) {
+  if (
+    update.$set?.["refreshTokens.$.revokedAt"] &&
+    update.$push?.refreshTokens
+  ) {
     const error = new Error(
       "Updating the path 'refreshTokens.$.revokedAt' would create a conflict at 'refreshTokens'",
     );
@@ -207,7 +226,8 @@ function applyUpdate(document, query, update, options = {}) {
             filterValue,
           ]),
         );
-        if (matches(session, normalizedFilter)) setPathValue(session, suffix, value);
+        if (matches(session, normalizedFilter))
+          setPathValue(session, suffix, value);
       }
     } else {
       setPathValue(document, path, value);
@@ -255,8 +275,10 @@ function queryResult(getDocument) {
   };
 }
 
-User.findOne = (query) => queryResult(() => users.find((user) => matches(user, query)) || null);
-User.findById = (id) => queryResult(() => users.find((user) => user._id === String(id)) || null);
+User.findOne = (query) =>
+  queryResult(() => users.find((user) => matches(user, query)) || null);
+User.findById = (id) =>
+  queryResult(() => users.find((user) => user._id === String(id)) || null);
 User.findOneAndUpdate = async (query, update, options) => {
   const user = users.find((entry) => matches(entry, query));
   if (!user) return null;
@@ -360,26 +382,36 @@ test("registration, email verification, and invalid/expired links work through t
   const missing = await post("/api/auth/register", { name: "Sam" });
   assert.equal(missing.status, 400);
 
-  const invalidRole = await post("/api/auth/register", {
+  const invalidAdminRole = await post("/api/auth/register", {
     name: "Sam",
     email: " SAM@example.com ",
     password: "examplepassword",
     role: "admin",
   });
-  assert.equal(invalidRole.status, 400);
+  assert.equal(invalidAdminRole.status, 400);
 
-  const registration = await post("/api/auth/register", {
+  const invalidTeacherRole = await post("/api/auth/register", {
     name: "Sam",
     email: " SAM@example.com ",
     password: "examplepassword",
     role: "teacher",
   });
+  assert.equal(invalidTeacherRole.status, 400);
+
+  const registration = await post("/api/auth/register", {
+    name: "Sam",
+    email: " SAM@example.com ",
+    password: "examplepassword",
+  });
   assert.equal(registration.status, 201);
   const registered = await readJson(registration);
   assert.equal(registered.emailSent, true);
-  assert.equal(registered.user.role, "teacher");
+  assert.equal(registered.user.role, "student");
   assert.equal(Object.hasOwn(registered.user, "password"), false);
-  assert.equal(Object.hasOwn(registered.user, "emailVerificationTokenHash"), false);
+  assert.equal(
+    Object.hasOwn(registered.user, "emailVerificationTokenHash"),
+    false,
+  );
   assert.notEqual(users[0].password, "examplepassword");
   assert.equal(sentEmails.length, 1);
 
@@ -394,12 +426,16 @@ test("registration, email verification, and invalid/expired links work through t
     /elektron pochta manzili allaqachon ishlatilgan/i,
   );
 
-  const invalid = await post("/api/auth/verify-email", { token: "A".repeat(43) });
+  const invalid = await post("/api/auth/verify-email", {
+    token: "A".repeat(43),
+  });
   assert.equal(invalid.status, 400);
 
   const verificationToken = emailToken(sentEmails[0], "/verify-email");
   users[0].emailVerificationExpiresAt = new Date(Date.now() - 1000);
-  const expired = await post("/api/auth/verify-email", { token: verificationToken });
+  const expired = await post("/api/auth/verify-email", {
+    token: verificationToken,
+  });
   assert.equal(expired.status, 400);
 
   const secondRegistration = await post("/api/auth/register", {
@@ -420,27 +456,30 @@ test("registration, email verification, and invalid/expired links work through t
   assert.match(repeatedData.message, /avvaldan tasdiqlangan/i);
   assert.equal(repeatedData.email, "taylor@example.com");
 
-  await t.test("resends links with a cooldown and does not reveal account existence", async () => {
-    const resendBeforeCooldown = await post("/api/auth/resend-verification", {
-      email: "sam@example.com",
-    });
-    assert.equal(resendBeforeCooldown.status, 200);
-    assert.equal(sentEmails.length, 2);
+  await t.test(
+    "resends links with a cooldown and does not reveal account existence",
+    async () => {
+      const resendBeforeCooldown = await post("/api/auth/resend-verification", {
+        email: "sam@example.com",
+      });
+      assert.equal(resendBeforeCooldown.status, 200);
+      assert.equal(sentEmails.length, 2);
 
-    users[0].lastVerificationEmailSentAt = new Date(Date.now() - 61_000);
-    const resend = await post("/api/auth/resend-verification", {
-      email: "sam@example.com",
-    });
-    assert.equal(resend.status, 200);
-    assert.equal(sentEmails.length, 3);
-    assert.ok(emailToken(sentEmails[2], "/verify-email"));
+      users[0].lastVerificationEmailSentAt = new Date(Date.now() - 61_000);
+      const resend = await post("/api/auth/resend-verification", {
+        email: "sam@example.com",
+      });
+      assert.equal(resend.status, 200);
+      assert.equal(sentEmails.length, 3);
+      assert.ok(emailToken(sentEmails[2], "/verify-email"));
 
-    const unknown = await post("/api/auth/resend-verification", {
-      email: "unknown@example.com",
-    });
-    assert.equal(unknown.status, 200);
-    assert.deepEqual(await readJson(unknown), await readJson(resend));
-  });
+      const unknown = await post("/api/auth/resend-verification", {
+        email: "unknown@example.com",
+      });
+      assert.equal(unknown.status, 200);
+      assert.deepEqual(await readJson(unknown), await readJson(resend));
+    },
+  );
 });
 
 test("registration reports failure when SMTP rejects the recipient", async (t) => {
@@ -486,17 +525,14 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     revokedAt: null,
     createdAt: new Date(),
   };
-  users[0].refreshTokens.push(
-    preservedRefreshSession,
-    {
-      tokenHash: "expired-session-token-hash",
-      familyId: "expired-family",
-      expiresAt: new Date(Date.now() - 60_000),
-      rememberMe: true,
-      revokedAt: new Date(Date.now() - 60_000),
-      createdAt: new Date(Date.now() - 120_000),
-    },
-  );
+  users[0].refreshTokens.push(preservedRefreshSession, {
+    tokenHash: "expired-session-token-hash",
+    familyId: "expired-family",
+    expiresAt: new Date(Date.now() - 60_000),
+    rememberMe: true,
+    revokedAt: new Date(Date.now() - 60_000),
+    createdAt: new Date(Date.now() - 120_000),
+  });
 
   const unverified = await post("/api/auth/register", {
     name: "Unverified User",
@@ -556,9 +592,12 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
   });
   assert.equal(loginResponse.status, 200);
   assert.ok(users[0].refreshTokens.includes(preservedRefreshSession));
-  assert.equal(users[0].refreshTokens.some(
-    (session) => session.tokenHash === "expired-session-token-hash",
-  ), false);
+  assert.equal(
+    users[0].refreshTokens.some(
+      (session) => session.tokenHash === "expired-session-token-hash",
+    ),
+    false,
+  );
   const loginData = await readJson(loginResponse);
   assert.ok(loginData.accessToken);
   assert.equal(Object.hasOwn(loginData, "refreshToken"), false);
@@ -613,14 +652,23 @@ test("profile updates validate and return the trimmed public user", async () => 
   });
   const { accessToken } = await readJson(account);
 
-  assert.equal((await patch("/api/auth/profile", { name: "New Name" })).status, 401);
-  assert.equal((await patch("/api/auth/profile", { name: "" }, accessToken)).status, 400);
-  assert.equal((await patch("/api/auth/profile", { name: "   " }, accessToken)).status, 400);
-  assert.equal((await patch(
-    "/api/auth/profile",
-    { name: "a".repeat(81) },
-    accessToken,
-  )).status, 400);
+  assert.equal(
+    (await patch("/api/auth/profile", { name: "New Name" })).status,
+    401,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", { name: "" }, accessToken)).status,
+    400,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", { name: "   " }, accessToken)).status,
+    400,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", { name: "a".repeat(81) }, accessToken))
+      .status,
+    400,
+  );
 
   const response = await patch(
     "/api/auth/profile",
@@ -662,44 +710,106 @@ test("password changes verify byte limits and preserve only the current refresh 
   };
   users[0].refreshTokens.push(currentFamilySibling, otherSession);
 
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "examplepassword",
-    newPassword: "newpassword",
-  })).status, 401);
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "",
-    newPassword: "newpassword",
-  }, accessToken)).status, 400);
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "é".repeat(37),
-    newPassword: "newpassword",
-  }, accessToken)).status, 400);
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "examplepassword",
-    newPassword: "short",
-  }, accessToken)).status, 400);
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "examplepassword",
-    newPassword: "é".repeat(37),
-  }, accessToken)).status, 400);
-  assert.equal((await patch("/api/auth/password", {
-    currentPassword: "incorrect-password",
-    newPassword: "newpassword",
-  }, accessToken)).status, 401);
+  assert.equal(
+    (
+      await patch("/api/auth/password", {
+        currentPassword: "examplepassword",
+        newPassword: "newpassword",
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await patch(
+        "/api/auth/password",
+        {
+          currentPassword: "",
+          newPassword: "newpassword",
+        },
+        accessToken,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await patch(
+        "/api/auth/password",
+        {
+          currentPassword: "é".repeat(37),
+          newPassword: "newpassword",
+        },
+        accessToken,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await patch(
+        "/api/auth/password",
+        {
+          currentPassword: "examplepassword",
+          newPassword: "short",
+        },
+        accessToken,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await patch(
+        "/api/auth/password",
+        {
+          currentPassword: "examplepassword",
+          newPassword: "é".repeat(37),
+        },
+        accessToken,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await patch(
+        "/api/auth/password",
+        {
+          currentPassword: "incorrect-password",
+          newPassword: "newpassword",
+        },
+        accessToken,
+      )
+    ).status,
+    401,
+  );
 
-  const response = await patch("/api/auth/password", {
-    currentPassword: "examplepassword",
-    newPassword: "NewPassword2026!",
-  }, accessToken);
+  const response = await patch(
+    "/api/auth/password",
+    {
+      currentPassword: "examplepassword",
+      newPassword: "NewPassword2026!",
+    },
+    accessToken,
+  );
   assert.equal(response.status, 200);
   assert.equal(typeof (await readJson(response)).message, "string");
-  assert.equal(await bcrypt.compare("NewPassword2026!", users[0].password), true);
-  assert.equal(users[0].refreshTokens.find(
-    (session) => session.tokenHash === currentFamilySibling.tokenHash,
-  ).revokedAt, null);
-  assert.ok(users[0].refreshTokens.find(
-    (session) => session.tokenHash === otherSession.tokenHash,
-  ).revokedAt instanceof Date);
+  assert.equal(
+    await bcrypt.compare("NewPassword2026!", users[0].password),
+    true,
+  );
+  assert.equal(
+    users[0].refreshTokens.find(
+      (session) => session.tokenHash === currentFamilySibling.tokenHash,
+    ).revokedAt,
+    null,
+  );
+  assert.ok(
+    users[0].refreshTokens.find(
+      (session) => session.tokenHash === otherSession.tokenHash,
+    ).revokedAt instanceof Date,
+  );
 });
 
 test("simultaneous refreshes preserve the active family and do not clear its cookie", async () => {
@@ -720,22 +830,31 @@ test("simultaneous refreshes preserve the active family and do not clear its coo
   assert.equal(second.status, 200);
   assert.ok((await readJson(first)).accessToken);
   assert.ok((await readJson(second)).accessToken);
-  assert.ok(users[0].refreshTokens.some(
-    (session) => !session.revokedAt && session.expiresAt > new Date(),
-  ));
-  assert.ok(first.headers.get("set-cookie") || second.headers.get("set-cookie"));
+  assert.ok(
+    users[0].refreshTokens.some(
+      (session) => !session.revokedAt && session.expiresAt > new Date(),
+    ),
+  );
+  assert.ok(
+    first.headers.get("set-cookie") || second.headers.get("set-cookie"),
+  );
 
   const originalSession = users[0].refreshTokens.find(
-    (session) => session.tokenHash !== users[0].refreshTokens.at(-1).tokenHash
-      && session.revokedAt,
+    (session) =>
+      session.tokenHash !== users[0].refreshTokens.at(-1).tokenHash &&
+      session.revokedAt,
   );
   assert.ok(originalSession);
   originalSession.revokedAt = new Date(Date.now() - 11_000);
   const replay = await post("/api/auth/refresh", {}, cookie);
   assert.equal(replay.status, 401);
-  assert.equal(users[0].refreshTokens.some(
-    (session) => session.familyId === originalSession.familyId && !session.revokedAt,
-  ), false);
+  assert.equal(
+    users[0].refreshTokens.some(
+      (session) =>
+        session.familyId === originalSession.familyId && !session.revokedAt,
+    ),
+    false,
+  );
 });
 
 test("quick-account sessions persist across browser restarts and refresh rotations", async () => {
@@ -924,7 +1043,8 @@ test("password reset emails hashed, expiring, attempt-limited codes and changes 
 });
 
 test("role middleware allows only explicitly authorized roles", async () => {
-  const { default: authorizeRoles } = await import("../middleware/authorizeRoles.js");
+  const { default: authorizeRoles } =
+    await import("../middleware/authorizeRoles.js");
   let continued = false;
   const response = {
     statusCode: 200,
@@ -938,22 +1058,14 @@ test("role middleware allows only explicitly authorized roles", async () => {
     },
   };
 
-  authorizeRoles("teacher")(
-    { user: { role: "student" } },
-    response,
-    () => {
-      continued = true;
-    },
-  );
+  authorizeRoles("teacher")({ user: { role: "student" } }, response, () => {
+    continued = true;
+  });
   assert.equal(response.statusCode, 403);
   assert.equal(continued, false);
 
-  authorizeRoles("teacher")(
-    { user: { role: "teacher" } },
-    response,
-    () => {
-      continued = true;
-    },
-  );
+  authorizeRoles("teacher")({ user: { role: "teacher" } }, response, () => {
+    continued = true;
+  });
   assert.equal(continued, true);
 });

@@ -61,10 +61,10 @@ function Navbar() {
         <Link
           className="navbar-logo"
           to="/"
-          aria-label={`Edu · ${t("nav.home")}`}
+          aria-label={`Academi · ${t("nav.home")}`}
           onClick={closePreferences}
         >
-          edu<span className="navbar-logo-dot" aria-hidden="true">.</span>
+          Academi<span className="navbar-logo-dot" aria-hidden="true">.</span>
         </Link>
 
         <nav className="navbar-links" aria-label={t("preferences.navigation")}>

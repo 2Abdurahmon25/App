@@ -15,6 +15,7 @@ import {
   verifyEmail,
 } from "../controllers/authController.js";
 import authenticate from "../middleware/authenticate.js";
+import { getAllowedFrontendOrigins } from "../config/auth.js";
 
 const router = Router();
 
@@ -66,10 +67,12 @@ const resetPasswordLimiter = createLimiter(
 
 function requireSameOrigin(req, res, next) {
   const origin = req.get("origin");
-  const allowedOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+  const allowedOrigins = getAllowedFrontendOrigins();
 
-  if (origin && origin !== new URL(allowedOrigin).origin) {
-    return res.status(403).json({ message: "Bu so‘rov manbasiga ruxsat berilmagan." });
+  if (origin && !allowedOrigins.includes(origin)) {
+    return res
+      .status(403)
+      .json({ message: "Bu so‘rov manbasiga ruxsat berilmagan." });
   }
 
   return next();

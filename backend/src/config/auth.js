@@ -30,10 +30,14 @@ export function getAccessTokenExpiry() {
   const expiry = process.env.JWT_ACCESS_EXPIRES_IN?.trim() || "15m";
   const match = /^([1-9]\d*)(s|m|h)$/i.exec(expiry);
   if (!match) {
-    throw new Error("JWT_ACCESS_EXPIRES_IN must use seconds, minutes, or hours (for example, 15m).");
+    throw new Error(
+      "JWT_ACCESS_EXPIRES_IN must use seconds, minutes, or hours (for example, 15m).",
+    );
   }
 
-  const multiplier = { s: 1000, m: 60_000, h: 3_600_000 }[match[2].toLowerCase()];
+  const multiplier = { s: 1000, m: 60_000, h: 3_600_000 }[
+    match[2].toLowerCase()
+  ];
   if (Number(match[1]) * multiplier > 60 * 60 * 1000) {
     throw new Error("JWT_ACCESS_EXPIRES_IN cannot exceed one hour.");
   }
@@ -81,10 +85,50 @@ export function verifyAccessToken(token) {
   });
 }
 
+export function getAllowedFrontendOrigins() {
+  const rawValue = process.env.FRONTEND_ORIGIN?.trim();
+  if (!rawValue) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("FRONTEND_ORIGIN is required in production.");
+    }
+    return ["http://localhost:5173"];
+  }
+
+  const origins = rawValue
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const parsed = new URL(entry);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error(
+          "FRONTEND_ORIGIN entries must use http:// or https://.",
+        );
+      }
+      return parsed.origin;
+    });
+
+  if (!origins.length) {
+    throw new Error("FRONTEND_ORIGIN must include at least one valid origin.");
+  }
+
+  return [...new Set(origins)];
+}
+
+export function getRefreshCookieSameSite() {
+  const value = process.env.COOKIE_SAME_SITE?.trim().toLowerCase() || "lax";
+  if (!["lax", "strict", "none"].includes(value)) {
+    throw new Error("COOKIE_SAME_SITE must be 'lax', 'strict', or 'none'.");
+  }
+  return value;
+}
+
 export function assertAuthConfiguration() {
   getAccessTokenSecret();
   getAccessTokenExpiry();
   getRefreshTokenLifetimeMs();
   getVerificationTokenLifetimeMs();
   getPasswordResetTokenLifetimeMs();
+  getAllowedFrontendOrigins();
+  getRefreshCookieSameSite();
 }
