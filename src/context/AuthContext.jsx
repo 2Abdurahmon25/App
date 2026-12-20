@@ -1,73 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuthContext from "./authContext.js";
-const apiBaseUrl = (
-  import.meta.env.VITE_API_URL || "/api"
-).replace(/\/+$/, "");
-const apiUnavailableMessage =
-  "Serverga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.";
-const invalidApiUrlMessage =
-  "VITE_API_URL faqat /api kabi yo‘l yoki http:// yoki https:// manzili bo‘lishi kerak.";
-
-class ApiError extends Error {
-  constructor(message, status, code) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-function getApiUrl(path) {
-  let url;
-  try {
-    url = new URL(`${apiBaseUrl}${path}`, window.location.origin);
-  } catch {
-    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
-  }
-
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
-  }
-
-  return url.href;
-}
-
-async function readJson(response) {
-  const text = await response.text();
-  if (!text) return {};
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error("Server noto‘g‘ri javob qaytardi.");
-  }
-}
-
-async function sendRequest(path, { method = "GET", body, accessToken } = {}) {
-  const headers = {};
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
-  if (body !== undefined && !isFormData) {
-    headers["Content-Type"] = "application/json";
-  }
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  const url = getApiUrl(path);
-  let response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers,
-      credentials: "include",
-      ...(body !== undefined
-        ? { body: isFormData ? body : JSON.stringify(body) }
-        : {}),
-    });
-  } catch {
-    throw new ApiError(apiUnavailableMessage, 0, "API_UNAVAILABLE");
-  }
-  const data = await readJson(response);
-  return { response, data };
-}
+import { ApiError, sendApiRequest } from "../api/client.js";
 
 function throwForError(response, data) {
   if (!response.ok) {
@@ -95,7 +28,7 @@ export function AuthProvider({ children }) {
 
   const refreshSession = useCallback(() => {
     if (!refreshPromiseRef.current) {
-      refreshPromiseRef.current = sendRequest("/auth/refresh", { method: "POST" })
+      refreshPromiseRef.current = sendApiRequest("/auth/refresh", { method: "POST" })
         .then(({ response, data }) => {
           if (response.status === 401 || response.status === 403) {
             updateSession(null);
@@ -131,21 +64,23 @@ export function AuthProvider({ children }) {
 
   const request = useCallback(async (
     path,
-    { method = "GET", body, authenticated = true, retry = true } = {},
+    { method = "GET", body, authenticated = true, retry = true, signal } = {},
   ) => {
-    let result = await sendRequest(path, {
+    let result = await sendApiRequest(path, {
       method,
       body,
       accessToken: authenticated ? accessTokenRef.current : null,
+      signal,
     });
 
     if (result.response.status === 401 && authenticated && retry) {
       const session = await refreshSession();
       if (session?.accessToken) {
-        result = await sendRequest(path, {
+        result = await sendApiRequest(path, {
           method,
           body,
           accessToken: session.accessToken,
+          signal,
         });
       }
     }

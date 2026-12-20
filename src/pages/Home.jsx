@@ -18,9 +18,9 @@ function Home() {
                 <Link className="btn btn-primary" to="/create-account">
                   {t("home.createAccount")}
                 </Link>
-                <a className="btn btn-secondary" href="#courses">
+                <Link className="btn btn-secondary" to="#courses">
                   {t("home.viewCourses")}
-                </a>
+                </Link>
               </div>
             </div>
 
@@ -104,12 +104,12 @@ function Home() {
       <footer className="home-footer">
         <div className="home-footer-inner">
           <Link className="navbar-logo" to="/">
-            Academi<span className="navbar-logo-dot" aria-hidden="true">.</span>
+            EduFlow<span className="navbar-logo-dot" aria-hidden="true">.</span>
           </Link>
           <nav className="home-footer-links" aria-label="Footer navigatsiyasi">
             <Link to="/courses">{t("nav.courses")}</Link>
-            <a href="/#about">{t("nav.about")}</a>
-            <a href="/#contact">{t("nav.contact")}</a>
+            <Link to="/#about">{t("nav.about")}</Link>
+            <Link to="/#contact">{t("nav.contact")}</Link>
             <Link to="/login">{t("nav.login")}</Link>
             <Link to="/create-account">{t("nav.register")}</Link>
           </nav>

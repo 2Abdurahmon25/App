@@ -67,7 +67,7 @@ function getCourseModules(course, t) {
 export default function CourseDetail() {
   const { courseId } = useParams();
   const location = useLocation();
-  const { user, accessToken, isLoading: isAuthLoading, request } = useAuth();
+  const { user, isLoading: isAuthLoading, request } = useAuth();
   const { language, t } = usePreferences();
   const [result, setResult] = useState({ courseId: null, status: "loading" });
   const [enrollmentState, setEnrollmentState] = useState({
@@ -101,7 +101,7 @@ export default function CourseDetail() {
 
     async function loadCourse() {
       try {
-        const course = await getCourse(courseId, controller.signal, accessToken);
+        const course = await getCourse(courseId, request, controller.signal);
         if (!controller.signal.aborted) {
           setResult({ courseId, status: "ready", course });
         }
@@ -118,7 +118,7 @@ export default function CourseDetail() {
 
     loadCourse();
     return () => controller.abort();
-  }, [courseId, accessToken, t]);
+  }, [courseId, request, t]);
 
   useEffect(() => {
     if (

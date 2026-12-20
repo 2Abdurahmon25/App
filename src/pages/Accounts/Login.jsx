@@ -67,7 +67,7 @@ export default function Login() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          Academi<span className="auth-brand-dot" aria-hidden="true">.</span>
+          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="login-title">{t("auth.welcome")}</h1>
         <p className="auth-description">

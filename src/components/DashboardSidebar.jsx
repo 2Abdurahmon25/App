@@ -89,7 +89,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
 
       <aside className={`dashboard-sidebar ${isNavOpen ? "is-open" : ""}`}>
         <Link className="dashboard-brand" to="/" aria-label={t("sidebar.home")} onClick={closeMenu}>
-          Academi<span>.</span>
+          EduFlow<span>.</span>
         </Link>
 
         <p className="dashboard-nav-label">{t("sidebar.learningSpace")}</p>
@@ -189,7 +189,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
           <span aria-hidden="true">☰</span>
         </button>
         <Link className="dashboard-brand" to="/" onClick={closeMenu}>
-          Academi<span>.</span>
+          EduFlow<span>.</span>
         </Link>
         <span className="dashboard-mobile-avatar" aria-label={displayName}>
           {getInitials(displayName)}

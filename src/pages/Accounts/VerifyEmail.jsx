@@ -141,7 +141,7 @@ export default function VerifyEmail() {
     <div className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          Academi<span className="auth-brand-dot" aria-hidden="true">.</span>
+          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="verify-title">{title}</h1>
         <p className="verify-description">{description}</p>

@@ -633,7 +633,7 @@ export default function Dashboard() {
               <button type="button" onClick={() => window.print()}>{t("dashboard.printCertificate")}</button>
             </div>
             <article className="dashboard-certificate">
-              <span className="dashboard-certificate-brand">Academi<span>.</span></span>
+              <span className="dashboard-certificate-brand">EduFlow<span>.</span></span>
               <p className="dashboard-certificate-kicker">{t("dashboard.certificateTitle")}</p>
               <h2 id="certificate-title">{t("dashboard.certificateCompleted")}</h2>
               <p className="dashboard-certificate-caption">{t("dashboard.certificatePresented")}</p>

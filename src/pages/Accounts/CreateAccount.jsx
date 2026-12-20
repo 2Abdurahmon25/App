@@ -117,7 +117,7 @@ export default function Signup() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="signup-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          Academi<span className="auth-brand-dot" aria-hidden="true">.</span>
+          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="signup-title">{t("auth.createAccount")}</h1>
         <p className="auth-description">

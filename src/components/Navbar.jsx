@@ -22,6 +22,7 @@ function Navbar() {
 
   useEffect(() => {
     if (!preferencesOpen) return undefined;
+    const menuButton = menuButtonRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
@@ -51,7 +52,7 @@ function Navbar() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      menuButtonRef.current?.focus();
+      menuButton?.focus();
     };
   }, [preferencesOpen]);
 
@@ -61,10 +62,10 @@ function Navbar() {
         <Link
           className="navbar-logo"
           to="/"
-          aria-label={`Academi · ${t("nav.home")}`}
+          aria-label={`EduFlow · ${t("nav.home")}`}
           onClick={closePreferences}
         >
-          Academi<span className="navbar-logo-dot" aria-hidden="true">.</span>
+          EduFlow<span className="navbar-logo-dot" aria-hidden="true">.</span>
         </Link>
 
         <nav className="navbar-links" aria-label={t("preferences.navigation")}>
@@ -73,8 +74,8 @@ function Navbar() {
           </Link>
           <Link to="/courses">{t("nav.courses")}</Link>
           {canManageCourses && <Link to="/manage/courses">{t("nav.manageCourses")}</Link>}
-          <a href="/#about">{t("nav.about")}</a>
-          <a href="/#contact">{t("nav.contact")}</a>
+          <Link to="/#about">{t("nav.about")}</Link>
+          <Link to="/#contact">{t("nav.contact")}</Link>
         </nav>
 
         <div className="navbar-actions">
@@ -148,8 +149,8 @@ function Navbar() {
               {canManageCourses && (
                 <Link to="/manage/courses" onClick={closePreferences}>{t("nav.manageCourses")}</Link>
               )}
-              <a href="/#about" onClick={closePreferences}>{t("nav.about")}</a>
-              <a href="/#contact" onClick={closePreferences}>{t("nav.contact")}</a>
+              <Link to="/#about" onClick={closePreferences}>{t("nav.about")}</Link>
+              <Link to="/#contact" onClick={closePreferences}>{t("nav.contact")}</Link>
               {!isLoading && user ? (
                 <Link to="/dashboard" onClick={closePreferences}>
                   {t("nav.myDashboard")} ({user.name})

@@ -151,7 +151,7 @@ function getDiscussionTree(discussions) {
 
 export default function LearningWorkspace() {
   const { courseId, lessonId, quizId } = useParams();
-  const { request, accessToken, user } = useAuth();
+  const { request, user } = useAuth();
   const { language, t } = usePreferences();
   const navigate = useNavigate();
   const [actionError, setActionError] = useState("");
@@ -237,7 +237,7 @@ export default function LearningWorkspace() {
 
   useEffect(() => {
     let active = true;
-    getCourse(courseId, undefined, accessToken)
+    getCourse(courseId, request)
       .then((data) => {
         if (active) {
           setCourseData({ courseId, status: "ready", course: data, error: "" });
@@ -256,7 +256,7 @@ export default function LearningWorkspace() {
     return () => {
       active = false;
     };
-  }, [courseId, accessToken, t]);
+  }, [courseId, request, t]);
 
   useEffect(() => {
     if (user?.role !== "student" || !course) return undefined;

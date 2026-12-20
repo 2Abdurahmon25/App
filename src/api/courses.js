@@ -1,48 +1,4 @@
-const apiBaseUrl = (
-  import.meta.env.VITE_API_URL || "/api"
-).replace(/\/+$/, "");
-
-async function requestCourseApi(path, signal, accessToken) {
-  let response;
-  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
-  try {
-    response = await fetch(`${apiBaseUrl}${path}`, { signal, headers });
-  } catch (error) {
-    if (signal?.aborted || error?.name === "AbortError") {
-      throw error;
-    }
-
-    throw new Error(
-      "Kurslar serveriga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.",
-      { cause: error },
-    );
-  }
-
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    if (!response.ok) {
-      const error = new Error(
-        `Kurslar serveridan xatolik javobi keldi (HTTP ${response.status}).`,
-      );
-      error.status = response.status;
-      throw error;
-    }
-
-    throw new Error("Server kurslar bo‘yicha noto‘g‘ri javob qaytardi.");
-  }
-
-  if (!response.ok) {
-    const error = new Error(
-      data?.message || "Kurslar bo‘yicha so‘rovni bajarib bo‘lmadi.",
-    );
-    error.status = response.status;
-    throw error;
-  }
-
-  return data;
-}
+import { apiRequest } from "./client.js";
 
 export async function getCourses(signal) {
   const firstPage = await getCoursesCatalog({ page: 1, limit: 50 }, signal);
@@ -66,28 +22,37 @@ export async function getCoursesCatalog(params = {}, signal) {
   if (params.limit) query.set("limit", String(params.limit));
 
   const qs = query.toString();
-  const data = await requestCourseApi(`/courses${qs ? `?${qs}` : ""}`, signal);
+  const data = await apiRequest(`/courses${qs ? `?${qs}` : ""}`, { signal });
   if (!Array.isArray(data?.courses)) {
     throw new Error("Server kurslar ro‘yxatini noto‘g‘ri yubordi.");
+  }
+
+  if (
+    !data.pagination
+    || !Number.isInteger(data.pagination.page)
+    || !Number.isInteger(data.pagination.limit)
+    || !Number.isInteger(data.pagination.total)
+    || !Number.isInteger(data.pagination.totalPages)
+  ) {
+    throw new Error("Server kurslar uchun sahifalash ma’lumotini noto‘g‘ri yubordi.");
   }
 
   return {
     courses: data.courses,
     categories: Array.isArray(data.categories) ? data.categories : [],
     difficulties: Array.isArray(data.difficulties) ? data.difficulties : [],
-    pagination: data.pagination || { page: 1, limit: data.courses.length, total: data.courses.length, totalPages: 1 },
+    pagination: data.pagination,
   };
 }
 
 export async function getPlatformStats(signal) {
-  return requestCourseApi("/stats", signal);
+  return apiRequest("/stats", { signal });
 }
 
-export async function getCourse(courseId, signal, accessToken) {
-  const data = await requestCourseApi(
+export async function getCourse(courseId, request, signal) {
+  const data = await request(
     `/courses/${encodeURIComponent(courseId)}`,
-    signal,
-    accessToken,
+    { signal },
   );
   if (!data?.course) {
     throw new Error("Server kurs ma’lumotini noto‘g‘ri yubordi.");
