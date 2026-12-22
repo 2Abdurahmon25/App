@@ -12,6 +12,7 @@ const [
   { default: Enrollment },
   { default: mongoose },
   { default: User },
+  { default: RefreshSession },
   { Announcement, CourseReview, Discussion, LessonBookmark, LessonNote, Quiz, QuizAttempt },
   { signAccessToken },
 ] = await Promise.all([
@@ -20,9 +21,20 @@ const [
   import("../models/Enrollment.js"),
   import("mongoose"),
   import("../models/User.js"),
+  import("../models/RefreshSession.js"),
   import("../models/Learning.js"),
   import("../config/auth.js"),
 ]);
+
+RefreshSession.findOne = () => ({
+  select: () => ({
+    lean: async () => ({ _id: "session-1" }),
+  }),
+});
+mongoose.startSession = async () => ({
+  withTransaction: async (fn) => fn(),
+  endSession: async () => {},
+});
 
 const teacherId = "64b000000000000000000001";
 const secondTeacherId = "64b000000000000000000002";
@@ -43,6 +55,7 @@ const originalMethods = {
   userFindById: User.findById,
   userFind: User.find,
   userFindOne: User.findOne,
+  userCountDocuments: User.countDocuments,
   userDistinct: User.distinct,
   courseFind: Course.find,
   courseCountDocuments: Course.countDocuments,
@@ -175,19 +188,39 @@ before(async () => {
       return Promise.resolve(users.get(String(id)) || null).then(resolve, reject);
     },
   });
-  User.find = (filter) => ({
-    select() {
-      return this;
-    },
-    sort() {
-      const roles = filter.role?.$in || [];
-      return Promise.resolve(
-        [...users.values()]
-          .filter((user) => roles.includes(user.role))
-          .sort((left, right) => left.name.localeCompare(right.name)),
-      );
-    },
-  });
+  User.find = (filter) => {
+    const roles = filter.role?.$in || [];
+    const matched = [...users.values()]
+      .filter((user) => roles.includes(user.role))
+      .sort((left, right) => left.name.localeCompare(right.name));
+    let skip = 0;
+    let limit = matched.length;
+    return {
+      select() {
+        return this;
+      },
+      sort() {
+        return this;
+      },
+      skip(count) {
+        skip = count;
+        return this;
+      },
+      limit(count) {
+        limit = count;
+        return this;
+      },
+      then(resolve, reject) {
+        return Promise.resolve(matched.slice(skip, skip + limit)).then(resolve, reject);
+      },
+    };
+  };
+  User.countDocuments = async (filter = {}) => {
+    const roles = filter.role?.$in;
+    return roles
+      ? [...users.values()].filter((user) => roles.includes(user.role)).length
+      : users.size;
+  };
   User.findOne = (filter) => ({
     select() {
       return this;
@@ -369,6 +402,7 @@ after(async () => {
   User.findById = originalMethods.userFindById;
   User.find = originalMethods.userFind;
   User.findOne = originalMethods.userFindOne;
+  User.countDocuments = originalMethods.userCountDocuments;
   User.distinct = originalMethods.userDistinct;
   Course.find = originalMethods.courseFind;
   Course.countDocuments = originalMethods.courseCountDocuments;

@@ -24,6 +24,11 @@ export const httpUrlSchema = z
 /**
  * Reusable Zod request validation middleware for params, query, and body.
  */
+export function validateObjectIdParams(...keys) {
+  const shape = Object.fromEntries(keys.map((key) => [key, objectIdSchema]));
+  return validateRequest({ params: z.object(shape).passthrough() });
+}
+
 export function validateRequest({ params, query, body } = {}) {
   return (req, res, next) => {
     try {

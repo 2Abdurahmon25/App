@@ -12,6 +12,7 @@ const [
   { default: Course },
   { default: Enrollment },
   { default: User },
+  { default: RefreshSession },
   { Announcement, CourseReview, LessonBookmark, Quiz, QuizAttempt },
   { getTeacherStudents },
   { signAccessToken },
@@ -21,10 +22,17 @@ const [
   import("../models/Course.js"),
   import("../models/Enrollment.js"),
   import("../models/User.js"),
+  import("../models/RefreshSession.js"),
   import("../models/Learning.js"),
   import("./teacherController.js"),
   import("../config/auth.js"),
 ]);
+
+RefreshSession.findOne = () => ({
+  select: () => ({
+    lean: async () => ({ _id: "session-1" }),
+  }),
+});
 
 const teacherId="64b100000000000000000001";
 const secondTeacherId="64b100000000000000000009";
@@ -126,8 +134,11 @@ before(async()=>{
   CourseReview.find=()=>({
     populate(){return this;},
     sort(){return this;},
+    skip(){return this;},
+    limit(){return this;},
     then(resolve,reject){return Promise.resolve(courseReviews).then(resolve,reject);},
   });
+  CourseReview.countDocuments=async()=>courseReviews.length;
   CourseReview.findOneAndUpdate=(filter,update)=>({
     populate(){
       let review=courseReviews.find((item)=>

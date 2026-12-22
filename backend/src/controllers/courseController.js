@@ -535,12 +535,20 @@ export async function listManagedCourses(req, res, next) {
 // GET /api/courses/manage/instructors
 export async function listInstructors(req, res, next) {
   try {
-    const instructors = await User.find({
-      role: { $in: instructorRoles },
-    })
-      .select("name role")
-      .sort({ name: 1 });
-    return res.json({ instructors });
+    const pagination = parsePagination(req.query, { defaultLimit: 50, maxLimit: 100 });
+    const filter = { role: { $in: instructorRoles } };
+    const [instructors, total] = await Promise.all([
+      User.find(filter)
+        .select("name role")
+        .sort({ name: 1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      User.countDocuments(filter),
+    ]);
+    return res.json({
+      instructors,
+      ...buildPaginatedResponse(instructors, total, pagination),
+    });
   } catch (error) {
     return next(error);
   }

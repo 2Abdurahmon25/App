@@ -11,14 +11,31 @@ const [
   { default: Course },
   { default: Enrollment },
   { default: User },
+  { default: RefreshSession },
+  { default: mongoose },
+  { LessonBookmark },
   { signAccessToken },
 ] = await Promise.all([
   import("../app.js"),
   import("../models/Course.js"),
   import("../models/Enrollment.js"),
   import("../models/User.js"),
+  import("../models/RefreshSession.js"),
+  import("mongoose"),
+  import("../models/Learning.js"),
   import("../config/auth.js"),
 ]);
+
+RefreshSession.findOne = () => ({
+  select: () => ({
+    lean: async () => ({ _id: "session-1" }),
+  }),
+});
+mongoose.startSession = async () => ({
+  withTransaction: async (fn) => fn(),
+  endSession: async () => {},
+});
+LessonBookmark.deleteMany = async () => ({ deletedCount: 0 });
 
 const studentAId = "64c000000000000000000001";
 const studentBId = "64c000000000000000000002";

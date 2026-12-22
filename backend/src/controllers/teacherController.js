@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
+import { buildPaginatedResponse, parsePagination } from "../utils/pagination.js";
 
 function isAdmin(req) {
   return req.user.role === "admin";
@@ -122,10 +123,20 @@ export async function getTeacherDashboard(req, res, next) {
 
 export async function getTeacherCourses(req, res, next) {
   try {
-    const courses = await Course.find(teacherCourseFilter(req))
-      .populate("teacher", "name")
-      .sort({ updatedAt: -1 });
-    return res.json({ courses });
+    const filter = teacherCourseFilter(req);
+    const pagination = parsePagination(req.query, { defaultLimit: 20, maxLimit: 50 });
+    const [courses, total] = await Promise.all([
+      Course.find(filter)
+        .populate("teacher", "name")
+        .sort({ updatedAt: -1 })
+        .skip(pagination.skip)
+        .limit(pagination.limit),
+      Course.countDocuments(filter),
+    ]);
+    return res.json({
+      courses,
+      ...buildPaginatedResponse(courses, total, pagination),
+    });
   } catch (error) {
     return next(error);
   }
