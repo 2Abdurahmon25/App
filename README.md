@@ -103,7 +103,7 @@ All endpoints are prefixed with `/api/auth`. JSON requests use `Content-Type: ap
 | `POST /refresh` | Refresh cookie | Rotate refresh session and return an access JWT |
 | `POST /logout` | Refresh cookie | Revoke the current refresh-token family |
 | `GET /me` | Bearer access JWT | Return the authenticated safe user |
-| `PATCH /profile` | Bearer access JWT | Update the account name using `{ "name": "..." }` |
+| `PATCH /profile` | Bearer access JWT | Update the account name and/or profile customization using `{ "name": "...", "profile": { "avatarColor": "violet", "avatarIcon": "♟️", "bio": "...", "theme": "dark", "language": "en" } }`; values are whitelist-validated and returned on `user.profile` |
 | `PATCH /password` | Bearer access JWT | Change the password using `{ "currentPassword": "...", "newPassword": "..." }` and revoke other refresh sessions |
 | `POST /forgot-password` | Public | Request a reset code using `{ "email": "..." }` |
 | `POST /reset-password` | Public | Set a new password with `{ "email": "...", "code": "123456", "password": "..." }` |

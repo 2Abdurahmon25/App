@@ -186,10 +186,11 @@ export function AuthProvider({ children }) {
     [request],
   );
 
-  const updateProfile = useCallback(async (name) => {
+  const updateProfile = useCallback(async (updates) => {
+    const body = typeof updates === "string" ? { name: updates } : (updates || {});
     const data = await request("/auth/profile", {
       method: "PATCH",
-      body: { name },
+      body,
     });
     setUser(data.user);
     return data.user;

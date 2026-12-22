@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import { verifyAccessToken } from "../config/auth.js";
 import { hasActiveSessionFamily } from "../services/tokenService.js";
+import { sanitizeProfile } from "../services/profileSanitizers.js";
 
 export default async function authenticate(req, res, next) {
   const authorization = req.get("authorization") || "";
@@ -21,7 +22,7 @@ export default async function authenticate(req, res, next) {
     }
 
     const user = await User.findById(payload.sub)
-      .select("name email role emailVerified");
+      .select("name email role emailVerified profile");
     const activeSession = user
       ? await hasActiveSessionFamily(user.id || String(user._id), payload.sid)
       : false;
@@ -38,6 +39,7 @@ export default async function authenticate(req, res, next) {
       name: user.name,
       email: user.email,
       role: user.role === "instructor" ? "teacher" : user.role,
+      profile: sanitizeProfile(user.profile),
     };
     req.sessionFamilyId = payload.sid;
 

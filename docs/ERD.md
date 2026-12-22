@@ -29,6 +29,7 @@ erDiagram
         date passwordResetExpiresAt
         date passwordResetSentAt
         number passwordResetAttempts
+        object profile "avatarColor, avatarIcon, bio, theme, language"
     }
 
     RefreshSession {

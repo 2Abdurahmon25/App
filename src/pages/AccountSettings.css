@@ -66,7 +66,8 @@
   font-weight: 600;
 }
 
-.account-settings-panel input {
+.account-settings-panel input,
+.account-settings-panel textarea {
   min-height: 42px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
@@ -76,10 +77,145 @@
   font: inherit;
 }
 
-.account-settings-panel input:focus-visible {
+.account-settings-panel textarea {
+  resize: vertical;
+  min-height: 88px;
+}
+
+.account-settings-panel input:focus-visible,
+.account-settings-panel textarea:focus-visible,
+.profile-swatch:focus-visible,
+.profile-chip:focus-visible {
   outline: none;
   border-color: var(--accent-primary);
   box-shadow: var(--shadow-focus);
+}
+
+.profile-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 520px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.profile-preview-avatar {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.profile-preview-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.profile-preview-eyebrow {
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.profile-preview-copy strong {
+  overflow: hidden;
+  color: var(--ink-primary);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-preview-copy p {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-field-hint {
+  justify-self: end;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.profile-option-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-option-group legend {
+  margin-bottom: 9px;
+  padding: 0;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-swatch-row,
+.profile-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-settings-panel .profile-swatch {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-settings-panel .profile-swatch.is-active {
+  border: 2px solid var(--ink-primary);
+  box-shadow: 0 0 0 2px var(--bg-surface) inset;
+}
+
+.account-settings-panel .profile-chip {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.account-settings-panel .profile-chip.is-active {
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
+  color: var(--accent-primary);
+  font-weight: 650;
+}
+
+.profile-preference-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
 }
 
 .account-settings-panel button {

@@ -786,6 +786,87 @@ test("profile updates validate and return the trimmed public user", async () => 
   assert.equal(data.user.email, "profile@example.com");
   assert.equal(Object.hasOwn(data.user, "password"), false);
   assert.equal(Object.hasOwn(data.user, "refreshTokens"), false);
+  assert.deepEqual(data.user.profile, {
+    avatarColor: "forest",
+    avatarIcon: "",
+    bio: "",
+    theme: "light",
+    language: "uz",
+  });
+});
+
+test("profile customization validates, persists, and returns public profile settings", async () => {
+  users.length = 0;
+  sessions.length = 0;
+  const account = await post("/api/auth/quick-account", {
+    name: "Custom User",
+    email: "custom@example.com",
+    password: "examplepassword",
+    role: "student",
+  });
+  const { accessToken } = await readJson(account);
+
+  assert.equal(
+    (await patch("/api/auth/profile", { profile: { role: "admin" } }, accessToken)).status,
+    400,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", { profile: { avatarColor: "#ff0000" } }, accessToken)).status,
+    400,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", { profile: { theme: "auto" } }, accessToken)).status,
+    400,
+  );
+  assert.equal(
+    (await patch("/api/auth/profile", {}, accessToken)).status,
+    400,
+  );
+
+  const saved = await patch(
+    "/api/auth/profile",
+    {
+      name: "  Chess Student  ",
+      profile: {
+        avatarColor: "violet",
+        avatarIcon: "♟️",
+        bio: "  Learning chess and algebra.  ",
+        theme: "dark",
+        language: "en",
+      },
+    },
+    accessToken,
+  );
+  assert.equal(saved.status, 200);
+  const savedData = await readJson(saved);
+  assert.equal(savedData.user.name, "Chess Student");
+  assert.deepEqual(savedData.user.profile, {
+    avatarColor: "violet",
+    avatarIcon: "♟️",
+    bio: "Learning chess and algebra.",
+    theme: "dark",
+    language: "en",
+  });
+  assert.equal(Object.hasOwn(savedData.user, "password"), false);
+  assert.deepEqual(users[0].profile, savedData.user.profile);
+
+  const meResponse = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  assert.equal(meResponse.status, 200);
+  const meData = await readJson(meResponse);
+  assert.deepEqual(meData.user.profile, savedData.user.profile);
+
+  const partial = await patch(
+    "/api/auth/profile",
+    { profile: { theme: "light" } },
+    accessToken,
+  );
+  assert.equal(partial.status, 200);
+  const partialData = await readJson(partial);
+  assert.equal(partialData.user.profile.theme, "light");
+  assert.equal(partialData.user.profile.avatarColor, "violet");
+  assert.equal(partialData.user.profile.bio, "Learning chess and algebra.");
 });
 
 test("password changes verify byte limits and preserve only the current refresh family", async () => {

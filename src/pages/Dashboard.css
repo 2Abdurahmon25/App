@@ -136,6 +136,16 @@
   white-space: nowrap;
 }
 
+.dashboard-profile-bio {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  font-size: 9px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .dashboard-logout {
   display: flex;
   min-height: 36px;

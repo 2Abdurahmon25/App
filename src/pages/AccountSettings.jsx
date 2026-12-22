@@ -1,13 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
+import {
+  AVATAR_ICONS,
+  AVATAR_PALETTE,
+  MAX_BIO_LENGTH,
+  PROFILE_LANGUAGES,
+  PROFILE_THEMES,
+  getAvatarStyle,
+  getInitials,
+  getProfile,
+} from "../utils/profile.js";
 import "./AccountSettings.css";
 
 export default function AccountSettings() {
   const { user, updateProfile, updatePassword } = useAuth();
-  const { t } = usePreferences();
+  const { theme, setTheme, language, setLanguage, t } = usePreferences();
+  const savedProfile = getProfile(user);
+
   const [name, setName] = useState(user?.name || "");
+  const [avatarColor, setAvatarColor] = useState(savedProfile.avatarColor);
+  const [avatarIcon, setAvatarIcon] = useState(savedProfile.avatarIcon);
+  const [bio, setBio] = useState(savedProfile.bio);
+  const [formTheme, setFormTheme] = useState(null);
+  const [formLanguage, setFormLanguage] = useState(null);
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
   const [passwordMessage, setPasswordMessage] = useState("");
@@ -17,11 +34,24 @@ export default function AccountSettings() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
+  const selectedTheme = formTheme ?? theme;
+  const selectedLanguage = formLanguage ?? language;
+  const previewStyle = getAvatarStyle(avatarColor);
+  const previewDisplayName = name.trim() || user?.name || t("dashboard.accountOwner");
+  const hydratedUserIdRef = useRef(null);
+
   useEffect(() => {
-    // Keep the editable field aligned when auth data loads or changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setName(user?.name || "");
-  }, [user?.name]);
+    // Only rehydrate editable fields when a different account signs in, so
+    // sidebar preference syncs never overwrite unsaved form edits.
+    const userId = user?.id || null;
+    if (!userId || hydratedUserIdRef.current === userId) return;
+    hydratedUserIdRef.current = userId;
+    setName(user.name || "");
+    const nextProfile = getProfile(user);
+    setAvatarColor(nextProfile.avatarColor);
+    setAvatarIcon(nextProfile.avatarIcon);
+    setBio(nextProfile.bio);
+  }, [user]);
 
   async function handleProfileSubmit(event) {
     event.preventDefault();
@@ -29,8 +59,25 @@ export default function AccountSettings() {
     setProfileMessage("");
     setProfileError("");
     try {
-      const updatedUser = await updateProfile(name);
+      const updatedUser = await updateProfile({
+        name,
+        profile: {
+          avatarColor,
+          avatarIcon,
+          bio,
+          theme: selectedTheme,
+          language: selectedLanguage,
+        },
+      });
+      const nextProfile = getProfile(updatedUser);
       setName(updatedUser.name);
+      setAvatarColor(nextProfile.avatarColor);
+      setAvatarIcon(nextProfile.avatarIcon);
+      setBio(nextProfile.bio);
+      setFormTheme(null);
+      setFormLanguage(null);
+      setTheme(nextProfile.theme);
+      setLanguage(nextProfile.language);
       setProfileMessage(t("settings.profileUpdated"));
     } catch (error) {
       setProfileError(error.message || t("settings.profileError"));
@@ -67,8 +114,23 @@ export default function AccountSettings() {
         </header>
 
         <section className="account-settings-panel">
-          <h2>{t("settings.profile")}</h2>
+          <h2>{t("settings.customize")}</h2>
           <p>{user?.email}</p>
+          <div className="profile-preview-card">
+            <span
+              className="profile-preview-avatar"
+              style={previewStyle}
+              aria-hidden="true"
+            >
+              {avatarIcon || getInitials(previewDisplayName)}
+            </span>
+            <div className="profile-preview-copy">
+              <span className="profile-preview-eyebrow">{t("settings.avatarPreview")}</span>
+              <strong>{previewDisplayName}</strong>
+              <p>{bio.trim() || t("settings.bioPlaceholder")}</p>
+            </div>
+          </div>
+
           <form onSubmit={handleProfileSubmit}>
             <label>
               {t("settings.name")}
@@ -81,6 +143,93 @@ export default function AccountSettings() {
                 required
               />
             </label>
+
+            <label>
+              {t("settings.bio")}
+              <textarea
+                value={bio}
+                onChange={(event) => setBio(event.target.value)}
+                maxLength={MAX_BIO_LENGTH}
+                rows={3}
+                placeholder={t("settings.bioPlaceholder")}
+              />
+              <span className="profile-field-hint">{bio.length}/{MAX_BIO_LENGTH}</span>
+            </label>
+
+            <fieldset className="profile-option-group">
+              <legend>{t("settings.avatarColor")}</legend>
+              <div className="profile-swatch-row">
+                {Object.entries(AVATAR_PALETTE).map(([key, palette]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={t(`settings.color.${key}`)}
+                    aria-pressed={avatarColor === key}
+                    title={t(`settings.color.${key}`)}
+                    className={`profile-swatch ${avatarColor === key ? "is-active" : ""}`}
+                    style={{ backgroundColor: palette.swatch }}
+                    onClick={() => setAvatarColor(key)}
+                  >
+                    {avatarColor === key && <span aria-hidden="true">✓</span>}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="profile-option-group">
+              <legend>{t("settings.avatarIcon")}</legend>
+              <div className="profile-chip-row">
+                {AVATAR_ICONS.map((icon) => (
+                  <button
+                    key={icon || "initials"}
+                    type="button"
+                    aria-label={icon || t("settings.initials")}
+                    aria-pressed={avatarIcon === icon}
+                    className={`profile-chip ${avatarIcon === icon ? "is-active" : ""}`}
+                    onClick={() => setAvatarIcon(icon)}
+                  >
+                    {icon || getInitials(previewDisplayName)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="profile-preference-row">
+              <fieldset className="profile-option-group">
+                <legend>{t("settings.theme")}</legend>
+                <div className="profile-chip-row">
+                  {PROFILE_THEMES.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={selectedTheme === mode}
+                      className={`profile-chip ${selectedTheme === mode ? "is-active" : ""}`}
+                      onClick={() => setFormTheme(mode)}
+                    >
+                      {t(`preferences.${mode}`)}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="profile-option-group">
+                <legend>{t("settings.language")}</legend>
+                <div className="profile-chip-row">
+                  {PROFILE_LANGUAGES.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      aria-pressed={selectedLanguage === code}
+                      className={`profile-chip ${selectedLanguage === code ? "is-active" : ""}`}
+                      onClick={() => setFormLanguage(code)}
+                    >
+                      {code.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
             {profileError && <p className="account-settings-error" role="alert">{profileError}</p>}
             {profileMessage && <p className="account-settings-success" role="status">{profileMessage}</p>}
             <button type="submit" disabled={isSavingProfile}>

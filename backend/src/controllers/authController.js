@@ -27,6 +27,7 @@ import {
   revokeAllUserSessions,
   revokeSessionFamily,
 } from "../services/tokenService.js";
+import { parseProfileUpdate, sanitizeProfile } from "../services/profileSanitizers.js";
 
 const saltRounds = 12;
 const minimumPasswordLength = 8;
@@ -96,6 +97,7 @@ function getPublicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role === "instructor" ? "teacher" : user.role,
+    profile: sanitizeProfile(user.profile),
   };
 }
 
@@ -817,27 +819,51 @@ export function me(req, res) {
 
 // PATCH /api/auth/profile
 export async function updateProfile(req, res, next) {
-  const { name } = req.body || {};
-  if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+  const { name, profile } = req.body || {};
+  const setFields = {};
+
+  if (name !== undefined) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+      return res.status(400).json({
+        message:
+          "Ism bo‘sh bo‘lmagan matn bo‘lishi va 80 belgidan oshmasligi kerak.",
+      });
+    }
+    setFields.name = name.trim();
+  }
+
+  if (profile !== undefined) {
+    const parsed = parseProfileUpdate(profile);
+    if (parsed.error) {
+      return res.status(400).json({ message: parsed.error });
+    }
+    for (const [key, value] of Object.entries(parsed.update)) {
+      setFields[`profile.${key}`] = value;
+    }
+  }
+
+  if (Object.keys(setFields).length === 0) {
     return res.status(400).json({
-      message:
-        "Ism bo‘sh bo‘lmagan matn bo‘lishi va 80 belgidan oshmasligi kerak.",
+      message: "Ism yoki profil sozlamalari talab qilinadi.",
     });
   }
 
   try {
-    const trimmedName = name.trim();
     const result = await User.updateOne(
       { _id: req.user.id },
-      { $set: { name: trimmedName } },
+      { $set: setFields },
     );
     if (result.matchedCount === 0) {
       return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
     }
 
-    return res.status(200).json({
-      user: { ...req.user, name: trimmedName },
-    });
+    const updatedUser = await User.findById(req.user.id)
+      .select("name email role profile");
+    if (!updatedUser) {
+      return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    }
+
+    return res.status(200).json({ user: getPublicUser(updatedUser) });
   } catch (error) {
     return next(error);
   }

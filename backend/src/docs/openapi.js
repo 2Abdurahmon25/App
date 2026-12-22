@@ -67,6 +67,17 @@ const openApiSpec = {
           name: { type: "string" },
           email: { type: "string", format: "email" },
           role: { type: "string", enum: ["student", "teacher", "admin"] },
+          profile: { $ref: "#/components/schemas/UserProfile" },
+        },
+      },
+      UserProfile: {
+        type: "object",
+        properties: {
+          avatarColor: { type: "string", enum: ["forest", "ocean", "violet", "amber", "rose", "slate"] },
+          avatarIcon: { type: "string", enum: ["", "🎓", "📚", "♟️", "💡", "🚀", "🌱", "🎨", "🏆"] },
+          bio: { type: "string", maxLength: 240 },
+          theme: { type: "string", enum: ["light", "dark"] },
+          language: { type: "string", enum: ["uz", "ru", "en"] },
         },
       },
       AuthResponse: {
@@ -257,9 +268,15 @@ const openApiSpec = {
       patch: {
         tags: ["Auth"],
         security: bearerAuth,
-        summary: "Profil ismini yangilash",
-        requestBody: { required: true, content: jsonContent({ type: "object", required: ["name"], properties: { name: { type: "string", maxLength: 80 } } }) },
-        responses: { 200: ok("Yangilandi"), 400: errorResponse, 401: errorResponse },
+        summary: "Profil ismi va sozlamalarini yangilash",
+        requestBody: { required: true, content: jsonContent({
+          type: "object",
+          properties: {
+            name: { type: "string", maxLength: 80 },
+            profile: { $ref: "#/components/schemas/UserProfile" },
+          },
+        }) },
+        responses: { 200: ok("Yangilandi", { type: "object", properties: { user: { $ref: "#/components/schemas/User" } } }), 400: errorResponse, 401: errorResponse },
       },
     },
     "/auth/password": {

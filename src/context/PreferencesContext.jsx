@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import enMessages from "../locales/en.json";
 import ruMessages from "../locales/ru.json";
 import uzMessages from "../locales/uz.json";
+import useAuth from "./useAuth.js";
 import PreferencesContext from "./preferencesContext.js";
+import { PROFILE_LANGUAGES, PROFILE_THEMES } from "../utils/profile.js";
 
 const languages = ["uz", "ru", "en"];
 
@@ -19,11 +21,29 @@ function readStoredValue(key, allowedValues, fallback) {
 }
 
 export function PreferencesProvider({ children }) {
-  const [theme, setTheme] = useState(() =>
-    readStoredValue("edu-theme", ["light", "dark"], "light"),
+  const { user } = useAuth();
+  const userId = user?.id || null;
+  const [themeOverride, setThemeOverride] = useState({ userId: null, value: null });
+  const [languageOverride, setLanguageOverride] = useState({ userId: null, value: null });
+
+  // Saved account preferences take effect on sign-in; local toggles override
+  // them for the active account and are synced back to the profile API.
+  const theme = (themeOverride.userId === userId ? themeOverride.value : null)
+    || (PROFILE_THEMES.includes(user?.profile?.theme)
+      ? user.profile.theme
+      : readStoredValue("edu-theme", PROFILE_THEMES, "light"));
+  const language = (languageOverride.userId === userId ? languageOverride.value : null)
+    || (PROFILE_LANGUAGES.includes(user?.profile?.language)
+      ? user.profile.language
+      : readStoredValue("edu-language", languages, "uz"));
+
+  const setTheme = useCallback(
+    (value) => setThemeOverride({ userId, value }),
+    [userId],
   );
-  const [language, setLanguage] = useState(() =>
-    readStoredValue("edu-language", languages, "uz"),
+  const setLanguage = useCallback(
+    (value) => setLanguageOverride({ userId, value }),
+    [userId],
   );
 
   useEffect(() => {
@@ -43,7 +63,7 @@ export function PreferencesProvider({ children }) {
     language,
     setLanguage,
     t,
-  }), [theme, language, t]);
+  }), [theme, setTheme, language, setLanguage, t]);
 
   return (
     <PreferencesContext.Provider value={value}>

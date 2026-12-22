@@ -81,6 +81,35 @@ const userSchema = new mongoose.Schema(
       enum: ["student", "teacher", "admin", "instructor"],
       default: "student",
     },
+
+    profile: {
+      avatarColor: {
+        type: String,
+        enum: ["forest", "ocean", "violet", "amber", "rose", "slate"],
+        default: "forest",
+      },
+      avatarIcon: {
+        type: String,
+        enum: ["", "🎓", "📚", "♟️", "💡", "🚀", "🌱", "🎨", "🏆"],
+        default: "",
+      },
+      bio: {
+        type: String,
+        trim: true,
+        maxlength: 240,
+        default: "",
+      },
+      theme: {
+        type: String,
+        enum: ["light", "dark"],
+        default: "light",
+      },
+      language: {
+        type: String,
+        enum: ["uz", "ru", "en"],
+        default: "uz",
+      },
+    },
   },
   {
     timestamps: true,

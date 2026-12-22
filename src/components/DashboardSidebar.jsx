@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "./Button.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
+import { getAvatarStyle, getInitials, getProfile } from "../utils/profile.js";
 import "../pages/Dashboard.css";
 
 const teacherNavigation = [
@@ -19,15 +20,6 @@ const adminNavigation = [
   { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
 
-function getInitials(name) {
-  return String(name || "")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join("") || "S";
-}
-
 const navigation = [
   { label: "sidebar.overview", section: "overview", icon: "◫" },
   { label: "sidebar.myCourses", section: "courses", icon: "▤" },
@@ -43,7 +35,7 @@ const navigation = [
 ];
 
 export default function DashboardSidebar({ activeItem = "" }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
   const { theme, setTheme, language, setLanguage, t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,6 +43,9 @@ export default function DashboardSidebar({ activeItem = "" }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const displayName = user?.name || t("dashboard.accountOwner");
+  const profile = getProfile(user);
+  const avatarStyle = getAvatarStyle(profile.avatarColor);
+  const avatarContent = profile.avatarIcon || getInitials(displayName);
   const activeSection = location.hash.slice(1) || "overview";
   const isManager = user?.role === "teacher" || user?.role === "admin";
   const visibleNavigation = user?.role === "admin"
@@ -74,6 +69,13 @@ export default function DashboardSidebar({ activeItem = "" }) {
 
   function closeMenu() {
     setIsNavOpen(false);
+  }
+
+  function savePreference(patch) {
+    if (!user) return;
+    updateProfile({ profile: patch }).catch(() => {
+      // Local preference still applies even if syncing fails.
+    });
   }
 
   return (
@@ -127,13 +129,14 @@ export default function DashboardSidebar({ activeItem = "" }) {
         </nav>
 
         <div className="dashboard-sidebar-footer">
-          <div className="dashboard-profile">
-            <span className="dashboard-avatar" aria-hidden="true">
-              {getInitials(displayName)}
+          <div className="dashboard-profile" title={profile.bio || undefined}>
+            <span className="dashboard-avatar" style={avatarStyle} aria-hidden="true">
+              {avatarContent}
             </span>
             <span className="dashboard-profile-copy">
               <strong>{displayName}</strong>
               <small>{user?.email || t("sidebar.userAccount")}</small>
+              {profile.bio && <span className="dashboard-profile-bio">{profile.bio}</span>}
             </span>
           </div>
           <div className="dashboard-sidebar-preferences">
@@ -144,7 +147,10 @@ export default function DashboardSidebar({ activeItem = "" }) {
                   type="button"
                   aria-pressed={theme === mode}
                   className={theme === mode ? "is-active" : ""}
-                  onClick={() => setTheme(mode)}
+                  onClick={() => {
+                    setTheme(mode);
+                    savePreference({ theme: mode });
+                  }}
                 >
                   {t(`preferences.${mode}`)}
                 </button>
@@ -157,7 +163,10 @@ export default function DashboardSidebar({ activeItem = "" }) {
                   type="button"
                   aria-pressed={language === code}
                   className={language === code ? "is-active" : ""}
-                  onClick={() => setLanguage(code)}
+                  onClick={() => {
+                    setLanguage(code);
+                    savePreference({ language: code });
+                  }}
                 >
                   {code.toUpperCase()}
                 </button>
@@ -191,8 +200,8 @@ export default function DashboardSidebar({ activeItem = "" }) {
         <Link className="dashboard-brand" to="/" onClick={closeMenu}>
           EduFlow<span>.</span>
         </Link>
-        <span className="dashboard-mobile-avatar" aria-label={displayName}>
-          {getInitials(displayName)}
+        <span className="dashboard-mobile-avatar" style={avatarStyle} aria-label={displayName}>
+          {avatarContent}
         </span>
       </header>
     </>
