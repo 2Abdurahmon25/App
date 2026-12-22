@@ -1,0 +1,130 @@
+.code-sandbox {
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.code-sandbox-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle, var(--surface));
+}
+
+.code-sandbox-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.code-sandbox-tab {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.code-sandbox-tab.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.code-sandbox-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.code-sandbox-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.code-sandbox-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.code-sandbox-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 280px;
+}
+
+@media (max-width: 760px) {
+  .code-sandbox-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.code-sandbox-editor {
+  width: 100%;
+  min-height: 280px;
+  padding: 12px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.code-sandbox-preview-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-sandbox-preview {
+  width: 100%;
+  flex: 1;
+  min-height: 200px;
+  border: none;
+  background: #ffffff;
+}
+
+.code-sandbox-console {
+  border-top: 1px solid var(--border);
+  padding: 8px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  max-height: 100px;
+  overflow-y: auto;
+  background: var(--surface-subtle, var(--surface));
+}
+
+.code-sandbox-console-label {
+  display: block;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+
+.code-sandbox-console-empty {
+  color: var(--ink-secondary);
+}
+
+.code-sandbox-log.is-error {
+  color: #c93a4b;
+}
+
+.code-sandbox-log.is-warn {
+  color: #b45309;
+}

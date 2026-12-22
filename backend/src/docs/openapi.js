@@ -291,6 +291,32 @@ const openApiSpec = {
     },
   },
   paths: {
+    "/api/health": {
+      get: {
+        summary: "Database health and transaction support status",
+        responses: {
+          200: { description: "Database connected" },
+          503: { description: "Database disconnected" },
+        },
+      },
+    },
+    "/api/certificates/verify/{code}": {
+      get: {
+        summary: "Verify a public certificate code",
+        parameters: [
+          {
+            name: "code",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          200: { description: "Valid certificate details" },
+          404: { description: "Certificate not found" },
+        },
+      },
+    },
     // AUTH
     "/auth/register": {
       post: {

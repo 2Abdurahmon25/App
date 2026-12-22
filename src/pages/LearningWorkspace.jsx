@@ -165,6 +165,7 @@ export default function LearningWorkspace() {
   });
   const [quizState, setQuizState] = useState({ key: "", status: "idle" });
   const [hintState, setHintState] = useState({ key: "", tokens: null, hints: {} });
+  const [hintLoadingId, setHintLoadingId] = useState("");
   const [lessonData, setLessonData] = useState({
     key: "",
     discussion: [],
@@ -470,6 +471,7 @@ export default function LearningWorkspace() {
   const handleUseHint = useCallback(async (questionId) => {
     if (!questionId || questionHints[questionId]) return;
     setActionError("");
+    setHintLoadingId(questionId);
     try {
       const data = await requestQuizHint(request, courseId, quizId, questionId);
       setHintState((current) => {
@@ -490,8 +492,10 @@ export default function LearningWorkspace() {
       } else {
         setActionError(hintError.message);
       }
+    } finally {
+      setHintLoadingId("");
     }
-  }, [courseId, hintTokens, hintState.key, hintTokens, quizId, quizKey, questionHints, request]);
+  }, [courseId, hintTokens, quizId, quizKey, questionHints, request]);
 
   const handleSubmitQuiz = useCallback(async () => {
     if (isSubmittingQuiz) return;
@@ -913,6 +917,9 @@ export default function LearningWorkspace() {
                   </span>
                   <span>{t("learning.livesHint")}</span>
                   <span className="quiz-diamonds-hint">◆ {t("learning.diamondsHint")}</span>
+                  {activeAttempt && (
+                    <span className="quiz-hint-balance">{t("learning.hintTokens", { count: hintTokens })}</span>
+                  )}
                 </div>
                 {activeAttempt && timerText && (
                   <p className={`quiz-countdown${remainingSeconds < 60 ? " is-warning" : ""}`} role="timer">
@@ -979,6 +986,29 @@ export default function LearningWorkspace() {
                               {option.text}
                             </label>
                           ))}
+                      {question._id && (
+                        <div className="quiz-hint-row">
+                          {questionHints[question._id] ? (
+                            <p className="quiz-hint-text" role="status">
+                              {questionHints[question._id]}
+                            </p>
+                          ) : hintTokens > 0 ? (
+                            <button
+                              type="button"
+                              className="quiz-hint-btn"
+                              disabled={hintLoadingId === question._id}
+                              onClick={() => handleUseHint(question._id)}
+                            >
+                              {t("learning.useHint")}
+                            </button>
+                          ) : (
+                            <span className="quiz-hint-empty">
+                              {t("learning.noHintTokens")} ·{" "}
+                              <Link to="/rewards">{t("learning.hintFromStore")}</Link>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </fieldset>
                   ))}
                   <button className="learning-primary" type="submit" disabled={isSubmittingQuiz}>

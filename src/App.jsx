@@ -28,6 +28,8 @@ const TeacherLearningTools = lazy(() => import("./pages/TeacherLearningTools.jsx
 const AccountSettings = lazy(() => import("./pages/AccountSettings.jsx"));
 const RewardsStore = lazy(() => import("./pages/RewardsStore.jsx"));
 const HowSparksWork = lazy(() => import("./pages/HowSparksWork.jsx"));
+const VerifyCertificate = lazy(() => import("./pages/VerifyCertificate.jsx"));
+const QuickJumpPalette = lazy(() => import("./components/QuickJumpPalette.jsx"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 
@@ -129,6 +131,7 @@ export default function App() {
                 <Route path="/shop" element={<Navigate to="/rewards" replace />} />
                 <Route path="/how-sparks-work" element={<HowSparksWork />} />
                 <Route path="/leaderboard" element={<Leaderboard />} />
+                <Route path="/verify/:code" element={<VerifyCertificate />} />
                 <Route
                   path="/student/dashboard"
                   element={<RequireAuth roles={["student"]}><Dashboard /></RequireAuth>}
@@ -163,6 +166,7 @@ export default function App() {
                 />
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              <QuickJumpPalette />
             </Suspense>
           </AppErrorBoundary>
         </PreferencesProvider>

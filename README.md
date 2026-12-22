@@ -404,3 +404,19 @@ When deploying the frontend (e.g., Vercel with `vercel.json` SPA fallback) and b
 - Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS; this also enables the double-submit `academia_csrf` cookie and `X-CSRF-Token` header check on `/api/auth/refresh` and `/api/auth/logout`
 - Set `PASSWORD_RESET_HMAC_SECRET` (at least 32 characters, separate from `JWT_ACCESS_SECRET`)
 - Use a MongoDB replica set (e.g., MongoDB Atlas) so multi-document transactions in course deletion, teacher reassignment, and unenrollment succeed.
+
+## Database Transactions & Integration Tests
+
+Multi-document mutations use MongoDB transactions (`withTransaction`). For local development, run MongoDB as a single-node replica set:
+
+```bash
+mongod --replSet rs0 --dbpath ./data/db
+# In mongosh:
+rs.initiate()
+```
+
+Run real MongoDB integration tests (uses `mongodb-memory-server` replica set, or `MONGODB_TEST_URI` if set):
+
+```bash
+npm --prefix backend run test:integration
+```

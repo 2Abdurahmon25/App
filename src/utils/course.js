@@ -10,6 +10,15 @@ const categoryTranslationKeys = new Map([
   ["web development", "course.category.webDevelopment"],
   ["data & digital skills", "course.category.dataSkills"],
   ["learning & productivity", "course.category.learningProductivity"],
+  ["languages", "course.category.languages"],
+  ["software & it", "course.category.softwareIt"],
+  ["chess & strategy", "course.category.chessStrategy"],
+  ["sciences & exam prep", "course.category.sciencesExamPrep"],
+  ["business & finance", "course.category.businessFinance"],
+  ["design & creativity", "course.category.designCreativity"],
+  ["world knowledge & humanities", "course.category.worldHumanities"],
+  ["thinking & study skills", "course.category.thinkingStudy"],
+  ["career & everyday skills", "course.category.careerEveryday"],
 ]);
 const difficultyTranslationKeys = new Map([
   ["beginner", "course.difficulty.beginner"],
@@ -28,7 +37,34 @@ const categoryUzbekLabels = new Map([
   ["web development", "Veb dasturlash"],
   ["data & digital skills", "Ma’lumotlar va raqamli ko‘nikmalar"],
   ["learning & productivity", "Ta’lim va samaradorlik"],
+  ["languages", "Tillar"],
+  ["software & it", "Dasturlash va IT"],
+  ["chess & strategy", "Shaxmat va strategiya"],
+  ["sciences & exam prep", "Fanlar va imtihonga tayyorgarlik"],
+  ["business & finance", "Biznes va moliya"],
+  ["design & creativity", "Dizayn va ijodkorlik"],
+  ["world knowledge & humanities", "Dunyo bilimlari va gumanitar fanlar"],
+  ["thinking & study skills", "Fikrlash va o‘qish ko‘nikmalari"],
+  ["career & everyday skills", "Karyera va kundalik ko‘nikmalar"],
 ]);
+
+const categoryMetaMap = new Map([
+  ["languages", { icon: "🗣️", color: "#245c45" }],
+  ["software & it", { icon: "💻", color: "#1d4ed8" }],
+  ["mathematics", { icon: "📐", color: "#7c3aed" }],
+  ["chess & strategy", { icon: "♟️", color: "#374151" }],
+  ["sciences & exam prep", { icon: "🔬", color: "#0f766e" }],
+  ["business & finance", { icon: "📊", color: "#b45309" }],
+  ["design & creativity", { icon: "🎨", color: "#be185d" }],
+  ["world knowledge & humanities", { icon: "🌍", color: "#0369a1" }],
+  ["thinking & study skills", { icon: "🧠", color: "#4338ca" }],
+  ["career & everyday skills", { icon: "💼", color: "#15803d" }],
+]);
+
+export function getCategoryMeta(category) {
+  const key = typeof category === "string" ? category.trim().toLocaleLowerCase() : "";
+  return categoryMetaMap.get(key) || { icon: "📚", color: "#245c45" };
+}
 const difficultyUzbekLabels = new Map([
   ["beginner", "Boshlang‘ich"],
   ["intermediate", "O‘rta"],

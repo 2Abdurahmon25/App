@@ -2,6 +2,7 @@ import "./config/env.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
+import { getDatabaseHealth } from "./config/db.js";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { getAllowedFrontendOrigins } from "./config/auth.js";
@@ -21,6 +22,7 @@ import learningRoutes from "./routes/learningRoutes.js";
 import rewardsRoutes from "./routes/rewardsRoutes.js";
 import storeRoutes from "./routes/storeRoutes.js";
 import leaderboardRoutes from "./routes/leaderboardRoutes.js";
+import certificateRoutes from "./routes/certificateRoutes.js";
 import Course from "./models/Course.js";
 import Enrollment from "./models/Enrollment.js";
 import User from "./models/User.js";
@@ -70,6 +72,10 @@ app.use("/api", apiLimiter, rejectUnsafeMongoKeys);
 app.get("/api/docs.json", (req, res) => {
   res.json(openApiSpec);
 });
+app.get("/api/health", (req, res) => {
+  const health = getDatabaseHealth();
+  res.status(health.ok ? 200 : 503).json(health);
+});
 app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
 app.use("/api/auth", authRoutes);
@@ -82,6 +88,7 @@ app.use("/api/rewards", writeLimiter, rewardsRoutes);
 app.use("/api/store", writeLimiter, storeRoutes);
 app.use("/api/shop", writeLimiter, storeRoutes);
 app.use("/api/leaderboard", writeLimiter, leaderboardRoutes);
+app.use("/api/certificates", certificateRoutes);
 app.use(
   "/course-covers",
   express.static(courseCoverDirectory, {
