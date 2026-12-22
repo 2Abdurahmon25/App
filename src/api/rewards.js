@@ -1,7 +1,7 @@
 // Sparks rewards, Rewards Store, and leaderboard API client.
 // Uses AuthContext's `request` helper so Bearer auth, credentials, CSRF,
 // refresh-token rotation, VITE_API_URL, and ApiError handling behave
-// identically to every other EduFlow API (see src/api/enrollments.js).
+// identically to every other Academia API (see src/api/enrollments.js).
 
 export function getRewardsSummary(request) {
   return request("/rewards/summary");

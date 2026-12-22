@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import AvatarBadge from "../components/AvatarBadge.jsx";
@@ -24,13 +24,14 @@ const TABS = [
 function errorText(error, t) {
   if (error?.code === "INSUFFICIENT_SPARKS") return t("shop.insufficient");
   if (error?.code === "STORE_ITEM_ALREADY_OWNED") return t("shop.alreadyOwned");
+  if (error?.code === "PERK_CAP_REACHED") return error.message || t("shop.loadError");
   return error?.message || t("shop.loadError");
 }
 
 function CertificatePreview({ themeId, t, userName }) {
   return (
     <div className={`cert-preview cert-theme-${themeId}`} aria-hidden="true">
-      <span className="cert-preview-brand">EduFlow<span>.</span></span>
+      <span className="cert-preview-brand">Academia<span>.</span></span>
       <span className="cert-preview-title">{t("store.certificatePreviewTitle")}</span>
       <span className="cert-preview-name">{userName}</span>
       <span className="cert-preview-line" />
@@ -134,7 +135,7 @@ export default function RewardsStore() {
   const [openPackId, setOpenPackId] = useState("");
   const [packContent, setPackContent] = useState(null);
   const [packError, setPackError] = useState("");
-  const equippedAccentRef = useRef("forest");
+  const [equippedAccent, setEquippedAccent] = useState("forest");
 
   const loadStore = useCallback(async () => {
     const [storeData, summaryData] = await Promise.all([
@@ -147,7 +148,7 @@ export default function RewardsStore() {
     setPreviewFrame(storeData.equippedFrame || "none");
     setPreviewBackground(storeData.equippedBackground || "default");
     setPreviewAccent(storeData.equippedAccentTheme || "forest");
-    equippedAccentRef.current = storeData.equippedAccentTheme || "forest";
+    setEquippedAccent(storeData.equippedAccentTheme || "forest");
     setPreviewCertificate(storeData.equippedCertificateTheme || "classic");
     return storeData;
   }, [request]);
@@ -166,9 +167,16 @@ export default function RewardsStore() {
     return () => {
       active = false;
       window.clearTimeout(timer);
-      document.documentElement.dataset.accent = equippedAccentRef.current;
     };
   }, [loadStore, t]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.accent = previewAccent;
+    return () => {
+      root.dataset.accent = equippedAccent;
+    };
+  }, [previewAccent, equippedAccent]);
 
   async function act(item, action) {
     setBusyItemId(item.id);
@@ -178,8 +186,8 @@ export default function RewardsStore() {
         ? await purchaseStoreItem(request, item.id, item.kind)
         : await equipStoreItem(request, item.kind, item.id);
       if (action === "equip" && item.kind === "accent_theme") {
-        equippedAccentRef.current = item.id;
-        document.documentElement.dataset.accent = item.id;
+        setEquippedAccent(item.id);
+        setPreviewAccent(item.id);
         window.localStorage.setItem("edu-accent", item.id);
       }
       void fresh;
@@ -193,19 +201,6 @@ export default function RewardsStore() {
 
   function previewAccentTheme(item) {
     setPreviewAccent(item.id);
-    document.documentElement.dataset.accent = item.id;
-  }
-
-  async function openPack(packId) {
-    setPackError("");
-    setOpenPackId(packId);
-    try {
-      const data = await getPracticePack(request, packId);
-      setPackContent(data.pack);
-    } catch (packLoadError) {
-      setPackContent(null);
-      setPackError(packLoadError.message || t("shop.loadError"));
-    }
   }
 
   function priceLabel(item) {
