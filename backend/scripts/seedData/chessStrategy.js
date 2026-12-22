@@ -16,21 +16,40 @@ export const chessStrategyCourses = specs.map(([title, difficulty, description],
     difficulty,
     title,
     description,
-    modules: [
-      {
-        title: "Core Patterns & Principles",
-        lessons: [
-          { title: "Recognizing Key Motifs", durationMinutes: 15 },
-          { title: "Calculating Candidate Moves", durationMinutes: 18 },
+    modules: idx === 0
+      ? [
+          {
+            title: "Core Pieces & Movement",
+            lessons: [
+              { _id: "64c2c1000000000000000001", title: "Lesson 1: The Board & Pawns", durationMinutes: 15 },
+              { _id: "64c2c1000000000000000002", title: "Lesson 2: Rooks & Bishops", durationMinutes: 15 },
+              { _id: "64c2c1000000000000000003", title: "Lesson 3: The Queen", durationMinutes: 15 },
+            ],
+          },
+          {
+            title: "Tactics & Checkmates",
+            lessons: [
+              { _id: "64c2c1000000000000000004", title: "Lesson 4: The Knight", durationMinutes: 15 },
+              { _id: "64c2c1000000000000000005", title: "Lesson 5: The King & Check", durationMinutes: 15 },
+              { _id: "64c2c1000000000000000006", title: "Lesson 6: Simple Checkmates", durationMinutes: 18 },
+            ],
+          },
+        ]
+      : [
+          {
+            title: "Core Patterns & Principles",
+            lessons: [
+              { title: "Recognizing Key Motifs", durationMinutes: 15 },
+              { title: "Calculating Candidate Moves", durationMinutes: 18 },
+            ],
+          },
+          {
+            title: "Practical Positions",
+            lessons: [
+              { title: "Annotated Model Games", durationMinutes: 20 },
+              { title: "Decision Checklists", durationMinutes: 15 },
+            ],
+          },
         ],
-      },
-      {
-        title: "Practical Positions",
-        lessons: [
-          { title: "Annotated Model Games", durationMinutes: 20 },
-          { title: "Decision Checklists", durationMinutes: 15 },
-        ],
-      },
-    ],
   }),
 );

@@ -25,7 +25,7 @@ export function buildCourse({
     const moduleId = makeObjectId("65a00002", courseIndex * 100 + mIdx + 1);
     const lessons = mod.lessons.map((les, lIdx) => {
       lessonCounter += 1;
-      const lessonId = makeObjectId("65a00003", courseIndex * 1000 + lessonCounter);
+      const lessonId = les._id || makeObjectId("65a00003", courseIndex * 1000 + lessonCounter);
       const isFirstLesson = mIdx === 0 && lIdx === 0;
       return {
         _id: lessonId,

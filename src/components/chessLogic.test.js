@@ -174,11 +174,11 @@ test("every scripted lesson step is a legal move and leaves the white king safe"
 });
 
 test("seeded chess course lessons match the interactive lesson ids", () => {
-  const seed = readFileSync(new URL("../../backend/scripts/seed.js", import.meta.url), "utf8");
+  const seed = readFileSync(new URL("../../backend/scripts/seedData/chessStrategy.js", import.meta.url), "utf8");
   for (const lesson of CHESS_LESSONS) {
-    assert.ok(seed.includes(`_id: "${lesson.id}"`), `seed.js is missing lesson ${lesson.id}`);
-    assert.ok(seed.includes(lesson.title), `seed.js is missing title ${lesson.title}`);
+    assert.ok(seed.includes(`_id: "${lesson.id}"`), `chessStrategy.js is missing lesson ${lesson.id}`);
+    assert.ok(seed.includes(lesson.title), `chessStrategy.js is missing title ${lesson.title}`);
   }
-  assert.match(seed, /title: "Chess Basics"/);
-  assert.match(seed, /category: "Hobbies & Everyday Skills"/);
+  assert.match(seed, /Chess Fundamentals: Rules & Checkmates/);
+  assert.match(seed, /category: "Chess & Strategy"/);
 });

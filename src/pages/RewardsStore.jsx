@@ -137,6 +137,18 @@ export default function RewardsStore() {
   const [packError, setPackError] = useState("");
   const [equippedAccent, setEquippedAccent] = useState("forest");
 
+  const openPack = async (packId) => {
+    setOpenPackId(packId);
+    setPackError("");
+    setPackContent(null);
+    try {
+      const data = await getPracticePack(request, packId);
+      setPackContent(data);
+    } catch (err) {
+      setPackError(err.message);
+    }
+  };
+
   const loadStore = useCallback(async () => {
     const [storeData, summaryData] = await Promise.all([
       getStoreItems(request),

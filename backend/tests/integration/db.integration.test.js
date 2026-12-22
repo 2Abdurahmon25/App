@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test, { after, before, beforeEach } from "node:test";
-import jwt from "jsonwebtoken";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import app from "../../src/app.js";
+import { signAccessToken } from "../../src/config/auth.js";
 import { detectTransactionSupport } from "../../src/config/db.js";
 import Course from "../../src/models/Course.js";
 import Enrollment from "../../src/models/Enrollment.js";
@@ -71,11 +71,7 @@ async function createUserAndToken({ name = "Student", email, role = "student", s
     sparksBalance,
     hintTokens,
   });
-  const token = jwt.sign(
-    { sub: String(user._id), role: user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: "15m" },
-  );
+  const token = signAccessToken(user);
   return { user, token };
 }
 
@@ -109,7 +105,7 @@ test("concurrent enrollment creates exactly 1 record and second returns 409", as
   const course = await Course.create({
     title: "Concurrency 101",
     description: "Test course",
-    instructor: teacher._id,
+    teacher: teacher._id,
     status: "published",
   });
 
@@ -129,20 +125,21 @@ test("duplicate active QuizAttempt is blocked by unique partial index", async ()
   const course = await Course.create({
     title: "Quiz Index Course",
     description: "Test",
-    instructor: teacher._id,
+    teacher: teacher._id,
     status: "published",
   });
   const quiz = await Quiz.create({
     course: course._id,
+    teacher: teacher._id,
     title: "Quiz 1",
-    questions: [{ text: "Q1", options: [{ text: "A", isCorrect: true }, { text: "B", isCorrect: false }] }],
+    questions: [{ type: "single", text: "Q1", options: [{ text: "A", isCorrect: true }, { text: "B", isCorrect: false }] }],
   });
 
   await QuizAttempt.create({
     student: student._id,
     course: course._id,
     quiz: quiz._id,
-    status: "in_progress",
+    status: "active",
     expiresAt: new Date(Date.now() + 60000),
   });
 
@@ -151,7 +148,7 @@ test("duplicate active QuizAttempt is blocked by unique partial index", async ()
       student: student._id,
       course: course._id,
       quiz: quiz._id,
-      status: "in_progress",
+      status: "active",
       expiresAt: new Date(Date.now() + 60000),
     }),
     (err) => err?.code === 11000,
@@ -186,15 +183,17 @@ test("concurrent quiz hint for same question charges at most 1 token and never l
   const course = await Course.create({
     title: "Hint Course",
     description: "Test",
-    instructor: teacher._id,
+    teacher: teacher._id,
     status: "published",
   });
   await Enrollment.create({ student: student._id, course: course._id });
   const quiz = await Quiz.create({
     course: course._id,
+    teacher: teacher._id,
     title: "Hint Quiz",
     questions: [
       {
+        type: "single",
         text: "What is 2+2?",
         hint: "Think of two pairs.",
         options: [
@@ -252,9 +251,10 @@ test("GET /api/leaderboard returns zero private fields", async () => {
 
   const { status, data } = await api("/api/leaderboard");
   assert.equal(status, 200);
-  assert.ok(Array.isArray(data.entries));
-  assert.equal(data.entries.length, 1);
-  const entry = data.entries[0];
+  const list = data.leaderboard || data.entries;
+  assert.ok(Array.isArray(list));
+  assert.equal(list.length, 1);
+  const entry = list[0];
   assert.equal(entry.email, undefined);
   assert.equal(entry.password, undefined);
   assert.equal(entry.sparksBalance, undefined);
