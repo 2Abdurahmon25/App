@@ -1136,5 +1136,14 @@
   "home.statsAriaLabel": "Статистика платформы",
   "home.statsCoursesLabel": "Структурированных курсов",
   "home.statsTracksLabel": "Направлений обучения",
-  "home.statsFreeLabel": "Бесплатных базовых уроков"
+  "home.statsFreeLabel": "Бесплатных базовых уроков",
+  "chess.tryAgain": "Не совсем так! Попробуйте снова или нажмите Подсказка.",
+  "chess.lessonComplete": "Верно! Урок завершён.",
+  "chess.nextMove": "Верно! Теперь сделайте следующий ход.",
+  "chess.hintLabel": "Подсказка",
+  "chess.resetLesson": "Сбросить урок",
+  "chess.hideHint": "Скрыть подсказку",
+  "chess.hint": "Подсказка",
+  "chess.nextLesson": "Следующий урок",
+  "chess.finishCourse": "Завершить курс"
 }

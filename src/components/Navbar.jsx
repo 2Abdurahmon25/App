@@ -149,13 +149,78 @@ function Navbar() {
           <div className="navbar-desktop-controls">
             <button
               type="button"
-              className="navbar-icon-button"
+              className={`navbar-icon-button theme-toggle-btn${isDark ? " is-dark" : ""}`}
               aria-label={t(isDark ? "preferences.switchToLight" : "preferences.switchToDark")}
               aria-pressed={isDark}
               title={t(isDark ? "preferences.switchToLight" : "preferences.switchToDark")}
-              onClick={() => setTheme(isDark ? "light" : "dark")}
+              onClick={(event) => {
+                const nextTheme = isDark ? "light" : "dark";
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = rect.left + rect.width / 2;
+                const y = rect.top + rect.height / 2;
+                const endRadius = Math.hypot(
+                  Math.max(x, window.innerWidth - x),
+                  Math.max(y, window.innerHeight - y),
+                );
+                if (typeof document.startViewTransition === "function") {
+                  const transition = document.startViewTransition(() => {
+                    setTheme(nextTheme);
+                  });
+                  transition.ready.then(() => {
+                    document.documentElement.animate(
+                      {
+                        clipPath: [
+                          `circle(0px at ${x}px ${y}px)`,
+                          `circle(${endRadius}px at ${x}px ${y}px)`,
+                        ],
+                      },
+                      {
+                        duration: 450,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        pseudoElement: "::view-transition-new(root)",
+                      },
+                    );
+                  }).catch(() => {});
+                } else {
+                  setTheme(nextTheme);
+                }
+              }}
             >
-              <span aria-hidden="true">{isDark ? "☀" : "☾"}</span>
+              <svg
+                className="theme-morph-svg"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <mask id="navbar-moon-mask">
+                  <rect x="0" y="0" width="24" height="24" fill="white" />
+                  <circle className="theme-morph-cutout" cx="17" cy="7" r="6" fill="black" />
+                </mask>
+                <circle
+                  className="theme-morph-core"
+                  cx="12"
+                  cy="12"
+                  r="5"
+                  fill="currentColor"
+                  mask="url(#navbar-moon-mask)"
+                />
+                <g className="theme-morph-rays">
+                  <line x1="12" y1="1" x2="12" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="23" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                  <line x1="1" y1="12" x2="3" y2="12" />
+                  <line x1="21" y1="12" x2="23" y2="12" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </g>
+              </svg>
             </button>
 
             <div className="navbar-language">

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import usePreferences from "../context/usePreferences.js";
+import ChessPieceSvg from "./ChessPieceSvg.jsx";
 import {
   CHESS_LESSONS,
-  PIECE_SYMBOLS,
   RANKS,
   FILES,
   applyMove,
@@ -10,6 +11,7 @@ import {
 import "./ChessLessonBoard.css";
 
 export default function ChessLessonBoard({ lessonId, onNextLesson }) {
+  const { t } = usePreferences();
   const initialIndex = useMemo(() => {
     const idx = CHESS_LESSONS.findIndex((item) => item.id === lessonId);
     return idx >= 0 ? idx : 0;
@@ -53,7 +55,7 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
     const matchesTo = expected.anyOf ? expected.anyOf.includes(to) : expected.to === to;
 
     if (!matchesFrom || !matchesTo) {
-      setFeedback({ type: "error", text: "Not quite! Try again or click Hint." });
+      setFeedback({ type: "error", text: t("chess.tryAgain") });
       setSelectedSquare(null);
       return;
     }
@@ -64,7 +66,7 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
     setStepIndex(nextStep);
     setFeedback({
       type: "success",
-      text: nextStep >= currentLesson.steps.length ? "Correct! Lesson complete." : "Correct! Now make the next move.",
+      text: nextStep >= currentLesson.steps.length ? t("chess.lessonComplete") : t("chess.nextMove"),
     });
   };
 
@@ -156,7 +158,7 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
                         setSelectedSquare(square);
                       }}
                     >
-                      {PIECE_SYMBOLS[piece]}
+                      <ChessPieceSvg piece={{ color: piece[0], type: piece[1].toLowerCase() }} />
                     </span>
                   )}
                 </button>
@@ -174,16 +176,16 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
 
       {showHint && (
         <div className="chess-hint" role="note">
-          <strong>Hint:</strong> {currentLesson.hint}
+          <strong>{t("chess.hintLabel")}:</strong> {currentLesson.hint}
         </div>
       )}
 
       <div className="chess-controls">
         <button type="button" className="chess-btn secondary" onClick={handleReset}>
-          Reset Lesson
+          {t("chess.resetLesson")}
         </button>
         <button type="button" className="chess-btn secondary" onClick={() => setShowHint((prev) => !prev)}>
-          {showHint ? "Hide Hint" : "Hint"}
+          {showHint ? t("chess.hideHint") : t("chess.hint")}
         </button>
         <button
           type="button"
@@ -191,7 +193,7 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
           onClick={handleNext}
           disabled={!isCompleted}
         >
-          {lessonIndex < CHESS_LESSONS.length - 1 ? "Next Lesson" : "Finish Course"}
+          {lessonIndex < CHESS_LESSONS.length - 1 ? t("chess.nextLesson") : t("chess.finishCourse")}
         </button>
       </div>
     </section>

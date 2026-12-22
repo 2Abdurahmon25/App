@@ -492,3 +492,39 @@
     animation: none;
   }
 }
+
+.theme-morph-svg {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-toggle-btn.is-dark .theme-morph-svg {
+  transform: rotate(-20deg);
+}
+
+.theme-morph-core {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+
+.theme-toggle-btn.is-dark .theme-morph-core {
+  transform: scale(1.45);
+}
+
+.theme-morph-cutout {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate(8px, -8px);
+}
+
+.theme-toggle-btn.is-dark .theme-morph-cutout {
+  transform: translate(0, 0);
+}
+
+.theme-morph-rays {
+  transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+
+.theme-toggle-btn.is-dark .theme-morph-rays {
+  opacity: 0;
+  transform: scale(0.4);
+}

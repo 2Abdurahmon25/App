@@ -283,7 +283,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 
   useEffect(() => {
     if (!started) return undefined;
-    const duration = 1100;
+    const duration = 2400;
     const startTime = performance.now();
     let rafId = 0;
 
@@ -312,7 +312,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 
 function Home() {
   const { t } = usePreferences();
-  const [activeTab, setActiveTab] = useState("quiz");
+  const [openFaq, setOpenFaq] = useState(null);
   const demoLesson = CHESS_LESSONS[2];
 
   return (
@@ -422,6 +422,9 @@ function Home() {
         </section>
 
         <section className="home-stats" id="about" aria-label={t("home.statsAriaLabel")}>
+          <div className="home-stats-header">
+            <p className="home-section-eyebrow">{t("home.statsAriaLabel")}</p>
+          </div>
           <div className="home-stats-inner">
             <AnimatedStat target={124} prefix="+" label={t("home.statsCoursesLabel")} />
             <AnimatedStat target={50} prefix="+" label={t("home.statsTracksLabel")} />
@@ -430,15 +433,33 @@ function Home() {
         </section>
 
         <section className="home-faq" aria-labelledby="home-faq-title">
-          <div className="home-faq-inner">
-            <h2 id="home-faq-title">{t("home.faqTitle")}</h2>
+          <div className="home-faq-inner home-faq-split">
+            <div className="home-faq-intro">
+              <p className="home-section-eyebrow">FAQ</p>
+              <h2 id="home-faq-title">{t("home.faqTitle")}</h2>
+            </div>
             <div className="home-faq-list">
-              {FAQ_ITEMS.map((item) => (
-                <details key={item} className="home-faq-item">
-                  <summary>{t(`home.faq.${item}.q`)}</summary>
-                  <p>{t(`home.faq.${item}.a`)}</p>
-                </details>
-              ))}
+              {FAQ_ITEMS.map((item) => {
+                const isOpen = openFaq === item;
+                return (
+                  <div key={item} className={`home-faq-item${isOpen ? " is-open" : ""}`}>
+                    <button
+                      type="button"
+                      className="home-faq-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? null : item)}
+                    >
+                      <span>{t(`home.faq.${item}.q`)}</span>
+                      <span className="home-faq-chevron" aria-hidden="true">{isOpen ? "−" : "+"}</span>
+                    </button>
+                    <div className="home-faq-drawer">
+                      <div className="home-faq-drawer-inner">
+                        <p>{t(`home.faq.${item}.a`)}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
