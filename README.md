@@ -1,6 +1,6 @@
-# EduFlow LMS
+# Academia LMS
 
-EduFlow is a React/Vite learning platform with an Express and MongoDB API.
+Academia is a React/Vite learning platform with an Express and MongoDB API.
 
 ## Requirements
 
@@ -67,14 +67,14 @@ The script is idempotent. To remove and recreate only its own demo users and rec
 npm --prefix backend run seed -- --reset
 ```
 
-It prints the demo login credentials after seeding. The default development password is `EduFlowDemo2026!` for these sample accounts:
+It prints the demo login credentials after seeding. The default development password is `AcademiaDemo2026!` for these sample accounts:
 
 | Role | Email |
 | --- | --- |
-| Admin | `admin@eduflow.local` |
-| Teacher | `teacher@eduflow.local` |
-| Student | `student1@eduflow.local` |
-| Student | `student2@eduflow.local` |
+| Admin | `admin@academia.local` |
+| Teacher | `teacher@academia.local` |
+| Student | `student1@academia.local` |
+| Student | `student2@academia.local` |
 
 These are local demonstration credentials, not production credentials. The script refuses to run when `NODE_ENV=production`.
 
@@ -172,7 +172,7 @@ Refresh the session and read the authenticated user:
 
 ```http
 POST /api/auth/refresh
-Cookie: eduflow_refresh=<browser-managed>
+Cookie: academia_refresh=<browser-managed>
 ```
 
 ```http
@@ -184,7 +184,7 @@ The refresh response has the same `accessToken` and `user` JSON shape as login a
 
 ```http
 POST /api/auth/logout
-Cookie: eduflow_refresh=<browser-managed>
+Cookie: academia_refresh=<browser-managed>
 ```
 
 Password reset requests always return a generic response whether or not a verified account exists. A verified account receives a six-digit reset code by email. Codes expire according to `PASSWORD_RESET_TOKEN_MINUTES`, are single-use, and allow at most five attempts. Changing a password revokes existing sessions. `POST /logout` is idempotent and clears the refresh cookie.
@@ -283,7 +283,7 @@ At API startup, after MongoDB connects and before the server listens, the applic
 
 ## Enrollment system
 
-All course enrollments in EduFlow are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.
+All course enrollments in Academia are free and require an authenticated `student` account. Students may enroll only in published courses. Enrollments are stored in MongoDB (`Enrollment` model) with a `student` reference (`User`), a `course` reference (`Course`), an `enrolledAt` timestamp, and a `status` (`"active"`). A unique compound index on `{ student: 1, course: 1 }` prevents duplicate enrollments; repeated requests return `409`.
 
 All endpoints are prefixed with `/api/enrollments` and require a valid bearer access token with the `student` role:
 
@@ -393,7 +393,7 @@ The current repository does not include a working Telegram bot integration (the 
 
 ## Authentication & Token Strategy
 
-EduFlow uses short-lived HS256 access JWTs stored in JavaScript memory alongside opaque, SHA-256-hashed rotating refresh tokens stored in an `HttpOnly` cookie (`eduflow_refresh`) and tracked in the `RefreshSession` collection with family-based reuse revocation. Keeping access tokens in memory prevents XSS-based token exfiltration from `localStorage`, while rotating `HttpOnly` refresh sessions with `Origin`/`Referer` checks on `/api/auth/refresh` and `/api/auth/logout` protects against CSRF and token replay.
+Academia uses short-lived HS256 access JWTs stored in JavaScript memory alongside opaque, SHA-256-hashed rotating refresh tokens stored in an `HttpOnly` cookie (`academia_refresh`) and tracked in the `RefreshSession` collection with family-based reuse revocation. Keeping access tokens in memory prevents XSS-based token exfiltration from `localStorage`, while rotating `HttpOnly` refresh sessions with `Origin`/`Referer` checks on `/api/auth/refresh` and `/api/auth/logout` protects against CSRF and token replay.
 
 ## Split-Origin Production Deployment
 
@@ -401,6 +401,6 @@ When deploying the frontend (e.g., Vercel with `vercel.json` SPA fallback) and b
 
 - Set `NODE_ENV=production`
 - Set `FRONTEND_ORIGIN` to the exact frontend origin(s), comma-separated (e.g., `https://app.example.com`)
-- Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS; this also enables the double-submit `eduflow_csrf` cookie and `X-CSRF-Token` header check on `/api/auth/refresh` and `/api/auth/logout`
+- Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS; this also enables the double-submit `academia_csrf` cookie and `X-CSRF-Token` header check on `/api/auth/refresh` and `/api/auth/logout`
 - Set `PASSWORD_RESET_HMAC_SECRET` (at least 32 characters, separate from `JWT_ACCESS_SECRET`)
 - Use a MongoDB replica set (e.g., MongoDB Atlas) so multi-document transactions in course deletion, teacher reassignment, and unenrollment succeed.

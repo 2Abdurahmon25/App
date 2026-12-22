@@ -103,6 +103,115 @@
   --shadow-focus: 0 0 0 3px rgba(130, 197, 161, 0.28);
 }
 
+/* ---------- App accent themes (equippedAccentTheme) ---------- */
+/* Forest is the default brand accent; all overrides keep AA-readable
+   contrast for text on tinted surfaces in both light and dark modes. */
+:root[data-accent="dark_emerald"] {
+  --accent-primary: #14532d;
+  --accent-primary-hover: #0d3f22;
+  --accent-primary-active: #092f19;
+  --accent-tint: #dcebe0;
+  --accent-warm: #14532d;
+  --accent-warm-tint: #dcebe0;
+  --shadow-focus: 0 0 0 3px rgba(20, 83, 45, 0.28);
+}
+
+:root[data-accent="midnight_indigo"] {
+  --accent-primary: #3730a3;
+  --accent-primary-hover: #2b2683;
+  --accent-primary-active: #201c63;
+  --accent-tint: #e3e5f7;
+  --accent-warm: #3730a3;
+  --accent-warm-tint: #e3e5f7;
+  --shadow-focus: 0 0 0 3px rgba(55, 48, 163, 0.28);
+}
+
+:root[data-accent="warm_paper"] {
+  --accent-primary: #8a5a12;
+  --accent-primary-hover: #6e470d;
+  --accent-primary-active: #553709;
+  --accent-tint: #f6ecd8;
+  --bg-canvas: #faf6ed;
+  --bg-surface: #fffcf5;
+  --bg-sunken: #f1e8d5;
+  --accent-warm: #b7791f;
+  --accent-warm-tint: #f6ecd8;
+  --shadow-focus: 0 0 0 3px rgba(138, 90, 18, 0.28);
+}
+
+:root[data-accent="ocean_slate"] {
+  --accent-primary: #155e75;
+  --accent-primary-hover: #104a5e;
+  --accent-primary-active: #0b3847;
+  --accent-tint: #dceef5;
+  --accent-warm: #155e75;
+  --accent-warm-tint: #dceef5;
+  --shadow-focus: 0 0 0 3px rgba(21, 94, 117, 0.28);
+}
+
+:root[data-accent="amber_studio"] {
+  --accent-primary: #9a5b07;
+  --accent-primary-hover: #7c4806;
+  --accent-primary-active: #5e3705;
+  --accent-tint: #fbeed3;
+  --accent-warm: #c08416;
+  --accent-warm-tint: #fbeed3;
+  --shadow-focus: 0 0 0 3px rgba(154, 91, 7, 0.3);
+}
+
+:root[data-theme="dark"][data-accent="dark_emerald"] {
+  --accent-primary: #5fb98a;
+  --accent-primary-hover: #7ccda2;
+  --accent-primary-active: #9adbb9;
+  --accent-tint: #1e3329;
+  --accent-warm: #5fb98a;
+  --accent-warm-tint: #1e3329;
+  --shadow-focus: 0 0 0 3px rgba(95, 185, 138, 0.32);
+}
+
+:root[data-theme="dark"][data-accent="midnight_indigo"] {
+  --accent-primary: #a5a0f0;
+  --accent-primary-hover: #bcb8f7;
+  --accent-primary-active: #d3d0fb;
+  --accent-tint: #262448;
+  --accent-warm: #a5a0f0;
+  --accent-warm-tint: #262448;
+  --shadow-focus: 0 0 0 3px rgba(165, 160, 240, 0.35);
+}
+
+:root[data-theme="dark"][data-accent="warm_paper"] {
+  --accent-primary: #e3b264;
+  --accent-primary-hover: #eec27f;
+  --accent-primary-active: #f7d29c;
+  --accent-tint: #38301f;
+  --bg-canvas: #1d1a15;
+  --bg-surface: #262219;
+  --bg-sunken: #171410;
+  --accent-warm: #e3b264;
+  --accent-warm-tint: #38301f;
+  --shadow-focus: 0 0 0 3px rgba(227, 178, 100, 0.32);
+}
+
+:root[data-theme="dark"][data-accent="ocean_slate"] {
+  --accent-primary: #7cc3dd;
+  --accent-primary-hover: #9bd5ea;
+  --accent-primary-active: #bde5f4;
+  --accent-tint: #1e3542;
+  --accent-warm: #7cc3dd;
+  --accent-warm-tint: #1e3542;
+  --shadow-focus: 0 0 0 3px rgba(124, 195, 221, 0.32);
+}
+
+:root[data-theme="dark"][data-accent="amber_studio"] {
+  --accent-primary: #f0bd5e;
+  --accent-primary-hover: #f5cd7e;
+  --accent-primary-active: #f9dd9f;
+  --accent-tint: #3a2f18;
+  --accent-warm: #f0bd5e;
+  --accent-warm-tint: #3a2f18;
+  --shadow-focus: 0 0 0 3px rgba(240, 189, 94, 0.34);
+}
+
 *,
 *::before,
 *::after {
@@ -149,6 +258,20 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled) {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 140ms ease;
 }
 
 .skip-link {
@@ -613,5 +736,13 @@ a {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

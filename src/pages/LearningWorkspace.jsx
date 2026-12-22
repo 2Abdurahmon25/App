@@ -15,6 +15,7 @@ import {
   getDiscussions,
   getNotes,
   getQuiz,
+  requestQuizHint,
   saveNote,
   startQuiz,
   submitQuiz,
@@ -24,6 +25,7 @@ import {
   getEnrollmentStatus,
   toggleLessonProgress,
 } from "../api/enrollments.js";
+import { getRewardsSummary } from "../api/rewards.js";
 import { formatCourseDate } from "../utils/course.js";
 import "./LearningWorkspace.css";
 
@@ -162,6 +164,7 @@ export default function LearningWorkspace() {
     error: "",
   });
   const [quizState, setQuizState] = useState({ key: "", status: "idle" });
+  const [hintState, setHintState] = useState({ key: "", tokens: null, hints: {} });
   const [lessonData, setLessonData] = useState({
     key: "",
     discussion: [],
@@ -207,8 +210,13 @@ export default function LearningWorkspace() {
     canStartQuiz = false,
     limitReason = "",
     answers = [],
+    quizReward = null,
   } = currentQuizData;
   const quizLoading = Boolean(quizId && canTakeQuiz && currentQuizData.status === "loading");
+  const currentHintState = hintState.key === quizKey
+    ? hintState
+    : { key: quizKey, tokens: null, hints: {} };
+  const { tokens: hintTokens, hints: questionHints } = currentHintState;
   const currentLessonData = lessonData.key === lessonDataKey
     ? lessonData
     : { key: lessonDataKey, discussion: [], notes: [], bookmarked: false };
@@ -377,6 +385,19 @@ export default function LearningWorkspace() {
         const data = await getQuiz(request, courseId, quizId);
         if (!active) return;
         applyQuizDetails(data);
+        getRewardsSummary(request)
+          .then((summary) => {
+            if (active) {
+              setHintState((current) => ({
+                key: quizKey,
+                tokens: summary?.hintTokens ?? 0,
+                hints: current.key === quizKey ? current.hints : {},
+              }));
+            }
+          })
+          .catch(() => {
+            if (active) setHintState({ key: quizKey, tokens: 0, hints: {} });
+          });
         if (data.activeAttempt || data.canStart === false) return;
         try {
           const started = await startQuiz(request, courseId, quizId);
@@ -446,6 +467,32 @@ export default function LearningWorkspace() {
     && attemptsUsed + 1 < quiz.maxAttempts,
   );
 
+  const handleUseHint = useCallback(async (questionId) => {
+    if (!questionId || questionHints[questionId]) return;
+    setActionError("");
+    try {
+      const data = await requestQuizHint(request, courseId, quizId, questionId);
+      setHintState((current) => {
+        const base = current.key === quizKey ? current : { key: quizKey, tokens: hintTokens, hints: {} };
+        return {
+          key: quizKey,
+          tokens: data.hintTokens,
+          hints: { ...base.hints, [questionId]: data.hint },
+        };
+      });
+    } catch (hintError) {
+      if (hintError.code === "INSUFFICIENT_HINT_TOKENS") {
+        setHintState((current) => ({
+          key: quizKey,
+          tokens: 0,
+          hints: current.key === quizKey ? current.hints : {},
+        }));
+      } else {
+        setActionError(hintError.message);
+      }
+    }
+  }, [courseId, hintTokens, hintState.key, hintTokens, quizId, quizKey, questionHints, request]);
+
   const handleSubmitQuiz = useCallback(async () => {
     if (isSubmittingQuiz) return;
     if (!quiz || hasUnansweredQuestion) {
@@ -462,6 +509,18 @@ export default function LearningWorkspace() {
       updateQuizData((current) => ({
         ...current,
         quizAttempt: data.attempt,
+        quizReward: {
+          livesRemaining: data.livesRemaining ?? data.attempt?.livesRemaining,
+          mistakesCount: data.mistakesCount ?? data.attempt?.mistakesCount,
+          sparksAwarded: data.sparksAwarded ?? data.attempt?.sparksAwarded,
+          rewardDelta: data.rewardDelta,
+          sparksBalance: data.sparksBalance,
+          sparksEarnedTotal: data.sparksEarnedTotal,
+          streakCurrent: data.streakCurrent,
+          streakBest: data.streakBest,
+          streakFreezeConsumed: data.streakFreezeConsumed === true,
+          newlyUnlockedBadges: data.newlyUnlockedBadges || [],
+        },
         attempts: [data.attempt, ...(current.attempts || [])],
         attemptsUsed: nextAttemptsUsed,
         activeAttempt: null,
@@ -836,6 +895,25 @@ export default function LearningWorkspace() {
                   {t("learning.quizPassing")} {quiz.passingScore}%
                   <span>{t("learning.attemptCount")}: {attemptsUsed}/{quiz.maxAttempts}</span>
                 </div>
+                <div className="quiz-lives-row">
+                  <span
+                    className="quiz-lives"
+                    role="img"
+                    aria-label={`${t("learning.livesRemaining")}: ${quizAttempt?.livesRemaining ?? 3}`}
+                  >
+                    {[0, 1, 2].map((index) => (
+                      <span
+                        key={index}
+                        className={(quizAttempt?.livesRemaining ?? 3) > index ? "is-filled" : ""}
+                        aria-hidden="true"
+                      >
+                        ♥
+                      </span>
+                    ))}
+                  </span>
+                  <span>{t("learning.livesHint")}</span>
+                  <span className="quiz-diamonds-hint">◆ {t("learning.diamondsHint")}</span>
+                </div>
                 {activeAttempt && timerText && (
                   <p className={`quiz-countdown${remainingSeconds < 60 ? " is-warning" : ""}`} role="timer">
                     {t("learning.timeRemaining")}: <strong>{timerText}</strong>
@@ -913,6 +991,52 @@ export default function LearningWorkspace() {
                 <section className="quiz-result" role="status">
                   <h2>{quizAttempt.passed ? t("learning.quizPassed") : t("learning.quizRetry")}</h2>
                   <p>{quizAttempt.score}% · {quizAttempt.earnedPoints}/{quizAttempt.totalPoints} {t("learning.points")}</p>
+                  {(quizReward?.livesRemaining ?? quizAttempt.livesRemaining) !== undefined && (
+                    <div className="quiz-reward-card">
+                      <h3>{t("learning.rewardTitle")}</h3>
+                      <div className="quiz-reward-rows">
+                        <span>
+                          {t("learning.livesRemaining")}:{" "}
+                          <span className="quiz-lives" aria-hidden="true">
+                            {[0, 1, 2].map((index) => (
+                              <span
+                                key={index}
+                                className={(quizReward?.livesRemaining ?? quizAttempt.livesRemaining ?? 3) > index ? "is-filled" : ""}
+                              >
+                                ♥
+                              </span>
+                            ))}
+                          </span>{" "}
+                          ({quizReward?.livesRemaining ?? quizAttempt.livesRemaining})
+                        </span>
+                        <span>
+                          {t("learning.mistakes")}: {quizReward?.mistakesCount ?? quizAttempt.mistakesCount ?? 0}
+                        </span>
+                        <span>
+                          ◆ {t("learning.diamondsAwarded")}: {quizReward?.diamondsAwarded ?? quizAttempt.diamondsAwarded ?? 0}
+                        </span>
+                        {(quizReward?.rewardDelta ?? 0) > 0 && (
+                          <strong className="quiz-reward-delta">
+                            {t("learning.newlyEarned", { count: quizReward.rewardDelta })}
+                          </strong>
+                        )}
+                        {(quizReward?.rewardDelta ?? 0) === 0
+                          && quizAttempt.passed
+                          && (quizReward?.diamondsAwarded ?? quizAttempt.diamondsAwarded ?? 0) > 0 && (
+                          <span>{t("learning.alreadyMaxDiamonds")}</span>
+                        )}
+                        {quizReward?.diamondsBalance !== undefined && quizReward?.diamondsBalance !== null && (
+                          <span>
+                            ◆ {t("learning.balanceNow")}: {quizReward.diamondsBalance}
+                          </span>
+                        )}
+                      </div>
+                      <div className="quiz-reward-links">
+                        <Link to="/shop">◆ {t("learning.viewShop")}</Link>
+                        <Link to="/leaderboard">{t("learning.viewLeaderboard")} →</Link>
+                      </div>
+                    </div>
+                  )}
                   <div>
                     {(quizAttempt.results || []).map((result, index) => (
                       <p key={result.questionId}>

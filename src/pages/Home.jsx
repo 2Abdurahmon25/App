@@ -1,11 +1,250 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import CourseCatalog from "../components/CourseCatalog.jsx";
+import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
+import { CHESS_LESSONS } from "../components/chessLogic.js";
 import usePreferences from "../context/usePreferences.js";
 import "./Home.css";
 
+const QUIZ_SUBJECTS = [
+  { id: "languages", answer: 0, search: "language" },
+  { id: "web", answer: 1, search: "web" },
+  { id: "data", answer: 2, search: "python" },
+  { id: "math", answer: 1, search: "math" },
+  { id: "chess", answer: 1, search: "chess" },
+  { id: "design", answer: 1, search: "design" },
+];
+
+const STEPS = ["step1", "step2", "step3", "step4"];
+const TABS = [
+  { id: "quiz", labelKey: "home.tabQuiz" },
+  { id: "chess", labelKey: "home.tabChess" },
+  { id: "cosmetics", labelKey: "home.tabCosmetics" },
+];
+const FRAMES = ["bronze", "silver", "gold", "emerald", "aurora", "obsidian"];
+const BACKGROUNDS = ["paper", "forest", "dusk", "amber", "slate", "ocean"];
+const FAQ_ITEMS = ["free", "languages", "lives", "rank", "certificates"];
+const STUDIO_TRACKS = ["languages", "math", "chess", "it"];
+
+function SparkIcon() {
+  return (
+    <svg
+      className="home-spark-icon"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2Z" />
+    </svg>
+  );
+}
+
+function LearningStudioCard({ t }) {
+  return (
+    <div className="home-studio-card" aria-labelledby="home-studio-title">
+      <div className="home-card-top-bar" aria-hidden="true" />
+      <div className="home-card-heading">
+        <div>
+          <p className="home-card-label">{t("home.workspace")}</p>
+          <h2 id="home-studio-title">{t("home.studioTitle")}</h2>
+        </div>
+        <span className="home-card-badge">{t("home.free")}</span>
+      </div>
+
+      <ul className="home-studio-tracks" aria-label={t("home.studioTitle")}>
+        {STUDIO_TRACKS.map((track) => (
+          <li key={track} className="home-studio-track">{t(`home.track.${track}`)}</li>
+        ))}
+      </ul>
+
+      <div className="home-studio-progress">
+        <div className="home-studio-progress-row">
+          <span>{t("home.studioProgressLabel")}</span>
+          <strong>68%</strong>
+        </div>
+        <div
+          className="home-progress-track"
+          role="progressbar"
+          aria-label={t("home.studioProgressLabel")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={68}
+        >
+          <span style={{ width: "68%" }} />
+        </div>
+      </div>
+
+      <div className="home-studio-milestone">
+        <SparkIcon />
+        <div>
+          <strong>{t("home.studioMilestone")}</strong>
+          <small>{t("home.studioMilestoneText")}</small>
+        </div>
+      </div>
+
+      <div className="home-next-lesson">
+        <div>
+          <strong>{t("home.chooseCourse")}</strong>
+          <small>{t("home.exploreCourses")}</small>
+        </div>
+        <Link className="home-lesson-link" to="/courses">
+          {t("home.choose")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function QuizPlayground({ t }) {
+  const [subjectId, setSubjectId] = useState("languages");
+  const [selected, setSelected] = useState(null);
+  const subject = QUIZ_SUBJECTS.find((item) => item.id === subjectId) || QUIZ_SUBJECTS[0];
+  const answered = selected !== null;
+  const isCorrect = selected === subject.answer;
+
+  function chooseSubject(id) {
+    setSubjectId(id);
+    setSelected(null);
+  }
+
+  return (
+    <div className="home-quiz">
+      <div className="home-quiz-subjects" role="group" aria-label={t("home.tabQuiz")}>
+        {QUIZ_SUBJECTS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`home-pill ${item.id === subjectId ? "is-active" : ""}`}
+            aria-pressed={item.id === subjectId}
+            onClick={() => chooseSubject(item.id)}
+          >
+            {t(`home.subject.${item.id}`)}
+          </button>
+        ))}
+      </div>
+
+      <p className="home-quiz-question">{t(`home.quiz.${subject.id}.question`)}</p>
+
+      <div className="home-quiz-options" role="group" aria-label={t(`home.quiz.${subject.id}.question`)}>
+        {[0, 1, 2].map((index) => {
+          const stateClass = !answered
+            ? ""
+            : index === subject.answer
+              ? "is-correct"
+              : index === selected
+                ? "is-wrong"
+                : "";
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`home-quiz-option ${stateClass}`}
+              aria-pressed={selected === index}
+              disabled={answered}
+              onClick={() => setSelected(index)}
+            >
+              <span>{t(`home.quiz.${subject.id}.opt${index + 1}`)}</span>
+              {answered && index === subject.answer && <span aria-hidden="true">✓</span>}
+              {answered && index === selected && index !== subject.answer && <span aria-hidden="true">×</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {answered && (
+        <>
+          <p
+            className={`home-quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}`}
+            role="status"
+          >
+            {t(isCorrect ? "home.quiz.correctFeedback" : "home.quiz.wrongFeedback")}
+          </p>
+          <p className="home-quiz-explanation">{t(`home.quiz.${subject.id}.explanation`)}</p>
+        </>
+      )}
+
+      <div className="home-quiz-actions">
+        <button
+          type="button"
+          className="btn btn-secondary home-quiz-reset"
+          onClick={() => setSelected(null)}
+        >
+          {t("home.quiz.reset")}
+        </button>
+        <Link className="home-quiz-link" to={`/courses?search=${encodeURIComponent(subject.search)}`}>
+          {t("home.quiz.viewCourses")} →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function CosmeticsPlayground({ t }) {
+  const [frame, setFrame] = useState("gold");
+  const [background, setBackground] = useState("forest");
+
+  return (
+    <div className="home-cosmetics">
+      <div className="home-cosmetics-preview-wrap">
+        <div className={`home-cosmetics-preview bg-${background}`} aria-hidden="true">
+          <div className={`home-cosmetic-badge frame-${frame}`}>
+            <span className="home-cosmetics-spark"><SparkIcon /></span>
+            <span className="home-cosmetic-initials">EF</span>
+            <span className="home-cosmetic-name">{t("home.cosmeticsLearner")}</span>
+          </div>
+        </div>
+        <p className="home-cosmetics-note">{t("home.cosmeticsEarnedOnly")}</p>
+      </div>
+
+      <div className="home-cosmetics-controls">
+        <fieldset className="home-cosmetic-group">
+          <legend>{t("home.cosmeticsFramesLabel")}</legend>
+          <div className="home-cosmetic-swatches">
+            {FRAMES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`home-swatch home-swatch-frame-${item} ${frame === item ? "is-active" : ""}`}
+                aria-pressed={frame === item}
+                onClick={() => setFrame(item)}
+              >
+                {t(`home.frame.${item}`)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="home-cosmetic-group">
+          <legend>{t("home.cosmeticsBackgroundsLabel")}</legend>
+          <div className="home-cosmetic-swatches">
+            {BACKGROUNDS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`home-swatch home-swatch-bg-${item} ${background === item ? "is-active" : ""}`}
+                aria-pressed={background === item}
+                onClick={() => setBackground(item)}
+              >
+                {t(`home.background.${item}`)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  );
+}
+
 function Home() {
   const { t } = usePreferences();
+  const [activeTab, setActiveTab] = useState("quiz");
+  const demoLesson = CHESS_LESSONS[2];
+
   return (
     <div className="home-page">
       <Navbar />
@@ -14,60 +253,109 @@ function Home() {
           <div className="home-hero-inner">
             <div className="home-hero-copy">
               <h1>{t("home.hero")}</h1>
+              <p className="home-hero-description">{t("home.subtitle")}</p>
               <div className="home-hero-actions">
-                <Link className="btn btn-primary" to="/create-account">
-                  {t("home.createAccount")}
-                </Link>
-                <Link className="btn btn-secondary" to="#courses">
+                <Link className="btn btn-primary" to="/courses">
                   {t("home.viewCourses")}
                 </Link>
+                <a className="btn btn-secondary" href="#try-it">
+                  {t("home.tryPlayground")}
+                </a>
               </div>
+              <p className="home-note">{t("home.noSignupRequired")}</p>
             </div>
 
             <div className="home-visual">
-              <div className="home-learning-card">
-                <div className="home-card-top-bar" aria-hidden="true" />
-                <div className="home-card-heading">
-                  <div>
-                    <p className="home-card-label">{t("home.workspace")}</p>
-                    <h2>{t("home.slogan")}</h2>
-                  </div>
-                  <span className="home-card-badge">{t("home.free")}</span>
-                </div>
-
-                <img
-                  className="home-learning-image"
-                  src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1000&q=85"
-                  alt=""
-                />
-
-                <div className="home-next-lesson">
-                  <div>
-                    <strong>{t("home.chooseCourse")}</strong>
-                    <small>{t("home.exploreCourses")}</small>
-                  </div>
-                  <Link className="home-lesson-link" to="/courses">
-                    {t("home.choose")}
-                  </Link>
-                </div>
-              </div>
+              <LearningStudioCard t={t} />
             </div>
           </div>
         </section>
 
-        
+        <section className="home-how" aria-labelledby="home-how-title">
+          <div className="home-how-inner">
+            <h2 id="home-how-title">{t("home.howTitle")}</h2>
+            <ol className="home-steps">
+              {STEPS.map((step, index) => (
+                <li key={step} className="home-step">
+                  <span className="home-step-number" aria-hidden="true">{index + 1}</span>
+                  <h3>{t(`home.${step}.title`)}</h3>
+                  <p>{t(`home.${step}.text`)}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
 
-        
+        <section className="home-playground" id="try-it" aria-labelledby="home-playground-title">
+          <div className="home-playground-inner">
+            <p className="home-section-eyebrow">{t("home.noSignupRequired")}</p>
+            <h2 id="home-playground-title">{t("home.playgroundTitle")}</h2>
+            <p className="home-playground-text">{t("home.playgroundText")}</p>
 
-        <CourseCatalog />
+            <div className="home-tabs" role="tablist" aria-label={t("home.playgroundTitle")}>
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`home-tab-${tab.id}`}
+                  className={`home-tab ${activeTab === tab.id ? "is-active" : ""}`}
+                  aria-selected={activeTab === tab.id}
+                  aria-controls={`home-panel-${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {t(tab.labelKey)}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "quiz" && (
+              <div
+                className="home-tab-panel"
+                role="tabpanel"
+                id="home-panel-quiz"
+                aria-labelledby="home-tab-quiz"
+              >
+                <QuizPlayground t={t} />
+              </div>
+            )}
+
+            {activeTab === "chess" && (
+              <div
+                className="home-tab-panel"
+                role="tabpanel"
+                id="home-panel-chess"
+                aria-labelledby="home-tab-chess"
+              >
+                <p className="home-chess-intro">{t("home.chessIntro")}</p>
+                <div className="home-chess-demo">
+                  <ChessLessonBoard lessonId={demoLesson.id} />
+                </div>
+                <Link className="home-quiz-link" to="/courses?search=chess">
+                  {t("home.quiz.viewCourses")} →
+                </Link>
+              </div>
+            )}
+
+            {activeTab === "cosmetics" && (
+              <div
+                className="home-tab-panel"
+                role="tabpanel"
+                id="home-panel-cosmetics"
+                aria-labelledby="home-tab-cosmetics"
+              >
+                <p className="home-cosmetics-intro">{t("home.cosmeticsIntro")}</p>
+                <CosmeticsPlayground t={t} />
+              </div>
+            )}
+          </div>
+        </section>
 
         <section className="home-about" id="about">
           <div className="home-about-inner">
             <div className="home-about-copy">
               <h2>{t("home.aboutTitle")}</h2>
-              <p>
-                {t("home.aboutText")}
-              </p>
+              <p>{t("home.aboutText")}</p>
               <Link className="btn home-about-btn" to="/create-account">
                 {t("home.createProfile")}
               </Link>
@@ -90,6 +378,20 @@ function Home() {
           </div>
         </section>
 
+        <section className="home-faq" aria-labelledby="home-faq-title">
+          <div className="home-faq-inner">
+            <h2 id="home-faq-title">{t("home.faqTitle")}</h2>
+            <div className="home-faq-list">
+              {FAQ_ITEMS.map((item) => (
+                <details key={item} className="home-faq-item">
+                  <summary>{t(`home.faq.${item}.q`)}</summary>
+                  <p>{t(`home.faq.${item}.a`)}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="home-final-cta" id="contact">
           <div className="home-final-cta-inner">
             <h2>{t("home.finalTitle")}</h2>
@@ -104,16 +406,19 @@ function Home() {
       <footer className="home-footer">
         <div className="home-footer-inner">
           <Link className="navbar-logo" to="/">
-            EduFlow<span className="navbar-logo-dot" aria-hidden="true">.</span>
+            Academia<span className="navbar-logo-dot" aria-hidden="true">.</span>
           </Link>
-          <nav className="home-footer-links" aria-label="Footer navigatsiyasi">
+          <nav className="home-footer-links" aria-label={t("footer.navigation")}>
             <Link to="/courses">{t("nav.courses")}</Link>
+            <Link to="/leaderboard">{t("nav.leaderboard")}</Link>
+            <Link to="/how-sparks-work">{t("nav.howSparks")}</Link>
+            <Link to="/#try-it">{t("home.playgroundTitle")}</Link>
             <Link to="/#about">{t("nav.about")}</Link>
             <Link to="/#contact">{t("nav.contact")}</Link>
             <Link to="/login">{t("nav.login")}</Link>
             <Link to="/create-account">{t("nav.register")}</Link>
           </nav>
-          <span>© {new Date().getFullYear()} EduFlow</span>
+          <span>© {new Date().getFullYear()} Academia</span>
         </div>
       </footer>
     </div>

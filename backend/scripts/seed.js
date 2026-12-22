@@ -16,10 +16,10 @@ import User from "../src/models/User.js";
 
 const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim();
 const usersToSeed = [
-  { key: "admin", name: "EduFlow Admin", email: "admin@eduflow.local", role: "admin" },
-  { key: "teacher", name: "Amina Karimova", email: "teacher@eduflow.local", role: "teacher" },
-  { key: "studentOne", name: "Jasur Aliyev", email: "student1@eduflow.local", role: "student" },
-  { key: "studentTwo", name: "Madina Rasulova", email: "student2@eduflow.local", role: "student" },
+  { key: "admin", name: "Academia Admin", email: "admin@academia.local", role: "admin" },
+  { key: "teacher", name: "Amina Karimova", email: "teacher@academia.local", role: "teacher" },
+  { key: "studentOne", name: "Jasur Aliyev", email: "student1@academia.local", role: "student" },
+  { key: "studentTwo", name: "Madina Rasulova", email: "student2@academia.local", role: "student" },
 ];
 
 const lessonContent = (title, videoUrl) => ({
@@ -1205,7 +1205,7 @@ async function seedData() {
     );
   }
 
-  console.log("EduFlow demo data is ready.");
+  console.log("Academia demo data is ready.");
   console.log(`Demo password for all accounts: ${demoPassword}`);
   console.table(usersToSeed.map(({ key, email, role }) => ({
     role,

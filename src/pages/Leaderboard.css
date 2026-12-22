@@ -1,0 +1,226 @@
+.leaderboard-page {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.leaderboard-main {
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: 40px 24px 72px;
+}
+
+.leaderboard-heading {
+  max-width: 620px;
+}
+
+.leaderboard-eyebrow {
+  color: var(--accent-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.leaderboard-heading h1 {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.5vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.leaderboard-heading p {
+  margin: 14px 0 0;
+  color: var(--ink-secondary);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.leaderboard-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.leaderboard-controls label {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.leaderboard-controls select {
+  min-height: 42px;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.leaderboard-own-rank {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 16px 20px;
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--radius-lg);
+  background: var(--accent-tint);
+}
+
+.leaderboard-own-rank > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.leaderboard-own-rank > div:first-child span {
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.leaderboard-own-rank > div:first-child strong {
+  color: var(--accent-primary);
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.leaderboard-own-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.leaderboard-own-copy small {
+  color: var(--ink-secondary);
+}
+
+.leaderboard-error {
+  margin: 24px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--status-error-border);
+  border-radius: var(--radius-md);
+  background: var(--status-error-bg);
+  color: var(--status-error-ink);
+  font-weight: 600;
+}
+
+.leaderboard-loading,
+.leaderboard-empty {
+  margin-top: 32px;
+  color: var(--ink-secondary);
+}
+
+.leaderboard-table-wrap {
+  margin-top: 26px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow-x: auto;
+}
+
+.leaderboard-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-table);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.leaderboard-table thead th {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.leaderboard-table tbody tr:last-child th,
+.leaderboard-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.leaderboard-table tbody tr.is-current-user {
+  background: var(--accent-tint);
+}
+
+.leaderboard-rank {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.leaderboard-rank-1 {
+  color: #b8860b;
+}
+
+.leaderboard-rank-2 {
+  color: #7d8aa0;
+}
+
+.leaderboard-rank-3 {
+  color: #a05c2c;
+}
+
+.leaderboard-learner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.leaderboard-you-badge {
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: var(--ink-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.leaderboard-total {
+  color: var(--rating-ink);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 22px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 620px) {
+  .leaderboard-main {
+    padding: 28px 18px 56px;
+  }
+
+  .leaderboard-own-rank {
+    flex-wrap: wrap;
+  }
+}

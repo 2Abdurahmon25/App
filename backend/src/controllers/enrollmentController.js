@@ -8,6 +8,12 @@ import {
   publishedLessons,
   sanitizeStudentEnrollment,
 } from "../services/courseSanitizers.js";
+import User from "../models/User.js";
+import SparkTransaction from "../models/SparkTransaction.js";
+import {
+  unlockEarnedBadges,
+  updateStreakForActivity,
+} from "../services/streakAndBadges.js";
 
 function isValidCourseId(courseId) {
   return mongoose.isObjectIdOrHexString(courseId);
@@ -234,7 +240,48 @@ export async function toggleLessonProgress(req, res, next) {
     }
 
     await enrollment.save();
-    return res.json({ enrollment });
+
+    // Streak + badges on lesson completion: best-effort side effects that
+    // must never break progress saving. Skipped when disconnected (tests).
+    let streakResult = { streakCurrent: 0, streakBest: 0, streakFreezeConsumed: false };
+    let newlyUnlockedBadges = [];
+    if (shouldBeCompleted && mongoose.connection.readyState === 1) {
+      try {
+        streakResult = await updateStreakForActivity({
+          UserModel: User,
+          TransactionModel: SparkTransaction,
+          userId: req.user.id,
+          now: changedAt,
+        });
+      } catch (streakError) {
+        console.error("Lesson streak update failed:", streakError);
+      }
+      try {
+        const walletUser = await User.findById(req.user.id);
+        newlyUnlockedBadges = await unlockEarnedBadges({
+          UserModel: User,
+          userId: req.user.id,
+          now: changedAt,
+          stats: {
+            completedLessons: completedSet.size,
+            streakCurrent: streakResult.streakCurrent,
+            completedCourses: enrollment.status === "completed" ? 1 : 0,
+            chessSolved: normalizedLessonId.startsWith("64c2c100"),
+            sparksEarnedTotal: Number(walletUser?.sparksEarnedTotal) || 0,
+          },
+        });
+      } catch (badgeError) {
+        console.error("Lesson badge unlock failed:", badgeError);
+      }
+    }
+
+    return res.json({
+      enrollment,
+      streakCurrent: streakResult.streakCurrent,
+      streakBest: streakResult.streakBest,
+      streakFreezeConsumed: streakResult.streakFreezeConsumed === true,
+      newlyUnlockedBadges,
+    });
   } catch (error) {
     return next(error);
   }

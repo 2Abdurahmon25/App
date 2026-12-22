@@ -4,7 +4,7 @@ import { ApiError, sendApiRequest } from "../api/client.js";
 
 function getCsrfToken() {
   if (typeof document === "undefined") return "";
-  const match = document.cookie.match(/(?:^|;\s*)eduflow_csrf=([^;]+)/);
+  const match = document.cookie.match(/(?:^|;\s*)academia_csrf=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 

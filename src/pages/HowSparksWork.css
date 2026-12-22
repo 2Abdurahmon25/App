@@ -1,0 +1,236 @@
+.how-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--accent-tint), transparent 340px), var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.how-main {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+.how-heading {
+  max-width: 640px;
+}
+
+.how-eyebrow {
+  color: var(--rating-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.how-heading h1 {
+  margin: 10px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+
+.how-heading p {
+  margin: 16px 0 0;
+  color: var(--ink-secondary);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 40px;
+}
+
+.how-card {
+  padding: 26px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-subtle);
+}
+
+.how-card-wide {
+  grid-column: 1 / -1;
+}
+
+.how-card h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+}
+
+.how-card p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.how-note {
+  margin-top: 12px !important;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
+  color: var(--ink-primary) !important;
+  font-weight: 600;
+}
+
+.how-sparks-row {
+  margin-top: 16px !important;
+  color: var(--rating-ink) !important;
+  font-size: 18px !important;
+  letter-spacing: 3px;
+  font-weight: 800;
+}
+
+.how-sparks-row span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.how-lives-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px !important;
+  color: #c93a4b;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.how-balance-bars {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.how-balance-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.how-balance-row strong {
+  color: var(--rating-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.how-balance-track {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  overflow: hidden;
+}
+
+.how-balance-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.how-balance-track.is-spendable > span {
+  background: var(--accent-warm);
+}
+
+.how-balance-track.is-lifetime > span {
+  background: linear-gradient(90deg, var(--accent-primary), var(--rating-ink));
+}
+
+.how-unlock-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.how-unlock-list li span {
+  color: var(--rating-ink);
+}
+
+.how-faq {
+  margin-top: 48px;
+}
+
+.how-faq > h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.how-faq-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.how-faq-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.how-faq-item summary {
+  padding: 17px 20px;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.how-faq-item summary:hover {
+  color: var(--accent-primary);
+}
+
+.how-faq-item p {
+  margin: 0;
+  padding: 0 20px 18px;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.how-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+@media (max-width: 768px) {
+  .how-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .how-main {
+    padding: 36px 20px 64px;
+  }
+}
+
+@media (max-width: 480px) {
+  .how-balance-row {
+    grid-template-columns: minmax(0, 1fr) 56px;
+  }
+
+  .how-balance-row > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .how-ctas .btn {
+    flex: 1 1 100%;
+  }
+}

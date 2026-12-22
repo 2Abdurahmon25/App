@@ -3,6 +3,9 @@ export const AVATAR_ICONS = ["", "🎓", "📚", "♟️", "💡", "🚀", "🌱
 export const PROFILE_THEMES = ["light", "dark"];
 export const PROFILE_LANGUAGES = ["uz", "ru", "en"];
 export const MAX_BIO_LENGTH = 240;
+export const MAX_REGION_LENGTH = 60;
+export const MIN_DAILY_GOAL_LESSONS = 1;
+export const MAX_DAILY_GOAL_LESSONS = 10;
 
 export const DEFAULT_PROFILE = Object.freeze({
   avatarColor: "forest",
@@ -43,6 +46,44 @@ export function sanitizeProfile(profile) {
       ? source.language
       : DEFAULT_PROFILE.language,
   };
+}
+
+/**
+ * Validate a top-level `region` update for PATCH /api/auth/profile.
+ * Region lives on the User document (not inside `profile`), so it is kept
+ * out of parseProfileUpdate/sanitizeProfile to preserve their exact shapes.
+ */
+export function parseRegionUpdate(value) {
+  if (value === null || value === undefined) {
+    return { region: "" };
+  }
+  if (typeof value !== "string") {
+    return { error: "Hudud matn bo‘lishi kerak." };
+  }
+  const region = value.trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F]/.test(region) || Array.from(region).length > MAX_REGION_LENGTH) {
+    return { error: `Hudud ${MAX_REGION_LENGTH} belgidan oshmasligi kerak.` };
+  }
+  return { region };
+}
+
+/** Validate a top-level `dailyGoalLessons` update (integer 1–10). */
+export function parseDailyGoalUpdate(value) {
+  if (!Number.isInteger(value) || value < MIN_DAILY_GOAL_LESSONS || value > MAX_DAILY_GOAL_LESSONS) {
+    return { error: `Kunlik dars maqsadi ${MIN_DAILY_GOAL_LESSONS} dan ${MAX_DAILY_GOAL_LESSONS} gacha butun son bo‘lishi kerak.` };
+  }
+  return { dailyGoalLessons: value };
+}
+
+export function sanitizeDailyGoalLessons(value) {
+  return Number.isInteger(value) && value >= MIN_DAILY_GOAL_LESSONS && value <= MAX_DAILY_GOAL_LESSONS
+    ? value
+    : MIN_DAILY_GOAL_LESSONS;
+}
+
+export function sanitizeRegion(value) {
+  return typeof value === "string" ? value.trim().slice(0, MAX_REGION_LENGTH) : "";
 }
 
 export function parseProfileUpdate(input) {

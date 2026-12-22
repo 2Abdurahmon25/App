@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Navbar from "./Navbar.jsx";
 import CourseCard from "./CourseCard.jsx";
 import DashboardSidebar from "./DashboardSidebar.jsx";
@@ -15,6 +16,7 @@ import "./CourseCatalog.css";
 export default function CourseCatalog({ showNavbar = false }) {
   const { t } = usePreferences();
   const { user, request } = useAuth();
+  const [searchParams] = useSearchParams();
   const [courses, setCourses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [difficulties, setDifficulties] = useState([]);
@@ -22,8 +24,10 @@ export default function CourseCatalog({ showNavbar = false }) {
   const [page, setPage] = useState(1);
   const [enrolledIds, setEnrolledIds] = useState(new Set());
   const [enrollmentOwner, setEnrollmentOwner] = useState("");
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
+  const [selectedCategory, setSelectedCategory] = useState(
+    () => searchParams.get("category") || "",
+  );
   const [selectedDifficulty, setSelectedDifficulty] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [isLoading, setIsLoading] = useState(true);
@@ -62,7 +66,7 @@ export default function CourseCatalog({ showNavbar = false }) {
         }
       } catch (requestError) {
         if (active && requestError?.name !== "AbortError") {
-          setError(requestError.message || "Kurslarni yuklab bo‘lmadi.");
+          setError(requestError.message || t("catalog.loadFailed"));
         }
       } finally {
         if (active) {
@@ -78,7 +82,7 @@ export default function CourseCatalog({ showNavbar = false }) {
       clearTimeout(debounce);
       controller.abort();
     };
-  }, [search, selectedCategory, selectedDifficulty, sortBy, page, retryCount]);
+  }, [search, selectedCategory, selectedDifficulty, sortBy, page, retryCount, t]);
 
   useEffect(() => {
     if (!isStudent) {
@@ -97,7 +101,7 @@ export default function CourseCatalog({ showNavbar = false }) {
       .catch((requestError) => {
         if (active) {
           setEnrollmentError(
-            requestError.message || "Yozilish holatini yuklab bo‘lmadi.",
+            requestError.message || t("catalog.enrollmentLoadFailed"),
           );
         }
       });
@@ -105,7 +109,7 @@ export default function CourseCatalog({ showNavbar = false }) {
     return () => {
       active = false;
     };
-  }, [currentUserId, isStudent, request, enrollmentRetryCount]);
+  }, [currentUserId, isStudent, request, enrollmentRetryCount, t]);
 
   const categoryOptions = useMemo(
     () => categories.map((category) => ({
@@ -124,6 +128,16 @@ export default function CourseCatalog({ showNavbar = false }) {
 
   const filteredCourses = courses;
   const hasFilters = Boolean(search.trim() || selectedCategory || selectedDifficulty);
+
+  function selectCategory(value) {
+    setSelectedCategory(value);
+    setPage(1);
+    const results = document.getElementById("course-catalog-results");
+    if (results) {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      results.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    }
+  }
 
   function retryCourses() {
     setError("");
@@ -154,6 +168,38 @@ export default function CourseCatalog({ showNavbar = false }) {
           </p>
         )}
       </div>
+
+      {categoryOptions.length > 0 && (
+        <div className="course-category-overview" aria-labelledby="course-category-overview-title">
+          <div className="course-category-overview-heading">
+            <h2 id="course-category-overview-title">{t("catalog.overviewTitle")}</h2>
+            <p>{t("catalog.overviewHint")}</p>
+          </div>
+          <div className="course-category-strip" role="group" aria-label={t("catalog.overviewTitle")}>
+            <button
+              type="button"
+              className={`course-overview-card ${selectedCategory === "" ? "is-active" : ""}`}
+              aria-pressed={selectedCategory === ""}
+              onClick={() => selectCategory("")}
+            >
+              <span>{t("catalog.all")}</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            {categoryOptions.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={`course-overview-card ${selectedCategory === value ? "is-active" : ""}`}
+                aria-pressed={selectedCategory === value}
+                onClick={() => selectCategory(value)}
+              >
+                <span>{label}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="course-catalog-controls">
         <label className="course-search">
@@ -233,6 +279,7 @@ export default function CourseCatalog({ showNavbar = false }) {
         </label>
       </div>
 
+      <div id="course-catalog-results" className="course-catalog-results">
       {enrollmentError && (
         <div className="course-enrollment-notice" role="status">
           <span>{enrollmentError}</span>
@@ -304,6 +351,7 @@ export default function CourseCatalog({ showNavbar = false }) {
           )}
         </>
       )}
+      </div>
     </section>
   );
 

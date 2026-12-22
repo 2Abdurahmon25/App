@@ -23,6 +23,13 @@ export function submitQuiz(request, courseId, quizId, answers) {
   });
 }
 
+export function requestQuizHint(request, courseId, quizId, questionId) {
+  return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/quizzes/${encodeURIComponent(quizId)}/hint`, {
+    method:"POST",
+    body:{ questionId },
+  });
+}
+
 export function getAnnouncements(request, courseId) {
   return learningRequest(request, `/courses/${encodeURIComponent(courseId)}/announcements`);
 }

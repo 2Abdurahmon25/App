@@ -1,4 +1,4 @@
-# EduFlow Database Entity-Relationship Diagram
+# Academia Database Entity-Relationship Diagram
 
 ```mermaid
 erDiagram

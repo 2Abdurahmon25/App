@@ -67,7 +67,7 @@ export default function SkipAccount() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="skip-account-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="skip-account-title">{t("auth.quickAccountTitle")}</h1>
         <p className="auth-description">

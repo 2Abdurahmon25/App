@@ -1,6 +1,6 @@
 import "./main.css";
 import React, { lazy, Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { PreferencesProvider } from "./context/PreferencesContext.jsx";
 import PreferencesContext from "./context/preferencesContext.js";
@@ -26,6 +26,9 @@ const AdminWorkspace = lazy(() => import("./pages/AdminWorkspace.jsx"));
 const LearningWorkspace = lazy(() => import("./pages/LearningWorkspace.jsx"));
 const TeacherLearningTools = lazy(() => import("./pages/TeacherLearningTools.jsx"));
 const AccountSettings = lazy(() => import("./pages/AccountSettings.jsx"));
+const RewardsStore = lazy(() => import("./pages/RewardsStore.jsx"));
+const HowSparksWork = lazy(() => import("./pages/HowSparksWork.jsx"));
+const Leaderboard = lazy(() => import("./pages/Leaderboard.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 
 function PageLoading() {
@@ -119,6 +122,13 @@ export default function App() {
                   path="/settings"
                   element={<RequireAuth><AccountSettings /></RequireAuth>}
                 />
+                <Route
+                  path="/rewards"
+                  element={<RequireAuth><RewardsStore /></RequireAuth>}
+                />
+                <Route path="/shop" element={<Navigate to="/rewards" replace />} />
+                <Route path="/how-sparks-work" element={<HowSparksWork />} />
+                <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route
                   path="/student/dashboard"
                   element={<RequireAuth roles={["student"]}><Dashboard /></RequireAuth>}

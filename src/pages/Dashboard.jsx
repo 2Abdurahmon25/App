@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import CourseCard from "../components/CourseCard.jsx";
+import AvatarBadge from "../components/AvatarBadge.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getCourses } from "../api/courses.js";
 import { getStudentDashboard, unenrollCourse } from "../api/enrollments.js";
+import { getLeaderboard, getRewardsSummary } from "../api/rewards.js";
 import {
   getCourseCoverImage,
   formatCourseDate,
@@ -44,6 +46,7 @@ export default function Dashboard() {
   const [showAllEnrollments, setShowAllEnrollments] = useState(false);
   const [unenrollingCourseId, setUnenrollingCourseId] = useState("");
   const [unenrollError, setUnenrollError] = useState("");
+  const [rewardsState, setRewardsState] = useState({ summary: null, rank: null });
   const isStudent = user?.role === "student";
   const enrollments = useMemo(
     () => isStudent ? enrollmentsState.items : [],
@@ -99,6 +102,25 @@ export default function Dashboard() {
       active = false;
     };
   }, [isStudent, request, enrollmentRetry, t]);
+
+  useEffect(() => {
+    if (!isStudent) return undefined;
+    let active = true;
+    (async () => {
+      const [summaryResult, leaderboardResult] = await Promise.allSettled([
+        getRewardsSummary(request),
+        getLeaderboard(request, { region: "", page: 1, limit: 1 }),
+      ]);
+      if (!active) return;
+      setRewardsState({
+        summary: summaryResult.status === "fulfilled" ? summaryResult.value : null,
+        rank: leaderboardResult.status === "fulfilled"
+          ? leaderboardResult.value?.currentUserRank ?? null
+          : null,
+      });
+    })();
+    return () => { active = false; };
+  }, [isStudent, request]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -230,6 +252,101 @@ export default function Dashboard() {
               </small>
             </article>
           </section>
+
+          {isStudent && (
+            <>
+            <section className="dashboard-rewards-strip" aria-label={t("rewards.diamonds")}>
+              <AvatarBadge user={user} size="md" />
+              <div className="dashboard-rewards-metric">
+                <span>{t("rewards.spendable")}</span>
+                <strong>◆ {rewardsState.summary?.sparksBalance ?? "—"}</strong>
+              </div>
+              <div className="dashboard-rewards-metric">
+                <span>{t("rewards.lifetimeEarned")}</span>
+                <strong>{rewardsState.summary?.sparksEarnedTotal ?? "—"}</strong>
+              </div>
+              <div className="dashboard-rewards-metric">
+                <span>{t("dashboard.streakLabel")}</span>
+                <strong>
+                  ♥ {rewardsState.summary?.streakCurrent ?? user?.streakCurrent ?? 0}
+                  <small> · {rewardsState.summary?.streakFreezes ?? 0}/2 {t("dashboard.freezesLabel")}</small>
+                </strong>
+              </div>
+              <div className="dashboard-rewards-metric">
+                <span>{t("learning.hintTokens", { count: rewardsState.summary?.hintTokens ?? 0 })}</span>
+                <strong>💡 {rewardsState.summary?.hintTokens ?? "—"}</strong>
+              </div>
+              <div className="dashboard-rewards-metric">
+                <span>{t("rewards.currentRank")}</span>
+                <strong>{rewardsState.rank != null ? `#${rewardsState.rank}` : "—"}</strong>
+              </div>
+              <div className="dashboard-rewards-metric">
+                <span>{t("dashboard.completedCourses")}</span>
+                <strong>
+                  {enrollmentStatus === "ready" ? enrollmentsState.stats.completedCount : "—"}
+                </strong>
+              </div>
+              <div className="dashboard-goal-ring" role="img" aria-label={t("dashboard.goalRingLabel")}>
+                {(() => {
+                  const goal = rewardsState.summary?.dailyGoalLessons ?? user?.dailyGoalLessons ?? 1;
+                  const todayCount = weeklyActivity[weeklyActivity.length - 1]?.lessonsCompleted ?? 0;
+                  const progress = Math.min(1, todayCount / Math.max(1, goal));
+                  const circumference = 2 * Math.PI * 26;
+                  return (
+                    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                      <circle cx="32" cy="32" r="26" fill="none" strokeWidth="6" className="goal-ring-track" />
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="26"
+                        fill="none"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                        className="goal-ring-fill"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={circumference * (1 - progress)}
+                        transform="rotate(-90 32 32)"
+                      />
+                      <text x="32" y="36" textAnchor="middle" className="goal-ring-text">
+                        {todayCount}/{goal}
+                      </text>
+                    </svg>
+                  );
+                })()}
+                <span>{t("dashboard.goalRingLabel")}</span>
+              </div>
+              <div className="dashboard-rewards-links">
+                <Link to="/rewards">{t("rewards.shopLink")} →</Link>
+                <Link to="/leaderboard">{t("rewards.leaderboardLink")} →</Link>
+                <Link to="/how-sparks-work">{t("nav.howSparks")} →</Link>
+              </div>
+            </section>
+
+            <section className="dashboard-badges-shelf" aria-labelledby="dashboard-badges-title">
+              <h2 id="dashboard-badges-title">{t("dashboard.badgesTitle")}</h2>
+              {(rewardsState.summary?.unlockedBadges || []).length > 0 ? (
+                <ul className="dashboard-badges-list">
+                  {(rewardsState.summary.unlockedBadges || []).map((badge) => {
+                    const key = typeof badge === "string" ? badge : badge?.key;
+                    if (!key) return null;
+                    return (
+                      <li key={key} className="dashboard-badge-chip">
+                        <span aria-hidden="true">◆</span> {t(`badges.${key}`)}
+                        {badge?.unlockedAt && (
+                          <small>
+                            {formatCourseDate(badge.unlockedAt, language, { day: "numeric", month: "short", year: "numeric" })}
+                          </small>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="dashboard-badges-empty">{t("dashboard.noBadges")}</p>
+              )}
+            </section>
+            </>
+          )}
 
           {enrollmentStatus === "error" && (
             <div className="dashboard-alert" role="alert">
@@ -632,8 +749,8 @@ export default function Dashboard() {
               <button type="button" onClick={() => setSelectedCertificate(null)}>{t("dashboard.close")}</button>
               <button type="button" onClick={() => window.print()}>{t("dashboard.printCertificate")}</button>
             </div>
-            <article className="dashboard-certificate">
-              <span className="dashboard-certificate-brand">EduFlow<span>.</span></span>
+            <article className={`dashboard-certificate cert-theme-${user?.equippedCertificateTheme || rewardsState.summary?.equippedCertificateTheme || "classic"}`}>
+              <span className="dashboard-certificate-brand">Academia<span>.</span></span>
               <p className="dashboard-certificate-kicker">{t("dashboard.certificateTitle")}</p>
               <h2 id="certificate-title">{t("dashboard.certificateCompleted")}</h2>
               <p className="dashboard-certificate-caption">{t("dashboard.certificatePresented")}</p>

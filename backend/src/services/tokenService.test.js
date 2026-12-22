@@ -114,8 +114,8 @@ after(() => {
   RefreshSession.updateMany = originalMethods.updateMany;
 });
 
-test("REFRESH_COOKIE_NAME is eduflow_refresh", () => {
-  assert.strictEqual(REFRESH_COOKIE_NAME, "eduflow_refresh");
+test("REFRESH_COOKIE_NAME is academia_refresh", () => {
+  assert.strictEqual(REFRESH_COOKIE_NAME, "academia_refresh");
 });
 
 test("hashToken returns a SHA-256 hex digest", () => {

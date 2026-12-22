@@ -122,7 +122,7 @@ export default function AuthCourseShowcase() {
       <div className="auth-showcase-glow" aria-hidden="true" />
       <div className="auth-showcase-inner">
         <a className="auth-showcase-brand" href="/" aria-label={t("auth.showcaseBrand")}>
-          EduFlow<span>.</span>
+          Academia<span>.</span>
         </a>
         <div className="auth-showcase-heading">
           <p className="auth-showcase-eyebrow">{t("auth.showcaseEyebrow")}</p>

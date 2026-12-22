@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import usePreferences from "../../context/usePreferences.js";
+import { appendNextParam, getNextRedirect, getSafeRedirect } from "../../utils/redirect.js";
 import "./AuthPages.css";
 import "./VerifyEmail.css";
 
@@ -17,6 +18,12 @@ export default function VerifyEmail() {
     || "";
   const { verifyEmail, resendVerification } = useAuth();
   const { t } = usePreferences();
+  const [preservedNext] = useState(
+    () =>
+      getNextRedirect(searchParams, "")
+      || getSafeRedirect(location.state?.next, "")
+      || getSafeRedirect(sessionStorage.getItem("redirectNext"), ""),
+  );
   const translationRef = useRef(t);
   const registrationEmailSent = location.state?.emailSent === true;
   const registrationEmailFailed = location.state?.emailSent === false;
@@ -65,6 +72,7 @@ export default function VerifyEmail() {
           message: translationRef.current("auth.emailConfirmed"),
         });
         sessionStorage.removeItem("verificationEmail");
+        sessionStorage.removeItem("redirectNext");
       })
       .catch((error) => {
         if (!active) return;
@@ -104,6 +112,7 @@ export default function VerifyEmail() {
     try {
       await resendVerification(normalizedEmail);
       sessionStorage.setItem("verificationEmail", normalizedEmail);
+      if (preservedNext) sessionStorage.setItem("redirectNext", preservedNext);
       setEmail(normalizedEmail);
       setState("sent");
       setShowResendForm(false);
@@ -141,7 +150,7 @@ export default function VerifyEmail() {
     <div className="verify-page">
       <section className="verify-card" aria-labelledby="verify-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="verify-title">{title}</h1>
         <p className="verify-description">{description}</p>
@@ -230,8 +239,8 @@ export default function VerifyEmail() {
         {state === "success" && (
           <Link
             className="btn btn-primary verify-continue"
-            to="/login"
-            state={{ email, role: verificationRole }}
+            to={appendNextParam("/login", preservedNext)}
+            state={{ email, role: verificationRole, next: preservedNext || undefined }}
           >
             {t("auth.verifyContinue")}
           </Link>
@@ -239,7 +248,7 @@ export default function VerifyEmail() {
 
         {state !== "success" && (
           <p className="auth-footer">
-            <Link className="auth-link" to="/create-account">
+            <Link className="auth-link" to={appendNextParam("/create-account", preservedNext)}>
               {t("auth.backToSignup")}
             </Link>
           </p>

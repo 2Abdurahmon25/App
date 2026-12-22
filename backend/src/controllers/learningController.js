@@ -2,6 +2,19 @@ import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
+import User from "../models/User.js";
+import SparkTransaction from "../models/SparkTransaction.js";
+import {
+  awardQuizReward,
+  calculateLivesRemaining,
+  calculateQuizReward,
+  calculateRewardDelta,
+  previousBestAwarded,
+} from "../services/sparkService.js";
+import {
+  unlockEarnedBadges,
+  updateStreakForActivity,
+} from "../services/streakAndBadges.js";
 import { publicQuiz } from "../services/learningSanitizers.js";
 import { buildPaginatedResponse, parsePagination } from "../utils/pagination.js";
 import {
@@ -732,6 +745,23 @@ export async function submitQuiz(req, res, next) {
         };
       });
       const score = total ? Math.round((earned / total) * 100) : 0;
+      const passed = score >= quiz.passingScore;
+      const mistakesCount = results.filter((result) => !result.correct).length;
+      const livesRemaining = calculateLivesRemaining(mistakesCount);
+      const grossReward = calculateQuizReward(passed, mistakesCount);
+      let priorBestAwarded = 0;
+      let priorAttempts = [];
+      try {
+        priorAttempts = await QuizAttempt.find({
+          quiz: quiz._id,
+          student: req.user.id,
+          status: "submitted",
+        }).sort({ submittedAt: -1 }).limit(50);
+        priorBestAwarded = previousBestAwarded(priorAttempts);
+      } catch (lookupError) {
+        console.error("Quiz reward prior-best lookup failed:", lookupError);
+      }
+      const rewardDeltaPreview = calculateRewardDelta(grossReward, priorBestAwarded);
       if (leaseLost) {
         return res.status(409).json({ message:"Quiz urinishining boshqaruvi yo‘qoldi." });
       }
@@ -747,7 +777,11 @@ export async function submitQuiz(req, res, next) {
             earnedPoints:earned,
             totalPoints:total,
             score,
-            passed:score >= quiz.passingScore,
+            passed,
+            livesRemaining,
+            mistakesCount,
+            sparksAwarded:grossReward,
+            rewardClaimed:rewardDeltaPreview > 0,
             startedAt,
             submittedAt:new Date(),
             submissionStartedAt:null,
@@ -758,7 +792,91 @@ export async function submitQuiz(req, res, next) {
         { new:true, runValidators:true },
       );
       if (!attempt) return res.status(409).json({ message:"Aktiv urinish topshirilishi bilan bog‘liq konflikt yuz berdi." });
-      return res.status(201).json({ attempt });
+
+      // Credit only the improvement over the student's previous best on this
+      // quiz (anti-farming). A crediting failure must not un-submit the
+      // attempt: the lease release path in catch handles retries safely.
+      let rewardDelta = 0;
+      let sparksBalance = 0;
+      let sparksEarnedTotal = 0;
+      try {
+        await stopHeartbeat();
+        const award = await awardQuizReward({
+          UserModel: User,
+          TransactionModel: SparkTransaction,
+          userId: req.user.id,
+          quizId: quiz._id,
+          courseId: quiz.course,
+          grossReward,
+          previousBest: priorBestAwarded,
+          attemptId: attempt._id,
+        });
+        rewardDelta = award.rewardDelta;
+        sparksBalance = award.sparksBalance;
+        sparksEarnedTotal = award.sparksEarnedTotal;
+      } catch (awardError) {
+        console.error("Quiz Sparks reward credit failed:", awardError);
+        try {
+          const walletUser = await User.findById(req.user.id);
+          sparksBalance = Number(walletUser?.sparksBalance) || 0;
+          sparksEarnedTotal = Number(walletUser?.sparksEarnedTotal) || 0;
+        } catch {
+          sparksBalance = 0;
+          sparksEarnedTotal = 0;
+        }
+      }
+
+      // Streak + badges: best-effort side effects that must never un-submit
+      // the attempt. Skipped entirely when no DB connection is available
+      // (unit-test mocks run disconnected).
+      let streakResult = { streakCurrent: 0, streakBest: 0, streakFreezeConsumed: false };
+      let newlyUnlockedBadges = [];
+      if (mongoose.connection.readyState === 1) {
+        try {
+          streakResult = await updateStreakForActivity({
+            UserModel: User,
+            TransactionModel: SparkTransaction,
+            userId: req.user.id,
+          });
+        } catch (streakError) {
+          console.error("Quiz streak update failed:", streakError);
+        }
+        try {
+          const completedLessonIds = new Set(
+            (access.enrollment?.completedLessons || []).map(String),
+          );
+          const totalPublishedLessons = publishedLessons(access.course).length;
+          newlyUnlockedBadges = await unlockEarnedBadges({
+            UserModel: User,
+            userId: req.user.id,
+            stats: {
+              completedLessons: completedLessonIds.size,
+              passedQuizzes: priorAttempts.filter((entry) => entry.passed).length + (passed ? 1 : 0),
+              hasPerfectScore: score === 100 || priorAttempts.some((entry) => entry.score === 100),
+              streakCurrent: streakResult.streakCurrent,
+              completedCourses: totalPublishedLessons > 0 && completedLessonIds.size >= totalPublishedLessons ? 1 : 0,
+              chessSolved: passed && String(quiz.lesson || "").startsWith("64c2c100"),
+              languagesLearned: 0,
+              sparksEarnedTotal,
+            },
+          });
+        } catch (badgeError) {
+          console.error("Quiz badge unlock failed:", badgeError);
+        }
+      }
+      return res.status(201).json({
+        attempt,
+        livesRemaining,
+        mistakesCount,
+        sparksAwarded: grossReward,
+        rewardDelta,
+        sparksBalance,
+        sparksEarnedTotal,
+        streakCurrent: streakResult.streakCurrent,
+        streakBest: streakResult.streakBest,
+        streakFreezeConsumed: streakResult.streakFreezeConsumed === true,
+        newlyUnlockedBadges,
+      });
     } catch (error) {
       await stopHeartbeat();
       try {
@@ -769,6 +887,116 @@ export async function submitQuiz(req, res, next) {
       return next(error);
     } finally { await stopHeartbeat(); }
   } catch (error) { return next(error); }
+}
+
+function safeHintText(question) {
+  // Deliberately generic: hints must never leak the correct answer or key.
+  if (question.type === "boolean") {
+    return "Rost/yolg‘on savol: gapdagi holatga diqqat bilan qarang va har bir so‘zni tekshiring.";
+  }
+  if (question.type === "multiple") {
+    return "Bir nechta to‘g‘ri javob bor: har bir variantni alohida baholang.";
+  }
+  return "Bitta to‘g‘ri javobni tanlang: savol kalit so‘zlarini qayta o‘qing.";
+}
+
+// POST /api/learning/courses/:courseId/quizzes/:quizId/hint
+export async function requestQuizHint(req, res, next) {
+  try {
+    const access = await enrolledCourse(req, req.params.courseId);
+    if (!access) return res.status(403).json({ message: "Kurs mazmuniga kirish huquqi yo‘q." });
+    const quiz = await Quiz.findOne({ _id: req.params.quizId, course: req.params.courseId, status: "published" });
+    if (!quiz || !quizHasPublishedLesson(access.course, quiz)) {
+      return res.status(404).json({ message: "Quiz topilmadi." });
+    }
+    const questionId = req.body?.questionId;
+    if (typeof questionId !== "string" || !questionId) {
+      return res.status(400).json({ message: "questionId majburiy." });
+    }
+    const question = (quiz.questions || []).find(
+      (entry) => String(entry._id) === questionId,
+    );
+    if (!question) {
+      return res.status(404).json({ message: "Savol topilmadi.", code: "QUESTION_NOT_FOUND" });
+    }
+    const hint = safeHintText(question);
+
+    const attempt = await QuizAttempt.findOne({
+      quiz: quiz._id,
+      student: req.user.id,
+      status: "active",
+    });
+    if (!attempt) {
+      return res.status(409).json({ message: "Avval quizni boshlang.", code: "NO_ACTIVE_ATTEMPT" });
+    }
+
+    const alreadyUsed = (attempt.hintsUsedQuestionIds || []).map(String).includes(questionId);
+    if (alreadyUsed) {
+      const currentUser = await User.findById(req.user.id);
+      return res.json({
+        hint,
+        alreadyUsed: true,
+        hintTokens: Number(currentUser?.perks?.hintTokens) || 0,
+      });
+    }
+
+    // Claim this question's hint slot first so concurrent duplicate
+    // requests for the same question can never double-charge.
+    const claimed = await QuizAttempt.findOneAndUpdate(
+      {
+        _id: attempt._id,
+        status: "active",
+        hintsUsedQuestionIds: { $ne: questionId },
+      },
+      { $push: { hintsUsedQuestionIds: questionId } },
+      { new: true },
+    );
+    if (!claimed) {
+      const currentUser = await User.findById(req.user.id);
+      return res.json({
+        hint,
+        alreadyUsed: true,
+        hintTokens: Number(currentUser?.perks?.hintTokens) || 0,
+      });
+    }
+
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: req.user.id, "perks.hintTokens": { $gte: 1 } },
+      { $inc: { "perks.hintTokens": -1 } },
+      { new: true },
+    );
+    if (!updatedUser) {
+      // No tokens: release the claim so the student can retry after earning.
+      await QuizAttempt.findOneAndUpdate(
+        { _id: attempt._id, status: "active" },
+        { $pull: { hintsUsedQuestionIds: questionId } },
+        { new: true },
+      );
+      return res.status(400).json({ message: "Yordam tokeni yetarli emas.", code: "INSUFFICIENT_HINT_TOKENS" });
+    }
+
+    try {
+      await SparkTransaction.create({
+        user: req.user.id,
+        type: "hint_used",
+        amount: 0,
+        balanceAfter: Number(updatedUser.sparksBalance) || 0,
+        sourceType: "quiz_hint",
+        sourceId: String(quiz._id),
+        metadata: { questionId, attemptId: String(attempt._id) },
+      });
+    } catch (ledgerError) {
+      console.error("Quiz hint ledger write failed:", ledgerError);
+    }
+
+    return res.json({
+      hint,
+      alreadyUsed: false,
+      hintTokens: Number(updatedUser.perks?.hintTokens) || 0,
+    });
+  } catch (error) {
+    return next(error);
+  }
 }
 
 export async function quizAnalytics(req, res, next) {

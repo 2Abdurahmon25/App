@@ -18,6 +18,9 @@ import enrollmentRoutes from "./routes/enrollmentRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import learningRoutes from "./routes/learningRoutes.js";
+import rewardsRoutes from "./routes/rewardsRoutes.js";
+import storeRoutes from "./routes/storeRoutes.js";
+import leaderboardRoutes from "./routes/leaderboardRoutes.js";
 import Course from "./models/Course.js";
 import Enrollment from "./models/Enrollment.js";
 import User from "./models/User.js";
@@ -75,6 +78,10 @@ app.use("/api/enrollments", writeLimiter, enrollmentRoutes);
 app.use("/api/teacher", writeLimiter, teacherRoutes);
 app.use("/api/admin", writeLimiter, adminRoutes);
 app.use("/api/learning", writeLimiter, learningRoutes);
+app.use("/api/rewards", writeLimiter, rewardsRoutes);
+app.use("/api/store", writeLimiter, storeRoutes);
+app.use("/api/shop", writeLimiter, storeRoutes);
+app.use("/api/leaderboard", writeLimiter, leaderboardRoutes);
 app.use(
   "/course-covers",
   express.static(courseCoverDirectory, {
@@ -90,7 +97,7 @@ app.use(
 );
 
 app.get("/", (req, res) => {
-  res.json({ status: "ok", service: "eduflow-api" });
+  res.json({ status: "ok", service: "academia-api" });
 });
 
 app.get("/api/stats", async (req, res, next) => {

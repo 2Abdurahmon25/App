@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from "react-router-dom";
 import useAuth from "../context/useAuth.js";
+import { appendNextParam } from "../utils/redirect.js";
 
 export default function RequireAuth({ children, roles }) {
   const { user, isLoading } = useAuth();
@@ -14,7 +15,13 @@ export default function RequireAuth({ children, roles }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return (
+      <Navigate
+        to={appendNextParam("/login", `${location.pathname}${location.search}${location.hash}`)}
+        replace
+        state={{ from: location }}
+      />
+    );
   }
 
   if (roles && !roles.includes(user.role)) {

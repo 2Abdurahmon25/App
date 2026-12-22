@@ -27,7 +27,18 @@ import {
   revokeAllUserSessions,
   revokeSessionFamily,
 } from "../services/tokenService.js";
-import { parseProfileUpdate, sanitizeProfile } from "../services/profileSanitizers.js";
+import { parseDailyGoalUpdate, parseProfileUpdate, parseRegionUpdate, sanitizeProfile } from "../services/profileSanitizers.js";
+import {
+  ACCENT_THEME_IDS,
+  BACKGROUND_IDS,
+  CERTIFICATE_THEME_IDS,
+  DEFAULT_ACCENT_THEME,
+  DEFAULT_BACKGROUND,
+  DEFAULT_CERTIFICATE_THEME,
+  DEFAULT_FRAME,
+  FRAME_IDS,
+  PRACTICE_PACK_IDS,
+} from "../config/rewardsCatalog.js";
 
 const saltRounds = 12;
 const minimumPasswordLength = 8;
@@ -92,11 +103,42 @@ function tokenHasValidFormat(token) {
 }
 
 function getPublicUser(user) {
+  const rawProfile = user?.profile && typeof user.profile === "object" ? user.profile : {};
+  const allCosmeticIds = [...FRAME_IDS, ...BACKGROUND_IDS, ...ACCENT_THEME_IDS, ...CERTIFICATE_THEME_IDS];
+  const ownedCosmetics = Array.isArray(rawProfile.ownedCosmetics)
+    ? rawProfile.ownedCosmetics.filter((item) => allCosmeticIds.includes(item))
+    : [];
+  const perks = user?.perks && typeof user.perks === "object" ? user.perks : {};
   return {
     id: user.id || String(user._id),
     name: user.name,
     email: user.email,
     role: user.role === "instructor" ? "teacher" : user.role,
+    region: typeof user.region === "string" ? user.region : "",
+    sparksBalance: Number(user.sparksBalance) || 0,
+    sparksEarnedTotal: Number(user.sparksEarnedTotal) || 0,
+    streakCurrent: Number(user.streakCurrent) || 0,
+    streakBest: Number(user.streakBest) || 0,
+    dailyGoalLessons: Number(user.dailyGoalLessons) || 1,
+    hintTokens: Number(perks.hintTokens) || 0,
+    streakFreezes: Number(perks.streakFreezes) || 0,
+    unlockedPracticePacks: Array.isArray(perks.unlockedPracticePacks)
+      ? perks.unlockedPracticePacks.filter((id) => PRACTICE_PACK_IDS.includes(id))
+      : [],
+    unlockedBadges: Array.isArray(user.unlockedBadges) ? user.unlockedBadges : [],
+    equippedFrame: [DEFAULT_FRAME, ...FRAME_IDS].includes(rawProfile.equippedFrame)
+      ? rawProfile.equippedFrame
+      : DEFAULT_FRAME,
+    equippedBackground: [DEFAULT_BACKGROUND, ...BACKGROUND_IDS].includes(rawProfile.equippedBackground)
+      ? rawProfile.equippedBackground
+      : DEFAULT_BACKGROUND,
+    equippedAccentTheme: ACCENT_THEME_IDS.includes(rawProfile.equippedAccentTheme)
+      ? rawProfile.equippedAccentTheme
+      : DEFAULT_ACCENT_THEME,
+    equippedCertificateTheme: CERTIFICATE_THEME_IDS.includes(rawProfile.equippedCertificateTheme)
+      ? rawProfile.equippedCertificateTheme
+      : DEFAULT_CERTIFICATE_THEME,
+    ownedCosmetics: [...new Set(ownedCosmetics)],
     profile: sanitizeProfile(user.profile),
   };
 }
@@ -128,7 +170,7 @@ function verificationEmailText(name, token, reason) {
       : "Agar bu xatni siz so‘ramagan bo‘lsangiz, uni e’tiborsiz qoldiring.";
 
   return {
-    subject: "EduFlow hisobingizni tasdiqlang",
+    subject: "Academia hisobingizni tasdiqlang",
     text: `Assalomu alaykum, ${name}!\n\nElektron pochta manzilingizni ushbu havola orqali tasdiqlang:\n${verificationUrl.href}\n\nHavola ${expiresInHours} soat ichida eskiradi. ${requestText}`,
   };
 }
@@ -819,8 +861,24 @@ export function me(req, res) {
 
 // PATCH /api/auth/profile
 export async function updateProfile(req, res, next) {
-  const { name, profile } = req.body || {};
+  const { name, profile, region, dailyGoalLessons } = req.body || {};
   const setFields = {};
+
+  if (dailyGoalLessons !== undefined) {
+    const parsedGoal = parseDailyGoalUpdate(dailyGoalLessons);
+    if (parsedGoal.error) {
+      return res.status(400).json({ message: parsedGoal.error });
+    }
+    setFields.dailyGoalLessons = parsedGoal.dailyGoalLessons;
+  }
+
+  if (region !== undefined) {
+    const parsedRegion = parseRegionUpdate(region);
+    if (parsedRegion.error) {
+      return res.status(400).json({ message: parsedRegion.error });
+    }
+    setFields.region = parsedRegion.region;
+  }
 
   if (name !== undefined) {
     if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
@@ -858,7 +916,7 @@ export async function updateProfile(req, res, next) {
     }
 
     const updatedUser = await User.findById(req.user.id)
-      .select("name email role profile");
+      .select("name email role region sparksBalance sparksEarnedTotal streakCurrent streakBest dailyGoalLessons perks unlockedBadges profile");
     if (!updatedUser) {
       return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
     }
@@ -966,7 +1024,7 @@ export async function forgotPassword(req, res, next) {
           getPasswordResetTokenLifetimeMs() / (60 * 1000);
         const sent = await sendAccountEmail({
           to: user.email,
-          subject: "EduFlow parolni tiklash kodi",
+          subject: "Academia parolni tiklash kodi",
           text: `Assalomu alaykum, ${user.name}!\n\nParolni tiklash kodi: ${code}\n\nKod ${expiresInMinutes} daqiqa ichida eskiradi. Agar tiklash so‘rovini siz yubormagan bo‘lsangiz, ushbu xatni e’tiborsiz qoldiring.`,
         });
 

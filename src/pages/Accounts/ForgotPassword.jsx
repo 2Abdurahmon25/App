@@ -42,7 +42,7 @@ export default function ForgotPassword() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-title">
         <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="forgot-title">{t("auth.forgotTitle")}</h1>
         <p className="auth-description">

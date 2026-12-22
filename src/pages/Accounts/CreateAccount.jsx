@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import usePreferences from "../../context/usePreferences.js";
+import { appendNextParam, getNextRedirect, getSafeRedirect } from "../../utils/redirect.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,6 +12,10 @@ export default function Signup() {
   const { register } = useAuth();
   const { t } = usePreferences();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const preservedNext =
+    getNextRedirect(searchParams, "") || getSafeRedirect(location.state?.next, "");
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -95,12 +100,14 @@ export default function Signup() {
       });
       sessionStorage.setItem("verificationEmail", email);
       sessionStorage.setItem("verificationRole", "student");
-      navigate("/verify-email", {
+      if (preservedNext) sessionStorage.setItem("redirectNext", preservedNext);
+      navigate(appendNextParam("/verify-email", preservedNext), {
         replace: true,
         state: {
           emailSent: result?.emailSent,
           email,
           role: "student",
+          next: preservedNext || undefined,
         },
       });
     } catch (requestError) {
@@ -117,7 +124,7 @@ export default function Signup() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="signup-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="signup-title">{t("auth.createAccount")}</h1>
         <p className="auth-description">
@@ -205,12 +212,12 @@ export default function Signup() {
 
         <p className="auth-footer">
           {t("auth.hasAccount")}{" "}
-          <Link className="auth-link" to="/login">
+          <Link className="auth-link" to={appendNextParam("/login", preservedNext)}>
             {t("auth.signIn")}
           </Link>
         </p>
         <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account">
+          <Link className="auth-link" to="/skip-account" state={preservedNext ? { next: preservedNext } : undefined}>
             {t("auth.testAccountLink")}
           </Link>
         </p>

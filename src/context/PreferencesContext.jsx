@@ -7,6 +7,7 @@ import PreferencesContext from "./preferencesContext.js";
 import { PROFILE_LANGUAGES, PROFILE_THEMES } from "../utils/profile.js";
 
 const languages = ["uz", "ru", "en"];
+const ACCENT_THEMES = ["forest", "dark_emerald", "midnight_indigo", "warm_paper", "ocean_slate", "amber_studio"];
 
 const messages = {
   uz: uzMessages,
@@ -56,7 +57,26 @@ export function PreferencesProvider({ children }) {
     window.localStorage.setItem("edu-language", language);
   }, [language]);
 
-  const t = useCallback((key) => messages[language][key] || messages.uz[key] || key, [language]);
+  // Equipped accent theme from the account wins on load; guests keep their
+  // last stored accent. Independent of the light/dark theme persistence.
+  const accentTheme = ACCENT_THEMES.includes(user?.equippedAccentTheme)
+    ? user.equippedAccentTheme
+    : readStoredValue("edu-accent", ACCENT_THEMES, "forest");
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = accentTheme;
+    window.localStorage.setItem("edu-accent", accentTheme);
+  }, [accentTheme]);
+
+  const t = useCallback((key, params) => {
+    let text = messages[language][key] || messages.uz[key] || key;
+    if (params) {
+      for (const [name, value] of Object.entries(params)) {
+        text = text.replaceAll(`{${name}}`, String(value ?? ""));
+      }
+    }
+    return text;
+  }, [language]);
   const value = useMemo(() => ({
     theme,
     setTheme,

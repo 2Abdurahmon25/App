@@ -55,7 +55,7 @@ export default function ResetPassword() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="reset-title">
         <Link className="auth-brand" to="/" aria-label={t("sidebar.home")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="reset-title">{t("auth.resetTitle")}</h1>
         <p className="auth-description">

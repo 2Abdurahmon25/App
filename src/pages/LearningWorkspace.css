@@ -332,6 +332,78 @@
   margin-top: 18px;
 }
 
+.quiz-lives-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quiz-lives {
+  color: var(--border-strong);
+  font-size: 17px;
+  letter-spacing: 2px;
+}
+
+.quiz-lives .is-filled {
+  color: #c93a4b;
+}
+
+.quiz-diamonds-hint {
+  color: var(--rating-ink);
+  font-weight: 700;
+}
+
+.quiz-reward-card {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--status-warn-border);
+  border-radius: var(--radius-md);
+  background: var(--status-warn-surface);
+}
+
+.quiz-reward-card h3 {
+  margin: 0 0 10px;
+  color: var(--ink-primary);
+  font-size: 15px;
+}
+
+.quiz-reward-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.quiz-reward-delta {
+  color: var(--status-success-ink);
+}
+
+.quiz-reward-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 12px;
+}
+
+.quiz-reward-links a {
+  color: var(--accent-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.quiz-reward-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .quiz-attempt-history {
   margin-top: 24px;
   padding: 20px;

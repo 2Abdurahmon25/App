@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Button from "../../components/Button";
 import useAuth from "../../context/useAuth.js";
 import usePreferences from "../../context/usePreferences.js";
+import { appendNextParam, getNextRedirect, getSafeRedirect } from "../../utils/redirect.js";
 import "./AuthPages.css";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +13,12 @@ export default function Login() {
   const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const stateFromPath = location.state?.from
+    ? `${location.state.from.pathname || ""}${location.state.from.search || ""}${location.state.from.hash || ""}`
+    : "";
+  const preservedNext = getNextRedirect(searchParams, "") || getSafeRedirect(stateFromPath, "");
+  const redirectTarget = preservedNext || "/dashboard";
   const [email, setEmail] = useState(() => location.state?.email || "");
   const [password, setPassword] = useState("");
   const signupRole =
@@ -44,13 +51,7 @@ export default function Login() {
         password,
         rememberMe,
       });
-      const returnTo = location.state?.from?.pathname;
-      const search = location.state?.from?.search || "";
-      const hash = location.state?.from?.hash || "";
-      navigate(
-        returnTo?.startsWith("/") ? `${returnTo}${search}${hash}` : "/dashboard",
-        { replace: true },
-      );
+      navigate(redirectTarget, { replace: true });
     } catch (requestError) {
       setError(requestError.message || t("auth.loginFailed"));
       const emailNeedsVerification = requestError.code === "EMAIL_NOT_VERIFIED";
@@ -67,7 +68,7 @@ export default function Login() {
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
         <Link className="auth-brand" to="/" aria-label={t("auth.homeLabel")}>
-          EduFlow<span className="auth-brand-dot" aria-hidden="true">.</span>
+          Academia<span className="auth-brand-dot" aria-hidden="true">.</span>
         </Link>
         <h1 id="login-title">{t("auth.welcome")}</h1>
         <p className="auth-description">
@@ -140,8 +141,8 @@ export default function Login() {
           {needsVerification && (
             <Link
               className="auth-link auth-verification-link"
-              to="/verify-email"
-              state={{ email: email.trim().toLowerCase(), role: signupRole }}
+              to={appendNextParam("/verify-email", preservedNext)}
+              state={{ email: email.trim().toLowerCase(), role: signupRole, next: preservedNext || undefined }}
             >
               {t("auth.verifyResendLink")}
             </Link>
@@ -159,12 +160,12 @@ export default function Login() {
 
         <p className="auth-footer">
           {t("auth.newHere")}{" "}
-          <Link className="auth-link" to="/create-account" state={{ role: signupRole || undefined }}>
+          <Link className="auth-link" to={appendNextParam("/create-account", preservedNext)} state={{ role: signupRole || undefined, next: preservedNext || undefined }}>
             {t("auth.createAccount")}
           </Link>
         </p>
         <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account" state={location.state}>
+          <Link className="auth-link" to="/skip-account" state={preservedNext ? { ...location.state, next: preservedNext } : location.state}>
             {t("auth.testAccountLink")}
           </Link>
         </p>

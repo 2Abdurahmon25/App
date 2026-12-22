@@ -57,7 +57,7 @@ function extractCloudinaryPublicId(urlValue, cloudName) {
       .slice(prefix.length)
       .replace(/^v\d+\//, "");
     const publicId = remainder.replace(/\.[a-z0-9]+$/i, "");
-    return publicId.startsWith("eduflow/course-covers/") ? publicId : null;
+    return publicId.startsWith("academia/course-covers/") ? publicId : null;
   } catch {
     return null;
   }
@@ -107,7 +107,7 @@ function getImageExtension(file) {
 
 async function uploadToCloudinary(file, extension, cloudinary) {
   const timestamp = Math.floor(Date.now() / 1000);
-  const publicId = `eduflow/course-covers/${randomUUID()}`;
+  const publicId = `academia/course-covers/${randomUUID()}`;
   const signature = signCloudinaryParams(
     { public_id: publicId, timestamp },
     cloudinary.apiSecret,

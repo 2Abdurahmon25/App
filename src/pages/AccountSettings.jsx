@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
+import AvatarBadge from "../components/AvatarBadge.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import {
@@ -8,7 +10,6 @@ import {
   MAX_BIO_LENGTH,
   PROFILE_LANGUAGES,
   PROFILE_THEMES,
-  getAvatarStyle,
   getInitials,
   getProfile,
 } from "../utils/profile.js";
@@ -23,6 +24,8 @@ export default function AccountSettings() {
   const [avatarColor, setAvatarColor] = useState(savedProfile.avatarColor);
   const [avatarIcon, setAvatarIcon] = useState(savedProfile.avatarIcon);
   const [bio, setBio] = useState(savedProfile.bio);
+  const [region, setRegion] = useState(user?.region || "");
+  const [dailyGoalLessons, setDailyGoalLessons] = useState(user?.dailyGoalLessons || 1);
   const [formTheme, setFormTheme] = useState(null);
   const [formLanguage, setFormLanguage] = useState(null);
   const [profileMessage, setProfileMessage] = useState("");
@@ -36,7 +39,6 @@ export default function AccountSettings() {
 
   const selectedTheme = formTheme ?? theme;
   const selectedLanguage = formLanguage ?? language;
-  const previewStyle = getAvatarStyle(avatarColor);
   const previewDisplayName = name.trim() || user?.name || t("dashboard.accountOwner");
   const hydratedUserIdRef = useRef(null);
 
@@ -51,6 +53,8 @@ export default function AccountSettings() {
     setAvatarColor(nextProfile.avatarColor);
     setAvatarIcon(nextProfile.avatarIcon);
     setBio(nextProfile.bio);
+    setRegion(user.region || "");
+    setDailyGoalLessons(user.dailyGoalLessons || 1);
   }, [user]);
 
   async function handleProfileSubmit(event) {
@@ -61,6 +65,8 @@ export default function AccountSettings() {
     try {
       const updatedUser = await updateProfile({
         name,
+        region: region.trim(),
+        dailyGoalLessons: Number(dailyGoalLessons),
         profile: {
           avatarColor,
           avatarIcon,
@@ -74,6 +80,8 @@ export default function AccountSettings() {
       setAvatarColor(nextProfile.avatarColor);
       setAvatarIcon(nextProfile.avatarIcon);
       setBio(nextProfile.bio);
+      setRegion(updatedUser.region || "");
+      setDailyGoalLessons(updatedUser.dailyGoalLessons || 1);
       setFormTheme(null);
       setFormLanguage(null);
       setTheme(nextProfile.theme);
@@ -117,13 +125,13 @@ export default function AccountSettings() {
           <h2>{t("settings.customize")}</h2>
           <p>{user?.email}</p>
           <div className="profile-preview-card">
-            <span
-              className="profile-preview-avatar"
-              style={previewStyle}
-              aria-hidden="true"
-            >
-              {avatarIcon || getInitials(previewDisplayName)}
-            </span>
+            <AvatarBadge
+              user={user}
+              name={previewDisplayName}
+              avatarColor={avatarColor}
+              avatarIcon={avatarIcon}
+              size="lg"
+            />
             <div className="profile-preview-copy">
               <span className="profile-preview-eyebrow">{t("settings.avatarPreview")}</span>
               <strong>{previewDisplayName}</strong>
@@ -155,6 +163,36 @@ export default function AccountSettings() {
               />
               <span className="profile-field-hint">{bio.length}/{MAX_BIO_LENGTH}</span>
             </label>
+
+            <label>
+              {t("settings.region")}
+              <input
+                type="text"
+                value={region}
+                onChange={(event) => setRegion(event.target.value)}
+                maxLength={60}
+                placeholder={t("settings.regionPlaceholder")}
+                autoComplete="address-level1"
+              />
+              <span className="profile-field-hint">{t("settings.regionHint")}</span>
+            </label>
+
+            <label>
+              {t("settings.dailyGoal")}
+              <input
+                type="number"
+                min="1"
+                max="10"
+                step="1"
+                value={dailyGoalLessons}
+                onChange={(event) => setDailyGoalLessons(event.target.value)}
+              />
+              <span className="profile-field-hint">{t("settings.dailyGoalHint")}</span>
+            </label>
+
+            <Link className="btn btn-secondary profile-shop-link" to="/rewards">
+              ◆ {t("settings.openShop")}
+            </Link>
 
             <fieldset className="profile-option-group">
               <legend>{t("settings.avatarColor")}</legend>

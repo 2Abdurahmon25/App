@@ -278,6 +278,11 @@ export default function CourseDetail() {
     [course, t],
   );
   const lessonCount = course ? getCourseLessonCount(course) : null;
+  const flattenedLessons = modules
+    .flatMap((module) => module.lessons || [])
+    .filter((lesson) => (typeof lesson === "string" ? lesson.trim() : lesson?.title));
+  const previewLessons = flattenedLessons.slice(0, 3);
+  const remainingLessonCount = Math.max(0, flattenedLessons.length - previewLessons.length);
   const allCourseLessonIds = new Set(
     modules.flatMap((module) => module.lessons)
       .filter((lesson) => typeof lesson === "object" && lesson?._id)
@@ -494,18 +499,24 @@ export default function CourseDetail() {
         {currentResult.status === "ready" && (
           <>
             <section className="course-detail-hero">
-              <img src={getCourseCoverImage(course)} alt="" />
-              <div className="course-detail-hero-shade" />
               <div className="course-detail-hero-content">
-                <div className="course-detail-badges">
-                  <span className="course-detail-category">
+                <nav className="course-detail-breadcrumb" aria-label={t("courseDetail.breadcrumbLabel")}>
+                  <Link to="/courses">{t("nav.courses")}</Link>
+                  <span aria-hidden="true">/</span>
+                  <span aria-current="page">
                     {getLocalizedCourseCategory(course, t)}
                   </span>
+                </nav>
+                <div className="course-detail-badges">
+                  <span className="course-free-badge">{t("courseDetail.freeLabel")}</span>
                   {getCourseDifficulty(course, t) && (
                     <span className="course-detail-level">
                       {getCourseDifficulty(course, t)}
                     </span>
                   )}
+                  <span className="course-sparks-chip">
+                    <span aria-hidden="true">◆</span> {t("courseDetail.sparksPerTest")}
+                  </span>
                 </div>
                 <h1>{course.title}</h1>
                 {courseFacts.length > 0 && (
@@ -514,6 +525,11 @@ export default function CourseDetail() {
                   </div>
                 )}
               </div>
+              <img
+                className="course-detail-hero-image"
+                src={getCourseCoverImage(course)}
+                alt=""
+              />
             </section>
 
             <div className="course-detail-layout">
@@ -727,6 +743,45 @@ export default function CourseDetail() {
                   <h2>{t("courseDetail.startCourse")}</h2>
                   <p className="course-enrollment-note">{t("courseDetail.enrollmentNote")}</p>
 
+                  {previewLessons.length > 0 && (
+                    <div className="course-first-lessons">
+                      <h3>{t("courseDetail.firstLessons")}</h3>
+                      <ol>
+                        {previewLessons.map((lesson, index) => {
+                          const title = typeof lesson === "string" ? lesson : lesson?.title;
+                          const lessonId = typeof lesson === "object" && lesson?._id
+                            ? String(lesson._id)
+                            : "";
+                          const isFreePreview = course.status === "published"
+                            && lesson?.status === "published"
+                            && lesson?.isFreePreview === true;
+                          const canOpen = Boolean(lessonId)
+                            && (currentEnrollment.enrolled || isFreePreview);
+                          return (
+                            <li key={`${title}-${index}`}>
+                              <span className="course-first-lesson-number" aria-hidden="true">
+                                {index + 1}
+                              </span>
+                              {canOpen ? (
+                                <Link to={`/courses/${courseId}/lessons/${lessonId}`}>{title}</Link>
+                              ) : (
+                                <span>{title}</span>
+                              )}
+                              {isFreePreview && (
+                                <span className="course-preview-badge">
+                                  {t("courseDetail.freePreview")}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      {remainingLessonCount > 0 && (
+                        <p>{t("courseDetail.moreLessons", { count: remainingLessonCount })}</p>
+                      )}
+                    </div>
+                  )}
+
                   {isAuthLoading && (
                     <p className="course-enrollment-status" role="status">
                       {t("courseDetail.checkingAccount")}
@@ -820,7 +875,7 @@ export default function CourseDetail() {
                             onClick={handleEnroll}
                             disabled={isEnrolling}
                           >
-                            {isEnrolling ? t("courseDetail.enrolling") : t("courseDetail.enroll")}
+                            {isEnrolling ? t("courseDetail.enrolling") : t("courseDetail.startLearning")}
                           </Button>
                         </div>
                       )}

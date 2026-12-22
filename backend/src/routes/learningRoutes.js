@@ -12,7 +12,7 @@ import {
   listStudentQuizzes, listTeacherQuizzes, quizAnalytics, removeDiscussion,
   saveAnnouncement, saveNote, saveQuiz, submitQuiz, toggleBookmark, deleteQuiz,
   listManagedAnnouncements, startQuiz, saveCourseReview, deleteMyCourseReview,
-  updateLesson,
+  updateLesson, requestQuizHint,
 } from "../controllers/learningController.js";
 
 const router = Router();
@@ -52,6 +52,7 @@ router.get("/courses/:courseId/quizzes", courseIdParam, authorizeRoles("student"
 router.get("/courses/:courseId/quizzes/:quizId", quizIdParam, authorizeRoles("student"), asyncHandler(getStudentQuiz));
 router.post("/courses/:courseId/quizzes/:quizId/start", quizIdParam, authorizeRoles("student"), asyncHandler(startQuiz));
 router.post("/courses/:courseId/quizzes/:quizId/attempts", quizIdParam, authorizeRoles("student"), quizSubmitLimiter, asyncHandler(submitQuiz));
+router.post("/courses/:courseId/quizzes/:quizId/hint", quizIdParam, authorizeRoles("student"), quizSubmitLimiter, asyncHandler(requestQuizHint));
 router.get("/courses/:courseId/quiz-analytics", courseIdParam, authorizeRoles("teacher","admin"), asyncHandler(quizAnalytics));
 
 router.get("/courses/:courseId/announcements", courseIdParam, authorizeRoles("student"), asyncHandler(listAnnouncements));

@@ -37,7 +37,7 @@ export default function CourseCard({ course, enrolled = false }) {
       <Link
         className="course-card-image-link"
         to={`/courses/${encodeURIComponent(courseId)}`}
-        aria-label={`${course.title} kursi haqida`}
+        aria-label={t("course.aboutThisCourse", { title: course.title })}
       >
         <img
           className="course-card-image"
@@ -71,7 +71,7 @@ export default function CourseCard({ course, enrolled = false }) {
         </div>
 
         <div className="course-card-footer">
-          <div className="course-card-meta" aria-label="Kurs ma’lumotlari">
+          <div className="course-card-meta" aria-label={t("course.metaLabel")}>
             {metadata.length > 0
               ? metadata.map((item) => <span key={item}>{item}</span>)
               : <span>{t("course.detailsMissing")}</span>}

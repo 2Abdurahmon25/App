@@ -1,4 +1,4 @@
-# EduFlow System Architecture
+# Academia System Architecture
 
 ```mermaid
 flowchart LR

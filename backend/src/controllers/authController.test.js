@@ -680,9 +680,9 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     process.env.JWT_ACCESS_SECRET,
     {
       algorithm: "HS256",
-      audience: "eduflow-web",
+      audience: "academia-web",
       expiresIn: -1,
-      issuer: "eduflow-api",
+      issuer: "academia-api",
       subject: users[0]._id,
     },
   );

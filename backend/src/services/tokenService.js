@@ -6,8 +6,8 @@ import {
   getRefreshTokenLifetimeMs,
 } from "../config/auth.js";
 
-export const REFRESH_COOKIE_NAME = "eduflow_refresh";
-export const CSRF_COOKIE_NAME = "eduflow_csrf";
+export const REFRESH_COOKIE_NAME = "academia_refresh";
+export const CSRF_COOKIE_NAME = "academia_csrf";
 const SHORT_SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 export function hashToken(token) {

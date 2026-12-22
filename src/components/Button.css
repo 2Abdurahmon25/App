@@ -45,13 +45,13 @@
 
 .btn-primary:hover:not(:disabled) {
   background-color: var(--accent-primary-hover);
-  transform: translateY(-2px) scale(1.03);
-  box-shadow: 0 5px 12px rgba(36, 92, 69, 0.25), 0 8px 20px rgba(36, 92, 69, 0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(36, 92, 69, 0.22), 0 6px 16px rgba(36, 92, 69, 0.12);
 }
 
 .btn-primary:active:not(:disabled) {
   background-color: var(--accent-primary-active);
-  transform: translateY(0) scale(0.97);
+  transform: translateY(0) scale(0.98);
   box-shadow: 0 2px 5px rgba(36, 92, 69, 0.15);
 }
 
@@ -65,11 +65,11 @@
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--border-strong);
   background-color: var(--bg-sunken);
-  transform: translateY(-2px) scale(1.03);
+  transform: translateY(-1px);
 }
 
 .btn-secondary:active:not(:disabled) {
-  transform: translateY(0) scale(0.97);
+  transform: translateY(0) scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

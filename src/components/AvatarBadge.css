@@ -1,0 +1,128 @@
+.avatar-badge {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  padding: 3px;
+  line-height: 1;
+}
+
+.avatar-badge--sm {
+  width: 34px;
+  height: 34px;
+}
+
+.avatar-badge--md {
+  width: 44px;
+  height: 44px;
+}
+
+.avatar-badge--lg {
+  width: 72px;
+  height: 72px;
+  padding: 5px;
+}
+
+.avatar-badge--xl {
+  width: 120px;
+  height: 120px;
+  padding: 8px;
+}
+
+.avatar-badge-frame {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.avatar-badge--sm .avatar-badge-frame {
+  font-size: 12px;
+}
+
+.avatar-badge--md .avatar-badge-frame {
+  font-size: 15px;
+}
+
+.avatar-badge--lg .avatar-badge-frame {
+  font-size: 26px;
+}
+
+.avatar-badge--xl .avatar-badge-frame {
+  font-size: 44px;
+}
+
+.avatar-badge-frame--bronze {
+  border-color: #b07a3f;
+}
+
+.avatar-badge-frame--silver {
+  border-color: #9aa5b1;
+}
+
+.avatar-badge-frame--gold {
+  border-color: #d9a521;
+  box-shadow: 0 0 0 2px rgba(217, 165, 33, 0.28);
+}
+
+.avatar-badge-frame--emerald {
+  border-color: #1f8a5f;
+  box-shadow: 0 0 0 2px rgba(31, 138, 95, 0.25);
+}
+
+.avatar-badge-frame--aurora {
+  border-color: #8b7fd4;
+  box-shadow: 0 0 0 2px rgba(139, 127, 212, 0.32), 0 0 10px rgba(122, 95, 168, 0.4);
+}
+
+.avatar-badge-frame--obsidian {
+  border-color: #2b2f2c;
+  box-shadow: 0 0 0 2px rgba(43, 47, 44, 0.3);
+}
+
+:root[data-theme="dark"] .avatar-badge-frame--obsidian {
+  border-color: #9aa5a0;
+}
+
+.avatar-badge-bg-default {
+  background: var(--bg-sunken);
+}
+
+.avatar-badge-bg-paper {
+  background: #f6f1e7;
+}
+
+.avatar-badge-bg-forest {
+  background: linear-gradient(145deg, #245c45, #173d2d);
+}
+
+.avatar-badge-bg-dusk {
+  background: linear-gradient(145deg, #2d2438, #57406b);
+}
+
+.avatar-badge-bg-amber {
+  background: linear-gradient(145deg, #f3c96b, #b97a1e);
+}
+
+.avatar-badge-bg-slate {
+  background: linear-gradient(145deg, #46566a, #232f3e);
+}
+
+.avatar-badge-bg-aurora {
+  background: linear-gradient(135deg, #173d2d, #2a7f8f 55%, #7a5fa8);
+}
+
+.avatar-badge-bg-ocean {
+  background: linear-gradient(145deg, #1d4e6b, #2a7f8f 60%, #3f6fb8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-badge,
+  .avatar-badge-frame {
+    transition: none;
+  }
+}

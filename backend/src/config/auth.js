@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 
-const jwtIssuer = "eduflow-api";
-const jwtAudience = "eduflow-web";
+const jwtIssuer = "academia-api";
+const jwtAudience = "academia-web";
 
 function positiveIntegerEnv(name, fallback, maximum) {
   const rawValue = process.env[name];

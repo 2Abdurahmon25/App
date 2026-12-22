@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "./Button.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
-import { getAvatarStyle, getInitials, getProfile } from "../utils/profile.js";
+import { getProfile } from "../utils/profile.js";
+import AvatarBadge from "./AvatarBadge.jsx";
 import "../pages/Dashboard.css";
 
 const teacherNavigation = [
@@ -44,8 +45,12 @@ export default function DashboardSidebar({ activeItem = "" }) {
   const [logoutError, setLogoutError] = useState("");
   const displayName = user?.name || t("dashboard.accountOwner");
   const profile = getProfile(user);
-  const avatarStyle = getAvatarStyle(profile.avatarColor);
-  const avatarContent = profile.avatarIcon || getInitials(displayName);
+  const avatarBadgeProps = {
+    user,
+    name: displayName,
+    avatarColor: profile.avatarColor,
+    avatarIcon: profile.avatarIcon,
+  };
   const activeSection = location.hash.slice(1) || "overview";
   const isManager = user?.role === "teacher" || user?.role === "admin";
   const visibleNavigation = user?.role === "admin"
@@ -91,7 +96,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
 
       <aside className={`dashboard-sidebar ${isNavOpen ? "is-open" : ""}`}>
         <Link className="dashboard-brand" to="/" aria-label={t("sidebar.home")} onClick={closeMenu}>
-          EduFlow<span>.</span>
+          Academia<span>.</span>
         </Link>
 
         <p className="dashboard-nav-label">{t("sidebar.learningSpace")}</p>
@@ -130,9 +135,7 @@ export default function DashboardSidebar({ activeItem = "" }) {
 
         <div className="dashboard-sidebar-footer">
           <div className="dashboard-profile" title={profile.bio || undefined}>
-            <span className="dashboard-avatar" style={avatarStyle} aria-hidden="true">
-              {avatarContent}
-            </span>
+            <AvatarBadge {...avatarBadgeProps} size="md" className="dashboard-avatar-badge" />
             <span className="dashboard-profile-copy">
               <strong>{displayName}</strong>
               <small>{user?.email || t("sidebar.userAccount")}</small>
@@ -198,11 +201,9 @@ export default function DashboardSidebar({ activeItem = "" }) {
           <span aria-hidden="true">☰</span>
         </button>
         <Link className="dashboard-brand" to="/" onClick={closeMenu}>
-          EduFlow<span>.</span>
+          Academia<span>.</span>
         </Link>
-        <span className="dashboard-mobile-avatar" style={avatarStyle} aria-label={displayName}>
-          {avatarContent}
-        </span>
+        <AvatarBadge {...avatarBadgeProps} size="sm" className="dashboard-mobile-avatar-badge" />
       </header>
     </>
   );

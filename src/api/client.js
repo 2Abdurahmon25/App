@@ -1,8 +1,8 @@
+import { translateMessage } from "../utils/i18n.js";
+
 const apiBaseUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
-const apiUnavailableMessage =
-  "Serverga ulanib bo‘lmadi. API serveri ishlayotganini va VITE_API_URL manzili to‘g‘ri sozlanganini tekshiring.";
-const invalidApiUrlMessage =
-  "VITE_API_URL faqat /api kabi yo‘l yoki http:// yoki https:// manzili bo‘lishi kerak.";
+const apiUnavailableMessage = () => translateMessage("api.unavailable");
+const invalidApiUrlMessage = () => translateMessage("api.invalidUrl");
 
 export class ApiError extends Error {
   constructor(message, status = 0, code) {
@@ -18,11 +18,11 @@ function getApiUrl(path) {
   try {
     url = new URL(`${apiBaseUrl}${path}`, window.location.origin);
   } catch {
-    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
+    throw new ApiError(invalidApiUrlMessage(), 0, "INVALID_API_URL");
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new ApiError(invalidApiUrlMessage, 0, "INVALID_API_URL");
+    throw new ApiError(invalidApiUrlMessage(), 0, "INVALID_API_URL");
   }
 
   return url.href;
@@ -35,7 +35,7 @@ async function readJson(response) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new ApiError("Server noto‘g‘ri javob qaytardi.", response.status);
+    throw new ApiError(translateMessage("api.invalidResponse"), response.status);
   }
 }
 
@@ -66,7 +66,7 @@ export async function sendApiRequest(
     if (signal?.aborted || error?.name === "AbortError") {
       throw error;
     }
-    throw new ApiError(apiUnavailableMessage, 0, "API_UNAVAILABLE");
+    throw new ApiError(apiUnavailableMessage(), 0, "API_UNAVAILABLE");
   }
 
   const data = await readJson(response);
@@ -77,7 +77,7 @@ export async function apiRequest(path, options) {
   const { response, data } = await sendApiRequest(path, options);
   if (!response.ok) {
     throw new ApiError(
-      data.message || "So‘rovni bajarib bo‘lmadi.",
+      data.message || translateMessage("api.requestFailed"),
       response.status,
       data.code,
     );
