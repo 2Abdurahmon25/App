@@ -19,6 +19,12 @@ export default defineConfig([
     },
   },
   {
+    files: ['telegram-bot/**/*.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
     files: ['backend/**/*.js'],
     languageOptions: {
       globals: globals.node,
