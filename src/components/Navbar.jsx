@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
@@ -25,6 +26,7 @@ function Navbar() {
   const closeButtonRef = useRef(null);
   const languageButtonRef = useRef(null);
   const languagePanelRef = useRef(null);
+  const isThemeTransitioningRef = useRef(false);
 
   const isDashboard = location.pathname === "/dashboard";
   const canManageCourses = user?.role === "teacher" || user?.role === "admin";
@@ -154,7 +156,22 @@ function Navbar() {
               aria-pressed={isDark}
               title={t(isDark ? "preferences.switchToLight" : "preferences.switchToDark")}
               onClick={(event) => {
+                if (isThemeTransitioningRef.current) return;
                 const nextTheme = isDark ? "light" : "dark";
+                const prefersReducedMotion =
+                  typeof window !== "undefined"
+                  && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+                if (
+                  prefersReducedMotion
+                  || typeof document.startViewTransition !== "function"
+                ) {
+                  document.documentElement.dataset.theme = nextTheme;
+                  window.localStorage.setItem("edu-theme", nextTheme);
+                  setTheme(nextTheme);
+                  return;
+                }
+
                 const rect = event.currentTarget.getBoundingClientRect();
                 const x = rect.left + rect.width / 2;
                 const y = rect.top + rect.height / 2;
@@ -162,11 +179,18 @@ function Navbar() {
                   Math.max(x, window.innerWidth - x),
                   Math.max(y, window.innerHeight - y),
                 );
-                if (typeof document.startViewTransition === "function") {
-                  const transition = document.startViewTransition(() => {
+
+                isThemeTransitioningRef.current = true;
+                const transition = document.startViewTransition(() => {
+                  document.documentElement.dataset.theme = nextTheme;
+                  window.localStorage.setItem("edu-theme", nextTheme);
+                  flushSync(() => {
                     setTheme(nextTheme);
                   });
-                  transition.ready.then(() => {
+                });
+
+                transition.ready
+                  .then(() => {
                     document.documentElement.animate(
                       {
                         clipPath: [
@@ -175,15 +199,20 @@ function Navbar() {
                         ],
                       },
                       {
-                        duration: 450,
-                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        duration: 800,
+                        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+                        fill: "both",
                         pseudoElement: "::view-transition-new(root)",
                       },
                     );
-                  }).catch(() => {});
-                } else {
-                  setTheme(nextTheme);
-                }
+                  })
+                  .catch(() => {});
+
+                transition.finished
+                  .catch(() => {})
+                  .finally(() => {
+                    isThemeTransitioningRef.current = false;
+                  });
               }}
             >
               <svg

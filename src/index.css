@@ -5,6 +5,20 @@
   mix-blend-mode: normal;
 }
 
+::view-transition-old(root) {
+  z-index: 1;
+}
+
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+::view-transition-group(theme-toggle) {
+  z-index: 10000;
+}
+
+::view-transition-old(theme-toggle),
+::view-transition-new(theme-toggle) {
+  animation: none;
+  mix-blend-mode: normal;
 }

@@ -101,85 +101,106 @@ function LearningStudioCard({ t }) {
 }
 
 function QuizPlayground({ t }) {
-  const [subjectId, setSubjectId] = useState("languages");
-  const [selected, setSelected] = useState(null);
-  const subject = QUIZ_SUBJECTS.find((item) => item.id === subjectId) || QUIZ_SUBJECTS[0];
-  const answered = selected !== null;
-  const isCorrect = selected === subject.answer;
+  const [answers, setAnswers] = useState({});
 
-  function chooseSubject(id) {
-    setSubjectId(id);
-    setSelected(null);
+  function selectAnswer(subjectId, index) {
+    setAnswers((prev) => ({ ...prev, [subjectId]: index }));
+  }
+
+  function resetAnswer(subjectId) {
+    setAnswers((prev) => {
+      const next = { ...prev };
+      delete next[subjectId];
+      return next;
+    });
   }
 
   return (
-    <div className="home-quiz">
-      <div className="home-quiz-subjects" role="group" aria-label={t("home.tabQuiz")}>
-        {QUIZ_SUBJECTS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`home-pill ${item.id === subjectId ? "is-active" : ""}`}
-            aria-pressed={item.id === subjectId}
-            onClick={() => chooseSubject(item.id)}
+    <div className="home-quiz-grid">
+      {QUIZ_SUBJECTS.map((subject, idx) => {
+        const selected = answers[subject.id] ?? null;
+        const answered = selected !== null;
+        const isCorrect = selected === subject.answer;
+
+        return (
+          <section
+            key={subject.id}
+            className="home-quiz-subject-card"
+            aria-labelledby={`home-quiz-title-${subject.id}`}
           >
-            {t(`home.subject.${item.id}`)}
-          </button>
-        ))}
-      </div>
+            <div className="home-quiz-subject-header">
+              <span className="home-quiz-subject-index" aria-hidden="true">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
+              <div>
+                <h3 id={`home-quiz-title-${subject.id}`} className="home-quiz-subject-title">
+                  {t(`home.subject.${subject.id}`)}
+                </h3>
+                <p className="home-quiz-subject-desc">
+                  {t(`home.quiz.${subject.id}.question`)}
+                </p>
+              </div>
+            </div>
 
-      <p className="home-quiz-question">{t(`home.quiz.${subject.id}.question`)}</p>
-
-      <div className="home-quiz-options" role="group" aria-label={t(`home.quiz.${subject.id}.question`)}>
-        {[0, 1, 2].map((index) => {
-          const stateClass = !answered
-            ? ""
-            : index === subject.answer
-              ? "is-correct"
-              : index === selected
-                ? "is-wrong"
-                : "";
-          return (
-            <button
-              key={index}
-              type="button"
-              className={`home-quiz-option ${stateClass}`}
-              aria-pressed={selected === index}
-              disabled={answered}
-              onClick={() => setSelected(index)}
+            <div
+              className="home-quiz-options"
+              role="group"
+              aria-label={t(`home.quiz.${subject.id}.question`)}
             >
-              <span>{t(`home.quiz.${subject.id}.opt${index + 1}`)}</span>
-              {answered && index === subject.answer && <span aria-hidden="true">✓</span>}
-              {answered && index === selected && index !== subject.answer && <span aria-hidden="true">×</span>}
-            </button>
-          );
-        })}
-      </div>
+              {[0, 1, 2].map((index) => {
+                const stateClass = !answered
+                  ? ""
+                  : index === subject.answer
+                    ? "is-correct"
+                    : index === selected
+                      ? "is-wrong"
+                      : "";
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    className={`home-quiz-option ${stateClass}`}
+                    aria-pressed={selected === index}
+                    disabled={answered}
+                    onClick={() => selectAnswer(subject.id, index)}
+                  >
+                    <span>{t(`home.quiz.${subject.id}.opt${index + 1}`)}</span>
+                    {answered && index === subject.answer && <span aria-hidden="true">✓</span>}
+                    {answered && index === selected && index !== subject.answer && <span aria-hidden="true">×</span>}
+                  </button>
+                );
+              })}
+            </div>
 
-      {answered && (
-        <>
-          <p
-            className={`home-quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}`}
-            role="status"
-          >
-            {t(isCorrect ? "home.quiz.correctFeedback" : "home.quiz.wrongFeedback")}
-          </p>
-          <p className="home-quiz-explanation">{t(`home.quiz.${subject.id}.explanation`)}</p>
-        </>
-      )}
+            {answered && (
+              <>
+                <p
+                  className={`home-quiz-feedback ${isCorrect ? "is-correct" : "is-wrong"}`}
+                  role="status"
+                >
+                  {t(isCorrect ? "home.quiz.correctFeedback" : "home.quiz.wrongFeedback")}
+                </p>
+                <p className="home-quiz-explanation">{t(`home.quiz.${subject.id}.explanation`)}</p>
+              </>
+            )}
 
-      <div className="home-quiz-actions">
-        <button
-          type="button"
-          className="btn btn-secondary home-quiz-reset"
-          onClick={() => setSelected(null)}
-        >
-          {t("home.quiz.reset")}
-        </button>
-        <Link className="home-quiz-link" to={`/courses?search=${encodeURIComponent(subject.search)}`}>
-          {t("home.quiz.viewCourses")} →
-        </Link>
-      </div>
+            <div className="home-quiz-actions">
+              {answered && (
+                <button
+                  type="button"
+                  className="btn btn-secondary home-quiz-reset"
+                  onClick={() => resetAnswer(subject.id)}
+                >
+                  {t("home.quiz.reset")}
+                </button>
+              )}
+              <Link className="home-quiz-link" to={`/courses?search=${encodeURIComponent(subject.search)}`}>
+                {t("home.quiz.viewCourses")} →
+              </Link>
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

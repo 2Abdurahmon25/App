@@ -493,38 +493,61 @@
   }
 }
 
+.theme-toggle-btn {
+  view-transition-name: theme-toggle;
+}
+
 .theme-morph-svg {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 
 .theme-toggle-btn.is-dark .theme-morph-svg {
-  transform: rotate(-20deg);
+  transform: rotate(-32deg) scale(1.04);
 }
 
 .theme-morph-core {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: center;
+  transform-origin: 12px 12px;
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 
 .theme-toggle-btn.is-dark .theme-morph-core {
-  transform: scale(1.45);
+  transform: scale(1.38);
 }
 
 .theme-morph-cutout {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  transform: translate(8px, -8px);
+  transform-origin: 17px 7px;
+  transform: translate(11px, -11px) scale(0.75);
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
 }
 
 .theme-toggle-btn.is-dark .theme-morph-cutout {
-  transform: translate(0, 0);
+  transform: translate(-1px, 1px) scale(1);
 }
 
 .theme-morph-rays {
-  transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: center;
+  transform-origin: 12px 12px;
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+  transition:
+    opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: opacity, transform;
 }
 
 .theme-toggle-btn.is-dark .theme-morph-rays {
   opacity: 0;
-  transform: scale(0.4);
+  transform: rotate(45deg) scale(0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-morph-svg,
+  .theme-morph-core,
+  .theme-morph-cutout,
+  .theme-morph-rays {
+    transition: none;
+  }
 }
