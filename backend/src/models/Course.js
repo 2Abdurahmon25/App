@@ -115,6 +115,7 @@ const courseSchema = new mongoose.Schema(
     difficulty: {
       type: String,
       enum: ["beginner", "intermediate", "advanced"],
+      default: "beginner",
     },
     coverImage: {
       type: String,
@@ -172,6 +173,7 @@ const courseSchema = new mongoose.Schema(
 );
 
 courseSchema.index({ status: 1, category: 1, difficulty: 1 });
+courseSchema.index({ teacher: 1, updatedAt: -1 });
 
 const Course = mongoose.model("Course", courseSchema);
 

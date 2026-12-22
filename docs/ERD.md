@@ -49,7 +49,8 @@ erDiagram
         string category
         string difficulty
         string coverImage
-        string status "Index: {status, category, difficulty}"
+        string status "Index: {status, category, difficulty}; {teacher, updatedAt}"
+        string difficulty "default: beginner"
         ObjectId teacher FK
         array curriculum "Embedded modules & lessons"
     }
@@ -125,3 +126,10 @@ erDiagram
         ObjectId lesson "Unique: {student, course, lesson}"
     }
 ```
+
+## Integrity notes
+
+- `User.init()` is awaited at startup so the unique email index is ready before requests are served.
+- `QuizAttempt` enforces one active attempt per student/quiz with a partial unique index (`{ student: 1, quiz: 1 }`, `partialFilterExpression: { status: "active" }`); startup reconciliation repairs conflicting legacy indexes.
+- `RefreshSession.expiresAt` uses a TTL index (`expireAfterSeconds: 0`).
+- Multi-document transactions (course deletion, teacher reassignment, unenrollment) require a MongoDB replica set, including a single-node replica set for local development.
