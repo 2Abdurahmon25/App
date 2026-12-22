@@ -33,7 +33,9 @@ app.use(
       directives: {
         defaultSrc: ["'self'"],
         imgSrc: ["'self'", "data:", "https:"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'"],
+        styleSrcElem: ["'self'", "https://fonts.googleapis.com"],
+        styleSrcAttr: ["'unsafe-inline'"],
         scriptSrc: ["'self'"],
       },
     },

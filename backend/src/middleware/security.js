@@ -1,4 +1,5 @@
 import rateLimit from "express-rate-limit";
+import { MongoRateLimitStore } from "../services/mongoRateLimitStore.js";
 
 function isTestEnvironment() {
   return process.env.NODE_ENV === "test";
@@ -10,6 +11,7 @@ function limiterOptions(windowMs, limit, message) {
     limit: isTestEnvironment() ? 100_000 : limit,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    store: new MongoRateLimitStore(),
     message: { message },
   };
 }

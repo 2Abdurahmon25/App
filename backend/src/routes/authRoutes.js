@@ -18,6 +18,7 @@ import authenticate from "../middleware/authenticate.js";
 import csrfProtection from "../middleware/csrf.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { getAllowedFrontendOrigins } from "../config/auth.js";
+import { MongoRateLimitStore } from "../services/mongoRateLimitStore.js";
 
 const router = Router();
 
@@ -27,6 +28,7 @@ function createLimiter(windowMs, limit, message) {
     limit: process.env.NODE_ENV === "test" ? 1000 : limit,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    store: new MongoRateLimitStore(),
     message: { message },
   });
 }

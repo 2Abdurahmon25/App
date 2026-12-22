@@ -18,6 +18,10 @@ export default async function connectDB() {
   // Wait for model indexes, including the unique email index.
   await User.init();
   await ensureQuizAttemptIndexes();
+  // Auto-expire stale shared rate-limit counters.
+  await mongoose.connection.db
+    .collection("ratelimits")
+    .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
   console.log("Connected to MongoDB successfully!");
 }

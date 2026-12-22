@@ -87,7 +87,7 @@ These are local demonstration credentials, not production credentials. The scrip
 - Refresh tokens are hash-stored in MongoDB, rotated on every refresh, and grouped into families. Expired token records are pruned while active sessions are preserved; revoked tokens remain until their original expiry so reuse can be detected. A refresh arriving within the 10-second simultaneous-request grace window reuses the active family without clearing its cookie; later reuse revokes the family. Logout revokes the family; password reset invalidates existing access tokens and refresh sessions.
 - The browser keeps the access JWT in React memory only. On reload, it exchanges the HttpOnly refresh cookie for a new access JWT. Refresh cookies use `SameSite=Lax`, `Path=/api/auth`, and `Secure` in production.
 - Authentication middleware validates the JWT signature, issuer, audience, algorithm, and expiry, then confirms its refresh-session family is still active; it loads safe user fields and attaches them to `req.user`. Role authorization supports `student`, `teacher`, and `admin`. Legacy stored `instructor` roles are presented as `teacher`.
-- Helmet, exact-origin credentialed CORS, request-size limits, validation, and endpoint rate limits are enabled. The in-memory rate limiter is for a single API instance; use a shared store when scaling horizontally.
+- Helmet, exact-origin credentialed CORS, request-size limits, validation, and endpoint rate limits are enabled. Rate-limit counters are stored in MongoDB (`ratelimits` collection with a TTL index) so limits are shared across API instances.
 
 ## Authentication API
 
@@ -384,7 +384,7 @@ Use a MongoDB replica set (including a single-node replica set for local deploym
 
 ## Known integration gaps
 
-The current repository does not include a Telegram bot integration or Swagger/OpenAPI documentation. Backend tests are mocked; a separately configured MongoDB replica-set test database and integration suite are still needed to verify real transactions, indexes, and concurrent requests.
+The current repository does not include a working Telegram bot integration (the `telegraf` dependency is unused). OpenAPI documentation is available at `/api/docs.json` and `/api/docs`. Backend tests use mocked models; a separately configured MongoDB replica-set test database and integration suite are still needed to verify real transactions, indexes, and concurrent requests.
 
 ## Architecture & Database Docs
 
@@ -401,6 +401,6 @@ When deploying the frontend (e.g., Vercel with `vercel.json` SPA fallback) and b
 
 - Set `NODE_ENV=production`
 - Set `FRONTEND_ORIGIN` to the exact frontend origin(s), comma-separated (e.g., `https://app.example.com`)
-- Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS
+- Set `COOKIE_SAME_SITE=none` so the `HttpOnly` refresh cookie is sent cross-origin over HTTPS; this also enables the double-submit `eduflow_csrf` cookie and `X-CSRF-Token` header check on `/api/auth/refresh` and `/api/auth/logout`
 - Set `PASSWORD_RESET_HMAC_SECRET` (at least 32 characters, separate from `JWT_ACCESS_SECRET`)
 - Use a MongoDB replica set (e.g., MongoDB Atlas) so multi-document transactions in course deletion, teacher reassignment, and unenrollment succeed.
