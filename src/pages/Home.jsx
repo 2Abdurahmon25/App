@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
 import { CHESS_LESSONS } from "../components/chessLogic.js";
@@ -185,8 +185,21 @@ function QuizPlayground({ t }) {
 }
 
 function CosmeticsPlayground({ t }) {
+  const navigate = useNavigate();
   const [frame, setFrame] = useState("gold");
   const [background, setBackground] = useState("forest");
+
+  const handleSelectProfile = () => {
+    try {
+      sessionStorage.setItem(
+        "academia_onboarding_profile",
+        JSON.stringify({ frame, background }),
+      );
+    } catch {
+      // Ignore storage errors in restricted environments.
+    }
+    navigate("/create-account");
+  };
 
   return (
     <div className="home-cosmetics">
@@ -235,7 +248,64 @@ function CosmeticsPlayground({ t }) {
             ))}
           </div>
         </fieldset>
+        <button
+          type="button"
+          className="btn btn-primary home-cosmetics-select"
+          onClick={handleSelectProfile}
+        >
+          {t("home.cosmeticsSelect")}
+        </button>
       </div>
+    </div>
+  );
+}
+
+function AnimatedStat({ target, prefix = "", suffix = "", label }) {
+  const [value, setValue] = useState(0);
+  const [started, setStarted] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || started) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setStarted(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [started]);
+
+  useEffect(() => {
+    if (!started) return undefined;
+    const duration = 1100;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(target * eased));
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [started, target]);
+
+  return (
+    <div className="home-stat-card" ref={ref}>
+      <strong className="home-stat-value">
+        {prefix}{value}{suffix}
+      </strong>
+      <span className="home-stat-label">{label}</span>
     </div>
   );
 }
@@ -351,30 +421,11 @@ function Home() {
           </div>
         </section>
 
-        <section className="home-about" id="about">
-          <div className="home-about-inner">
-            <div className="home-about-copy">
-              <h2>{t("home.aboutTitle")}</h2>
-              <p>{t("home.aboutText")}</p>
-              <Link className="btn home-about-btn" to="/create-account">
-                {t("home.createProfile")}
-              </Link>
-            </div>
-
-            <div className="home-about-pillars">
-              <div className="home-pillar">
-                <strong>{t("home.skills")}</strong>
-                <span>{t("home.skillsText")}</span>
-              </div>
-              <div className="home-pillar">
-                <strong>{t("home.uzbek")}</strong>
-                <span>{t("home.uzbekText")}</span>
-              </div>
-              <div className="home-pillar">
-                <strong>{t("home.startFree")}</strong>
-                <span>{t("home.startFreeText")}</span>
-              </div>
-            </div>
+        <section className="home-stats" id="about" aria-label={t("home.statsAriaLabel")}>
+          <div className="home-stats-inner">
+            <AnimatedStat target={124} prefix="+" label={t("home.statsCoursesLabel")} />
+            <AnimatedStat target={50} prefix="+" label={t("home.statsTracksLabel")} />
+            <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
           </div>
         </section>
 

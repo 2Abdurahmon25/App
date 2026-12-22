@@ -1131,5 +1131,10 @@
   "quickJump.cycleLanguage": "Сменить язык",
   "dashboard.copyVerificationLink": "Скопировать ссылку проверки",
   "dashboard.copiedVerificationLink": "Ссылка скопирована",
-  "dashboard.verificationCode": "Код проверки"
+  "dashboard.verificationCode": "Код проверки",
+  "home.cosmeticsSelect": "Выбрать и создать аккаунт",
+  "home.statsAriaLabel": "Статистика платформы",
+  "home.statsCoursesLabel": "Структурированных курсов",
+  "home.statsTracksLabel": "Направлений обучения",
+  "home.statsFreeLabel": "Бесплатных базовых уроков"
 }

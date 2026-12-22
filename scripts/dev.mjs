@@ -129,7 +129,7 @@ async function waitForApi(child, state) {
       ({ statusCode, body }) =>
         statusCode === 200 &&
         body.includes('"status":"ok"') &&
-        body.includes('"service":"edu-api"'),
+        (body.includes('"service":"academia-api"') || body.includes('"service":"edu-api"')),
     )) {
       return;
     }

@@ -1006,3 +1006,52 @@
     transition: none;
   }
 }
+
+.home-cosmetics-select {
+  margin-top: 12px;
+  align-self: flex-start;
+}
+
+.home-stats {
+  padding: 56px 24px;
+  background: var(--surface-subtle, var(--surface));
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.home-stats-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 720px) {
+  .home-stats-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-stat-card {
+  padding: 28px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-stat-value {
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.1;
+  font-weight: 800;
+  color: var(--accent-ink, var(--accent));
+}
+
+.home-stat-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}

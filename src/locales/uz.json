@@ -1131,5 +1131,10 @@
   "quickJump.cycleLanguage": "Tilni almashtirish",
   "dashboard.copyVerificationLink": "Tekshiruv havolasini nusxalash",
   "dashboard.copiedVerificationLink": "Havola nusxalandi",
-  "dashboard.verificationCode": "Tekshiruv kodi"
+  "dashboard.verificationCode": "Tekshiruv kodi",
+  "home.cosmeticsSelect": "Tanlash va hisob yaratish",
+  "home.statsAriaLabel": "Platforma statistikasi",
+  "home.statsCoursesLabel": "Tizimli kurslar",
+  "home.statsTracksLabel": "O‘quv yo‘nalishlari",
+  "home.statsFreeLabel": "Bepul asosiy darslar"
 }
