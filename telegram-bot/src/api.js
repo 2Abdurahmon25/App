@@ -1,0 +1,3 @@
+import "dotenv/config";
+const base=(process.env.ACADEMIA_API_URL||"http://localhost:5000/api").replace(/\/$/,"");
+export async function apiRequest(path,id,options={}){const secret=process.env.TELEGRAM_BOT_API_SECRET||"";if(Buffer.byteLength(secret)<32)throw new Error("TELEGRAM_BOT_API_SECRET must be at least 32 characters.");const r=await fetch(base+"/telegram"+path,{method:options.method||"GET",headers:{"content-type":"application/json","x-telegram-bot-secret":secret,"x-telegram-user-id":String(id)},...(options.body?{body:JSON.stringify(options.body)}:{}),signal:AbortSignal.timeout(12000)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||"Academia API request failed ("+r.status+").");return d;}

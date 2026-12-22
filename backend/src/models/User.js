@@ -49,6 +49,12 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    telegramId: { type: String, select: false },
+    telegramLinkCodeHash: { type: String, select: false },
+    telegramLinkExpiresAt: { type: Date, select: false },
+    telegramLinkAttempts: { type: Number, default: 0, select: false },
+    telegramLinkLastSentAt: { type: Date, select: false },
+
     passwordResetCodeHash: {
       type: String,
       select: false,
@@ -213,6 +219,7 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ sparksEarnedTotal: -1, createdAt: 1 });
 userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
 userSchema.index({ passwordResetCodeHash: 1 }, { sparse: true });
+userSchema.index({ telegramId: 1 }, { unique: true, sparse: true });
 
 const User = mongoose.model("User", userSchema);
 

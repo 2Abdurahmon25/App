@@ -1,0 +1,10 @@
+import {Router} from "express";
+import telegramBotAuth from "../middleware/telegramBotAuth.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {requestLink,verifyLink,me,unlink,courses,progress,quizResults,courseMaterials,teacherOverview,adminOverview} from "../controllers/telegramController.js";
+const router=Router();router.use(telegramBotAuth);
+router.post("/link/request",asyncHandler(requestLink));router.post("/link/verify",asyncHandler(verifyLink));
+router.get("/me",asyncHandler(me));router.delete("/link",asyncHandler(unlink));
+router.get("/courses",asyncHandler(courses));router.get("/progress",asyncHandler(progress));router.get("/quiz-results",asyncHandler(quizResults));
+router.get("/courses/:courseId/materials",asyncHandler(courseMaterials));router.get("/teacher/overview",asyncHandler(teacherOverview));router.get("/admin/overview",asyncHandler(adminOverview));
+export default router;
