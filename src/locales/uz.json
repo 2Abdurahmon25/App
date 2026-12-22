@@ -1128,5 +1128,8 @@
   "quickJump.leaderboard": "Peshqadamlar jadvali",
   "quickJump.settings": "Sozlamalar",
   "quickJump.toggleTheme": "Mavzuni almashtirish",
-  "quickJump.cycleLanguage": "Tilni almashtirish"
+  "quickJump.cycleLanguage": "Tilni almashtirish",
+  "dashboard.copyVerificationLink": "Tekshiruv havolasini nusxalash",
+  "dashboard.copiedVerificationLink": "Havola nusxalandi",
+  "dashboard.verificationCode": "Tekshiruv kodi"
 }

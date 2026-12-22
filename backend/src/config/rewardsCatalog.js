@@ -188,6 +188,88 @@ export const PRACTICE_PACKS = Object.freeze({
   }),
 });
 
-export function getPracticePack(packId) {
-  return typeof packId === "string" ? PRACTICE_PACKS[packId] || null : null;
+const PACK_TRANSLATIONS = Object.freeze({
+  chess_endgames_pack: {
+    q1: {
+      en: { prompt: "In a back-rank mate, where is the king trapped?", options: ["in the corner/back rank", "in the center", "on the flank"], explanation: "In a back-rank mate, the king is trapped behind its own pawns." },
+      ru: { prompt: "Где оказывается заперт король при мате по последней горизонтали?", options: ["в углу/на последней линии", "в центре", "на фланге"], explanation: "При мате по последней горизонтали король заперт за собственными пешками." },
+      uz: { prompt: "Oxirgi qatordagi motda shoh qayerda qolib ketadi?", options: ["burchakda", "markazda", "chekkada"], explanation: "Back-rank motda shoh o‘z piyodalari ortida burchakda qoladi." },
+    },
+    q2: {
+      en: { prompt: "With queen and king vs. lone king, where does the queen usually box the enemy king?", options: ["a central square", "a knight's jump / adjacent square", "behind your own king"], explanation: "Place the queen a knight's move or close to the enemy king to restrict its squares." },
+      ru: { prompt: "В эндшпиле ферзь и король против одинокого короля куда обычно ставят ферзя?", options: ["на центральное поле", "рядом с вражеским королём", "за своего короля"], explanation: "Ставьте ферзя рядом с вражеским королём, чтобы постепенно отрезать ему поля." },
+      uz: { prompt: "Yakka shohga qarshi farzin va shoh bilan mot uchun farzin odatda qaysi kvadratga yetkaziladi?", options: ["markaziy kvadrat", "dushman shohi yonidagi kvadrat", "o‘z shohi orti"], explanation: "Farzinni dushman shohiga yaqin kvadratga qo‘yib, uni siqib borasiz." },
+    },
+    q3: {
+      en: { prompt: "Before pawn promotion, which advantage is the most decisive in an endgame?", options: ["1-pawn advantage", "exchange advantage", "queen advantage"], explanation: "A queen advantage is the most decisive material edge in an endgame." },
+      ru: { prompt: "Какое преимущество считается наиболее решающим в эндшпиле?", options: ["преимущество в 1 пешку", "преимущество качества", "преимущество ферзя"], explanation: "Преимущество ферзя — самое решающее материальное преимущество." },
+      uz: { prompt: "Piyoda tugallanishidan oldin qanday ustunlik eng xavfsiz hisoblanadi?", options: ["1 piyoda ustunligi", "sifat ustunligi", "farzin ustunligi"], explanation: "Farzin ustunligi yakka o‘yinda eng hal qiluvchi ustunlikdir." },
+    },
+  },
+  js_debug_pack: {
+    q1: {
+      en: { prompt: "What does `console.log(typeof null)` output in JavaScript?", options: ["\"object\"", "\"null\"", "\"undefined\""], explanation: "This is a historical JavaScript quirk: typeof null === \"object\"." },
+      ru: { prompt: "Что выведет `console.log(typeof null)` в JavaScript?", options: ["\"object\"", "\"null\"", "\"undefined\""], explanation: "Это историческая особенность JS: typeof null возвращает \"object\"." },
+      uz: { prompt: "`console.log(typeof null)` JavaScriptda nimani chiqaradi?", options: ["\"object\"", "\"null\"", "\"undefined\""], explanation: "Bu tarixiy xato: typeof null — \"object\"." },
+    },
+    q2: {
+      en: { prompt: "What is the result of `[1,2,3].map(x => x * 2)`?", options: ["[1,2,3]", "[2,4,6]", "undefined"], explanation: "map applies the function to each element and returns a new array." },
+      ru: { prompt: "Каков результат `[1,2,3].map(x => x * 2)`?", options: ["[1,2,3]", "[2,4,6]", "undefined"], explanation: "map применяет функцию к каждому элементу и возвращает новый массив." },
+      uz: { prompt: "`[1,2,3].map(x => x * 2)` natijasi nima?", options: ["[1,2,3]", "[2,4,6]", "undefined"], explanation: "map har bir elementga funksiyani qo‘llab, yangi massiv qaytaradi." },
+    },
+    q3: {
+      en: { prompt: "Which operator checks strict equality in JavaScript?", options: ["==", "=", "==="], explanation: "=== compares both type and value without type coercion." },
+      ru: { prompt: "Какой оператор проверяет строгое равенство в JavaScript?", options: ["==", "=", "==="], explanation: "=== сравнивает и тип, и значение без приведения типов." },
+      uz: { prompt: "Qaysi biri qat’iy tenglik operatori?", options: ["==", "=", "==="], explanation: "=== tur va qiymatni birga tekshiradi, majburiy o‘zgartirishsiz." },
+    },
+  },
+  english_idioms_pack: {
+    q1: {
+      en: { prompt: "What does the idiom “Break the ice” mean?", options: ["Smash actual ice", "Start a friendly conversation", "Start an argument"], explanation: "“Break the ice” means to ease tension and start a conversation." },
+      ru: { prompt: "Что означает идиома “Break the ice”?", options: ["Разбить лёд", "Начать дружеский разговор", "Начать спор"], explanation: "“Break the ice” означает разрядить обстановку и начать общение." },
+      uz: { prompt: "“Break the ice” idiomasi nimani anglatadi?", options: ["Muzni sindirish", "Muloqotni boshlash", "Janjal boshlash"], explanation: "“Break the ice” — suhbatdagi noqulaylikni yo‘qotib, muloqotni boshlash." },
+    },
+    q2: {
+      en: { prompt: "What does “Piece of cake” mean?", options: ["Very easy", "Very difficult", "A tasty dessert"], explanation: "“It’s a piece of cake” means something is very easy to do." },
+      ru: { prompt: "Что означает выражение “Piece of cake”?", options: ["Очень легко", "Очень трудно", "Вкусный десерт"], explanation: "“It’s a piece of cake” означает «проще простого»." },
+      uz: { prompt: "“Piece of cake” qanday ma’noda ishlatiladi?", options: ["Juda oson", "Juda qiyin", "Mazali taom"], explanation: "“It’s a piece of cake” — bu juda oson degani." },
+    },
+    q3: {
+      en: { prompt: "When someone is “Under the weather”, how do they feel?", options: ["Too hot", "Slightly sick or unwell", "Traveling"], explanation: "“Under the weather” means feeling slightly ill or unwell." },
+      ru: { prompt: "Когда говорят, что человек “Under the weather”, как он себя чувствует?", options: ["Ему жарко", "Он приболел", "Он в поездке"], explanation: "“Under the weather” означает лёгкое недомогание." },
+      uz: { prompt: "“Under the weather” kimga nisbatan aytiladi?", options: ["Jazirama issiqda", "Kasallanganda", "Sayohatda"], explanation: "O‘zini yomon his qilayotgan, kasallanganga nisbatan aytiladi." },
+    },
+  },
+  math_speed_pack: {
+    q1: {
+      en: { prompt: "17 × 6 = ?", options: ["92", "102", "112"], explanation: "17 × 6 = 102." },
+      ru: { prompt: "17 × 6 = ?", options: ["92", "102", "112"], explanation: "17 × 6 = 102." },
+      uz: { prompt: "17 × 6 = ?", options: ["92", "102", "112"], explanation: "17 × 6 = 102." },
+    },
+    q2: {
+      en: { prompt: "What is the square root of 144?", options: ["11", "12", "14"], explanation: "12 × 12 = 144, so the square root is 12." },
+      ru: { prompt: "Чему равен квадратный корень из 144?", options: ["11", "12", "14"], explanation: "12 × 12 = 144, поэтому корень равен 12." },
+      uz: { prompt: "144 ning kvadrat ildizi nechiga teng?", options: ["11", "12", "14"], explanation: "12 × 12 = 144, shuning uchun ildiz 12." },
+    },
+    q3: {
+      en: { prompt: "What is 2/5 expressed as a percentage?", options: ["60%", "25%", "40%"], explanation: "2 ÷ 5 = 0.4 = 40%." },
+      ru: { prompt: "Сколько процентов составляет 2/5?", options: ["60%", "25%", "40%"], explanation: "2 ÷ 5 = 0,4 = 40%." },
+      uz: { prompt: "2/5 sonining foizdagi ko‘rinishi qanday?", options: ["60%", "25%", "40%"], explanation: "2 ÷ 5 = 0,4 = 40%." },
+    },
+  },
+});
+
+export function getPracticePack(packId, lang = "en") {
+  const base = typeof packId === "string" ? PRACTICE_PACKS[packId] || null : null;
+  if (!base) return null;
+  const safeLang = ["en", "uz", "ru"].includes(lang) ? lang : "en";
+  const packLoc = PACK_TRANSLATIONS[base.id];
+  if (!packLoc) return base;
+  return {
+    ...base,
+    questions: base.questions.map((q) => {
+      const qLoc = packLoc[q.id]?.[safeLang] || packLoc[q.id]?.en;
+      return qLoc ? { ...q, ...qLoc } : q;
+    }),
+  };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { useI18n } from "../i18n/I18nContext";
+import usePreferences from "../context/usePreferences.js";
 import { parseSandboxMessage, SANDBOX_MESSAGE_TYPE } from "../utils/sandboxMessage";
 import "./CodeSandbox.css";
 
@@ -81,7 +81,7 @@ export default function CodeSandbox({
   initialCss = DEFAULT_CSS,
   initialJs = DEFAULT_JS,
 }) {
-  const { t } = useI18n();
+  const { t } = usePreferences();
   const channel = useId();
   const [activeTab, setActiveTab] = useState("html");
   const [html, setHtml] = useState(initialHtml);

@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import SafeMarkdown from "../components/SafeMarkdown.jsx";
 import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
+import CodeSandbox from "../components/CodeSandbox.jsx";
+import FlashcardDeck from "../components/FlashcardDeck.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import { getCourse } from "../api/courses.js";
@@ -1195,6 +1197,16 @@ export default function LearningWorkspace() {
                 <LessonVideo videoUrl={lesson.videoUrl} t={t} />
                 {String(lesson._id || "").startsWith("64c2c100") && (
                   <ChessLessonBoard key={lesson._id} lessonId={lesson._id} />
+                )}
+                {["software & it", "web development", "programming"].includes(
+                  String(course?.category || "").trim().toLowerCase(),
+                ) && <CodeSandbox key={`sb-${lesson._id}`} />}
+                {(lesson.flashcards?.length > 0 || lesson.takeaways?.length > 0) && (
+                  <FlashcardDeck
+                    key={`fc-${lesson._id}`}
+                    flashcards={lesson.flashcards}
+                    takeaways={lesson.takeaways}
+                  />
                 )}
                 {lesson.learningObjectives?.length > 0 && (
                   <section>

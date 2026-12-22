@@ -6,7 +6,7 @@ import "./QuickJumpPalette.css";
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export default function QuickJumpPalette({ onToggleTheme }) {
-  const { t, language, setLanguage } = useContext(PreferencesContext);
+  const { t, language, setLanguage, theme, setTheme, toggleTheme } = useContext(PreferencesContext);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,8 +71,18 @@ export default function QuickJumpPalette({ onToggleTheme }) {
       { id: "how", label: t("quickJump.howSparksWork"), action: () => navigate("/how-sparks-work") },
       { id: "leaderboard", label: t("quickJump.leaderboard"), action: () => navigate("/leaderboard") },
       { id: "settings", label: t("quickJump.settings"), action: () => navigate("/settings") },
-      ...(onToggleTheme
-        ? [{ id: "theme", label: t("quickJump.toggleTheme"), action: onToggleTheme }]
+      ...(onToggleTheme || toggleTheme || setTheme
+        ? [
+            {
+              id: "theme",
+              label: t("quickJump.toggleTheme"),
+              action: () => {
+                if (onToggleTheme) onToggleTheme();
+                else if (toggleTheme) toggleTheme();
+                else if (setTheme) setTheme(theme === "dark" ? "light" : "dark");
+              },
+            },
+          ]
         : []),
       {
         id: "lang",

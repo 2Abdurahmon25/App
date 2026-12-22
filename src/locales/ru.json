@@ -1128,5 +1128,8 @@
   "quickJump.leaderboard": "Таблица лидеров",
   "quickJump.settings": "Настройки",
   "quickJump.toggleTheme": "Переключить тему",
-  "quickJump.cycleLanguage": "Сменить язык"
+  "quickJump.cycleLanguage": "Сменить язык",
+  "dashboard.copyVerificationLink": "Скопировать ссылку проверки",
+  "dashboard.copiedVerificationLink": "Ссылка скопирована",
+  "dashboard.verificationCode": "Код проверки"
 }

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { useI18n } from "../i18n/I18nContext";
+import usePreferences from "../context/usePreferences.js";
 import "./FlashcardDeck.css";
 
 export default function FlashcardDeck({ flashcards = [], takeaways = [] }) {
-  const { t } = useI18n();
+  const { t } = usePreferences();
 
   const initialCards = useMemo(() => {
     if (Array.isArray(flashcards) && flashcards.length > 0) {

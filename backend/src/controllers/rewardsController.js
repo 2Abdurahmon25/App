@@ -372,7 +372,8 @@ export async function equipItem(req, res, next) {
 export async function getPracticePackContent(req, res, next) {
   try {
     const packId = req.params?.packId;
-    const pack = getPracticePack(packId);
+    const lang = typeof req.query?.lang === "string" ? req.query.lang.trim().toLowerCase() : "en";
+    const pack = getPracticePack(packId, lang);
     if (!pack) {
       return res.status(404).json({ message: "Praktika to‘plami topilmadi.", code: "STORE_ITEM_NOT_FOUND" });
     }

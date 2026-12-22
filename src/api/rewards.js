@@ -25,8 +25,9 @@ export function equipStoreItem(request, kind, itemId) {
   });
 }
 
-export function getPracticePack(request, packId) {
-  return request(`/store/practice-packs/${encodeURIComponent(packId)}`);
+export function getPracticePack(request, packId, lang = "en") {
+  const query = new URLSearchParams({ lang: lang || "en" });
+  return request(`/store/practice-packs/${encodeURIComponent(packId)}?${query.toString()}`);
 }
 
 export function getLeaderboard(request, { region = "", page = 1, limit = 20 } = {}) {

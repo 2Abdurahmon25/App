@@ -43,13 +43,14 @@ function PracticeDrill({ pack, t }) {
   const [answers, setAnswers] = useState({});
   const [checked, setChecked] = useState(false);
   const [drillError, setDrillError] = useState("");
+  const questions = pack?.questions || [];
 
-  const answeredCount = pack.questions.filter((q) => answers[q.id] !== undefined).length;
-  const correctCount = pack.questions.filter((q) => answers[q.id] === q.answerIndex).length;
+  const answeredCount = questions.filter((q) => answers[q.id] !== undefined).length;
+  const correctCount = questions.filter((q) => answers[q.id] === q.answerIndex).length;
 
   return (
     <div className="store-drill">
-      {pack.questions.map((question, index) => (
+      {questions.map((question, index) => (
         <fieldset key={question.id} className="store-drill-question">
           <legend>{index + 1}. {question.prompt}</legend>
           {question.options.map((option, optionIndex) => {
@@ -82,7 +83,7 @@ function PracticeDrill({ pack, t }) {
       {drillError && <p className="store-error" role="alert">{drillError}</p>}
       {checked && (
         <p className="store-drill-score" role="status">
-          {t("store.drillScore", { correct: correctCount, total: pack.questions.length })}
+          {t("store.drillScore", { correct: correctCount, total: questions.length })}
         </p>
       )}
       <div className="store-drill-actions">
@@ -91,7 +92,7 @@ function PracticeDrill({ pack, t }) {
             type="button"
             className="btn btn-primary"
             onClick={() => {
-              if (answeredCount < pack.questions.length) {
+              if (answeredCount < questions.length) {
                 setDrillError(t("store.drillPickFirst"));
                 return;
               }
@@ -121,7 +122,7 @@ function PracticeDrill({ pack, t }) {
 
 export default function RewardsStore() {
   const { user, request } = useAuth();
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const [activeTab, setActiveTab] = useState("cosmetics");
   const [store, setStore] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -137,17 +138,32 @@ export default function RewardsStore() {
   const [packError, setPackError] = useState("");
   const [equippedAccent, setEquippedAccent] = useState("forest");
 
-  const openPack = async (packId) => {
+  const openPack = useCallback(async (packId) => {
     setOpenPackId(packId);
     setPackError("");
     setPackContent(null);
     try {
-      const data = await getPracticePack(request, packId);
-      setPackContent(data);
+      const data = await getPracticePack(request, packId, language);
+      setPackContent(data.pack || data);
     } catch (err) {
       setPackError(err.message);
     }
-  };
+  }, [request, language]);
+
+  useEffect(() => {
+    if (!openPackId) return undefined;
+    let active = true;
+    getPracticePack(request, openPackId, language)
+      .then((data) => {
+        if (active) setPackContent(data.pack || data);
+      })
+      .catch((err) => {
+        if (active) setPackError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, openPackId, request]);
 
   const loadStore = useCallback(async () => {
     const [storeData, summaryData] = await Promise.all([

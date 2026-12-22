@@ -6,6 +6,15 @@ const apiTarget = process.env.VITE_API_PROXY_TARGET || `http://127.0.0.1:${proce
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) return 'vendor'
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

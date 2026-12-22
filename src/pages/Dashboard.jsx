@@ -43,6 +43,7 @@ export default function Dashboard() {
   const [enrollmentRetry, setEnrollmentRetry] = useState(0);
   const [courseRetry, setCourseRetry] = useState(0);
   const [selectedCertificate, setSelectedCertificate] = useState(null);
+  const [copiedCertLink, setCopiedCertLink] = useState(false);
   const [showAllEnrollments, setShowAllEnrollments] = useState(false);
   const [unenrollingCourseId, setUnenrollingCourseId] = useState("");
   const [unenrollError, setUnenrollError] = useState("");
@@ -747,6 +748,19 @@ export default function Dashboard() {
           >
             <div className="dashboard-certificate-actions">
               <button type="button" onClick={() => setSelectedCertificate(null)}>{t("dashboard.close")}</button>
+              {selectedCertificate.certificate?.code && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/verify/${selectedCertificate.certificate.code}`;
+                    navigator.clipboard?.writeText(url).catch(() => {});
+                    setCopiedCertLink(true);
+                    setTimeout(() => setCopiedCertLink(false), 2000);
+                  }}
+                >
+                  {copiedCertLink ? t("dashboard.copiedVerificationLink") : t("dashboard.copyVerificationLink")}
+                </button>
+              )}
               <button type="button" onClick={() => window.print()}>{t("dashboard.printCertificate")}</button>
             </div>
             <article className={`dashboard-certificate cert-theme-${user?.equippedCertificateTheme || rewardsState.summary?.equippedCertificateTheme || "classic"}`}>
@@ -768,6 +782,12 @@ export default function Dashboard() {
                   <small>{t("dashboard.completedDate")}</small>
                   <strong>{formatCourseDate(selectedCertificate.completedAt, language, { year: "numeric", month: "long", day: "numeric" }) || t("dashboard.dateUnavailable")}</strong>
                 </span>
+                {selectedCertificate.certificate?.code && (
+                  <span>
+                    <small>{t("dashboard.verificationCode")}</small>
+                    <strong><code>{selectedCertificate.certificate.code}</code></strong>
+                  </span>
+                )}
               </div>
             </article>
           </section>

@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
+import Certificate from "../models/Certificate.js";
 import Enrollment from "../models/Enrollment.js";
 import { Announcement, LessonBookmark, Quiz, QuizAttempt } from "../models/Learning.js";
 import { publicQuiz } from "../services/learningSanitizers.js";
@@ -241,6 +242,18 @@ export async function toggleLessonProgress(req, res, next) {
 
     await enrollment.save();
 
+    if (progressPercent === 100 && totalLessons > 0) {
+      try {
+        await Certificate.findOneAndUpdate(
+          { student: req.user.id, course: courseId },
+          { $setOnInsert: { student: req.user.id, course: courseId } },
+          { upsert: true, new: true },
+        );
+      } catch (certError) {
+        console.error("Certificate issuance failed:", certError);
+      }
+    }
+
     // Streak + badges on lesson completion: best-effort side effects that
     // must never break progress saving. Skipped when disconnected (tests).
     let streakResult = { streakCurrent: 0, streakBest: 0, streakFreezeConsumed: false };
@@ -301,11 +314,23 @@ export async function getStudentDashboard(req, res, next) {
     const validEnrollments = enrollments
       .filter((entry) => Boolean(entry.course))
       .map(sanitizeStudentEnrollment);
-    const normalizedEnrollments = validEnrollments.map((entry) => ({
-      ...entry,
-      completedLessonsCount: entry.completedLessons.length,
-      totalLessons: publishedLessons(entry.course).length,
-    }));
+    let certByCourse = new Map();
+    try {
+      const certs = await Certificate.find({ student: req.user.id }).select("course code issuedAt").lean();
+      certByCourse = new Map(certs.map((c) => [String(c.course), { code: c.code, issuedAt: c.issuedAt }]));
+    } catch {
+      certByCourse = new Map();
+    }
+
+    const normalizedEnrollments = validEnrollments.map((entry) => {
+      const cert = certByCourse.get(String(entry.course?._id || entry.course));
+      return {
+        ...entry,
+        completedLessonsCount: entry.completedLessons.length,
+        totalLessons: publishedLessons(entry.course).length,
+        ...(cert ? { certificate: cert } : {}),
+      };
+    });
     const totalEnrolled = normalizedEnrollments.length;
     const completedCount = normalizedEnrollments.filter(
       (entry) => entry.status === "completed",
