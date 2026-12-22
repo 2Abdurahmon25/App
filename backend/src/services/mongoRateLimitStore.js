@@ -3,10 +3,15 @@ import mongoose from "mongoose";
 // Shared MongoDB-backed store so rate limits hold across API instances.
 // Falls back to memory only when Mongoose is not connected (e.g. mocked tests).
 export class MongoRateLimitStore {
-  constructor() {
+  constructor(prefix = "") {
     this.localKeys = false;
+    this.prefix = prefix ? `${prefix}:` : "";
     this.windowMs = 60_000;
     this.memory = new Map();
+  }
+
+  storageKey(key) {
+    return `${this.prefix}${key}`;
   }
 
   init(options) {
@@ -21,22 +26,21 @@ export class MongoRateLimitStore {
   }
 
   async increment(key) {
+    const scopedKey = this.storageKey(key);
     const now = Date.now();
     const collection = this.getCollection();
-
     if (!collection) {
-      const existing = this.memory.get(key);
+      const existing = this.memory.get(scopedKey);
       const expired = !existing || existing.expiresAt <= now;
       const record = {
         count: expired ? 1 : existing.count + 1,
         expiresAt: expired ? now + this.windowMs : existing.expiresAt,
       };
-      this.memory.set(key, record);
+      this.memory.set(scopedKey, record);
       return { totalHits: record.count, resetTime: new Date(record.expiresAt) };
     }
-
     const updated = await collection.findOneAndUpdate(
-      { _id: key },
+      { _id: scopedKey },
       [{
         $set: {
           count: {
@@ -57,7 +61,6 @@ export class MongoRateLimitStore {
       }],
       { upsert: true, returnDocument: "after" },
     );
-
     return {
       totalHits: updated.count,
       resetTime: new Date(updated.expiresAt),
@@ -65,25 +68,27 @@ export class MongoRateLimitStore {
   }
 
   async decrement(key) {
+    const scopedKey = this.storageKey(key);
     const collection = this.getCollection();
     if (!collection) {
-      const existing = this.memory.get(key);
+      const existing = this.memory.get(scopedKey);
       if (existing && existing.count > 0) existing.count -= 1;
       return;
     }
     await collection.updateOne(
-      { _id: key, count: { $gt: 0 } },
+      { _id: scopedKey, count: { $gt: 0 } },
       { $inc: { count: -1 } },
     );
   }
 
   async resetKey(key) {
+    const scopedKey = this.storageKey(key);
     const collection = this.getCollection();
     if (!collection) {
-      this.memory.delete(key);
+      this.memory.delete(scopedKey);
       return;
     }
-    await collection.deleteOne({ _id: key });
+    await collection.deleteOne({ _id: scopedKey });
   }
 
   async resetAll() {

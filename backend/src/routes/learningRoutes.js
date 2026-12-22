@@ -1,4 +1,4 @@
-import { Router } from "express";
+  import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import authenticate from "../middleware/authenticate.js";
 import authorizeRoles from "../middleware/authorizeRoles.js";
@@ -21,15 +21,16 @@ const quizSubmitLimiter = rateLimit({
   limit: process.env.NODE_ENV === "test" ? 1000 : 30,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  store: new MongoRateLimitStore(),
+  store: new MongoRateLimitStore("learning:quiz-submit"),
   message: { message: "Test topshirish so‘rovlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring." },
 });
+
 const discussionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: process.env.NODE_ENV === "test" ? 1000 : 30,
   standardHeaders: "draft-8",
   legacyHeaders: false,
-  store: new MongoRateLimitStore(),
+  store: new MongoRateLimitStore("learning:discussion"),
   message: { message: "Muhokama xabarlari soni oshib ketdi. Keyinroq qayta urinib ko‘ring." },
 });
 const courseIdParam = validateObjectIdParams("courseId");
