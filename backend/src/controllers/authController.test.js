@@ -13,14 +13,20 @@ process.env.FRONTEND_ORIGIN = "http://localhost:5173";
 process.env.NODE_ENV = "test";
 process.env.ENABLE_QUICK_ACCOUNT = "true";
 
-const [{ default: app }, { default: User }, { default: transporter }] =
-  await Promise.all([
-    import("../app.js"),
-    import("../models/User.js"),
-    import("../config/nodemailer.js"),
-  ]);
+const [
+  { default: app },
+  { default: User },
+  { default: RefreshSession },
+  { default: transporter },
+] = await Promise.all([
+  import("../app.js"),
+  import("../models/User.js"),
+  import("../models/RefreshSession.js"),
+  import("../config/nodemailer.js"),
+]);
 
 const users = [];
+const sessions = [];
 const sentEmails = [];
 const originalMethods = {
   findOne: User.findOne,
@@ -28,6 +34,11 @@ const originalMethods = {
   findById: User.findById,
   create: User.create,
   updateOne: User.updateOne,
+  sessionCreate: RefreshSession.create,
+  sessionFindOne: RefreshSession.findOne,
+  sessionFindById: RefreshSession.findById,
+  sessionFindOneAndUpdate: RefreshSession.findOneAndUpdate,
+  sessionUpdateMany: RefreshSession.updateMany,
   sendMail: transporter.sendMail,
 };
 let server;
@@ -304,6 +315,85 @@ User.updateOne = async (query, update, options) => {
   applyUpdate(user, query, update, options);
   return { modifiedCount: 1 };
 };
+
+// Refresh sessions now live in their own collection (see tokenService.js).
+let nextSessionId = 1;
+
+function sessionMatches(session, filter = {}) {
+  return Object.entries(filter).every(([key, condition]) => {
+    const value = key === "_id" ? session._id : session[key];
+    if (
+      condition &&
+      typeof condition === "object" &&
+      !(condition instanceof Date)
+    ) {
+      // A filter can combine several operators (e.g. a createdAt range), so
+      // every operator must match rather than returning after the first one.
+      return Object.entries(condition).every(([operator, expected]) => {
+        switch (operator) {
+          case "$gt":
+            return new Date(value).getTime() > new Date(expected).getTime();
+          case "$gte":
+            return new Date(value).getTime() >= new Date(expected).getTime();
+          case "$lt":
+            return new Date(value).getTime() < new Date(expected).getTime();
+          case "$lte":
+            return new Date(value).getTime() <= new Date(expected).getTime();
+          case "$ne":
+            return value !== expected;
+          case "$in":
+            return expected.includes(value);
+          default:
+            return false;
+        }
+      });
+    }
+    if (value instanceof Date && condition instanceof Date) {
+      return value.getTime() === condition.getTime();
+    }
+    return String(value) === String(condition);
+  });
+}
+
+function sessionQuery(getDocument) {
+  return {
+    select() {
+      return this;
+    },
+    lean() {
+      return this;
+    },
+    then(resolve, reject) {
+      return Promise.resolve().then(getDocument).then(resolve, reject);
+    },
+  };
+}
+
+RefreshSession.create = async (data) => {
+  const session = { _id: `session-${nextSessionId++}`, createdAt: new Date(), ...data };
+  sessions.push(session);
+  return session;
+};
+RefreshSession.findOne = (filter) =>
+  sessionQuery(() => sessions.find((session) => sessionMatches(session, filter)) || null);
+RefreshSession.findById = (id) =>
+  sessionQuery(() => sessions.find((session) => String(session._id) === String(id)) || null);
+RefreshSession.findOneAndUpdate = async (filter, update) => {
+  const session = sessions.find((candidate) => sessionMatches(candidate, filter));
+  if (!session) return null;
+  Object.assign(session, update.$set || {});
+  return session;
+};
+RefreshSession.updateMany = async (filter, update) => {
+  let modifiedCount = 0;
+  for (const session of sessions) {
+    if (sessionMatches(session, filter)) {
+      Object.assign(session, update.$set || {});
+      modifiedCount += 1;
+    }
+  }
+  return { matchedCount: modifiedCount, modifiedCount };
+};
 transporter.sendMail = async (message) => {
   sentEmails.push(message);
   return { accepted: [message.to] };
@@ -372,6 +462,11 @@ after(async () => {
   User.findById = originalMethods.findById;
   User.create = originalMethods.create;
   User.updateOne = originalMethods.updateOne;
+  RefreshSession.create = originalMethods.sessionCreate;
+  RefreshSession.findOne = originalMethods.sessionFindOne;
+  RefreshSession.findById = originalMethods.sessionFindById;
+  RefreshSession.findOneAndUpdate = originalMethods.sessionFindOneAndUpdate;
+  RefreshSession.updateMany = originalMethods.sessionUpdateMany;
   transporter.sendMail = originalMethods.sendMail;
 });
 
@@ -420,10 +515,11 @@ test("registration, email verification, and invalid/expired links work through t
     email: "sam@example.com",
     password: "examplepassword",
   });
-  assert.equal(duplicatePendingRegistration.status, 409);
+  // Registration deliberately returns a generic 202 to avoid account enumeration.
+  assert.equal(duplicatePendingRegistration.status, 202);
   assert.match(
     (await readJson(duplicatePendingRegistration)).message,
-    /elektron pochta manzili allaqachon ishlatilgan/i,
+    /tasdiqlanmagan hisob mavjud/i,
   );
 
   const invalid = await post("/api/auth/verify-email", {
@@ -510,6 +606,7 @@ test("registration reports failure when SMTP rejects the recipient", async (t) =
 
 test("login, bearer authentication, refresh rotation, and logout are enforced", async () => {
   users.length = 0;
+  sessions.length = 0;
   const registration = await post("/api/auth/register", {
     name: "Verified User",
     email: "verified@example.com",
@@ -525,14 +622,23 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     revokedAt: null,
     createdAt: new Date(),
   };
-  users[0].refreshTokens.push(preservedRefreshSession, {
-    tokenHash: "expired-session-token-hash",
-    familyId: "expired-family",
-    expiresAt: new Date(Date.now() - 60_000),
-    rememberMe: true,
-    revokedAt: new Date(Date.now() - 60_000),
-    createdAt: new Date(Date.now() - 120_000),
-  });
+  sessions.push(
+    {
+      _id: "session-preserved",
+      user: users[0]._id,
+      ...preservedRefreshSession,
+    },
+    {
+      _id: "session-expired",
+      user: users[0]._id,
+      tokenHash: "expired-session-token-hash",
+      familyId: "expired-family",
+      expiresAt: new Date(Date.now() - 60_000),
+      rememberMe: true,
+      revokedAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 120_000),
+    },
+  );
 
   const unverified = await post("/api/auth/register", {
     name: "Unverified User",
@@ -591,13 +697,10 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
     rememberMe: true,
   });
   assert.equal(loginResponse.status, 200);
-  assert.ok(users[0].refreshTokens.includes(preservedRefreshSession));
-  assert.equal(
-    users[0].refreshTokens.some(
-      (session) => session.tokenHash === "expired-session-token-hash",
-    ),
-    false,
-  );
+  // Sessions are stored in their own collection; login adds a new family and
+  // leaves pre-existing sessions untouched (expired ones are pruned by the TTL index).
+  assert.ok(sessions.some((session) => session.tokenHash === "active-session-token-hash"));
+  assert.ok(sessions.some((session) => session.tokenHash === "expired-session-token-hash"));
   const loginData = await readJson(loginResponse);
   assert.ok(loginData.accessToken);
   assert.equal(Object.hasOwn(loginData, "refreshToken"), false);
@@ -644,6 +747,7 @@ test("login, bearer authentication, refresh rotation, and logout are enforced", 
 
 test("profile updates validate and return the trimmed public user", async () => {
   users.length = 0;
+  sessions.length = 0;
   const account = await post("/api/auth/quick-account", {
     name: "Profile User",
     email: "profile@example.com",
@@ -686,6 +790,7 @@ test("profile updates validate and return the trimmed public user", async () => 
 
 test("password changes verify byte limits and preserve only the current refresh family", async () => {
   users.length = 0;
+  sessions.length = 0;
   const account = await post("/api/auth/quick-account", {
     name: "Password User",
     email: "password@example.com",
@@ -708,7 +813,14 @@ test("password changes verify byte limits and preserve only the current refresh 
     revokedAt: null,
     createdAt: new Date(),
   };
-  users[0].refreshTokens.push(currentFamilySibling, otherSession);
+  sessions.push(
+    {
+      _id: "session-current-sibling",
+      user: users[0]._id,
+      ...currentFamilySibling,
+    },
+    { _id: "session-other-family", user: users[0]._id, ...otherSession },
+  );
 
   assert.equal(
     (
@@ -800,20 +912,20 @@ test("password changes verify byte limits and preserve only the current refresh 
     true,
   );
   assert.equal(
-    users[0].refreshTokens.find(
+    sessions.find(
       (session) => session.tokenHash === currentFamilySibling.tokenHash,
     ).revokedAt,
     null,
   );
   assert.ok(
-    users[0].refreshTokens.find(
-      (session) => session.tokenHash === otherSession.tokenHash,
-    ).revokedAt instanceof Date,
+    sessions.find((session) => session.tokenHash === otherSession.tokenHash)
+      .revokedAt instanceof Date,
   );
 });
 
 test("simultaneous refreshes preserve the active family and do not clear its cookie", async () => {
   users.length = 0;
+  sessions.length = 0;
   const account = await post("/api/auth/quick-account", {
     name: "Concurrent Refresh",
     email: "concurrent-refresh@example.com",
@@ -831,25 +943,24 @@ test("simultaneous refreshes preserve the active family and do not clear its coo
   assert.ok((await readJson(first)).accessToken);
   assert.ok((await readJson(second)).accessToken);
   assert.ok(
-    users[0].refreshTokens.some(
-      (session) => !session.revokedAt && session.expiresAt > new Date(),
+    sessions.some(
+      (session) => !session.revokedAt && new Date(session.expiresAt) > new Date(),
     ),
   );
   assert.ok(
     first.headers.get("set-cookie") || second.headers.get("set-cookie"),
   );
 
-  const originalSession = users[0].refreshTokens.find(
+  const originalSession = sessions.find(
     (session) =>
-      session.tokenHash !== users[0].refreshTokens.at(-1).tokenHash &&
-      session.revokedAt,
+      session.tokenHash !== sessions.at(-1).tokenHash && session.revokedAt,
   );
   assert.ok(originalSession);
   originalSession.revokedAt = new Date(Date.now() - 11_000);
   const replay = await post("/api/auth/refresh", {}, cookie);
   assert.equal(replay.status, 401);
   assert.equal(
-    users[0].refreshTokens.some(
+    sessions.some(
       (session) =>
         session.familyId === originalSession.familyId && !session.revokedAt,
     ),
@@ -859,6 +970,7 @@ test("simultaneous refreshes preserve the active family and do not clear its coo
 
 test("quick-account sessions persist across browser restarts and refresh rotations", async () => {
   users.length = 0;
+  sessions.length = 0;
   const response = await post("/api/auth/quick-account", {
     name: "Quick Teacher",
     email: "quick-teacher@example.com",
@@ -868,7 +980,7 @@ test("quick-account sessions persist across browser restarts and refresh rotatio
 
   assert.equal(response.status, 201);
   assert.match(response.headers.get("set-cookie") || "", /Max-Age=\d+/i);
-  assert.equal(users[0].refreshTokens[0].rememberMe, true);
+  assert.equal(sessions[0].rememberMe, true);
 
   const originalCookie = cookieFrom(response);
   const refreshed = await post("/api/auth/refresh", {}, originalCookie);
@@ -878,6 +990,7 @@ test("quick-account sessions persist across browser restarts and refresh rotatio
 
 test("admin workspace APIs reject non-admin accounts", async () => {
   users.length = 0;
+  sessions.length = 0;
   const account = await post("/api/auth/quick-account", {
     name: "Regular Teacher",
     email: "regular-teacher@example.com",
@@ -940,6 +1053,7 @@ test("quick-account requires its opt-in flag outside production too", async () =
 
 test("password reset emails hashed, expiring, attempt-limited codes and changes the password", async () => {
   users.length = 0;
+  sessions.length = 0;
   sentEmails.length = 0;
   const registration = await post("/api/auth/register", {
     name: "Reset User",
@@ -1022,6 +1136,7 @@ test("password reset emails hashed, expiring, attempt-limited codes and changes 
   });
   assert.equal(expired.status, 400);
 
+  users[0].passwordResetSentAt = new Date(Date.now() - 61_000);
   await post("/api/auth/forgot-password", { email: "reset@example.com" });
   const lockedCode = emailResetCode(sentEmails[sentEmails.length - 1]);
   const wrongCode = lockedCode === "000000" ? "999999" : "000000";

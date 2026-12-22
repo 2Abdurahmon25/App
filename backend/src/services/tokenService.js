@@ -7,6 +7,7 @@ import {
 } from "../config/auth.js";
 
 export const REFRESH_COOKIE_NAME = "eduflow_refresh";
+export const CSRF_COOKIE_NAME = "eduflow_csrf";
 const SHORT_SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 export function hashToken(token) {
@@ -37,6 +38,23 @@ export function getRefreshCookieOptions(rememberMe = false) {
   return options;
 }
 
+// Double-submit CSRF token for split-origin (SameSite=None) deployments.
+// It must be readable by the SPA, so it is not HttpOnly and uses the root path.
+export function getCsrfCookieOptions() {
+  const isProduction = process.env.NODE_ENV === "production";
+  const sameSite = getRefreshCookieSameSite();
+  return {
+    httpOnly: false,
+    secure: isProduction || sameSite === "none",
+    sameSite,
+    path: "/",
+  };
+}
+
+export function createCsrfToken() {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
 export function getSessionExpiryDate(rememberMe = false) {
   const lifetimeMs = rememberMe
     ? getRefreshTokenLifetimeMs()
@@ -49,7 +67,9 @@ export async function createRefreshSession({
   familyId = crypto.randomUUID(),
   rememberMe = false,
 }) {
-  const refreshToken = crypto.randomBytes(48).toString("hex");
+  // Keep the established 43-character base64url format expected by
+  // tokenHasValidFormat() in authController.
+  const refreshToken = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(refreshToken);
   const expiresAt = getSessionExpiryDate(rememberMe);
 

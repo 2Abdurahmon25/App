@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AuthContext from "./authContext.js";
 import { ApiError, sendApiRequest } from "../api/client.js";
 
+function getCsrfToken() {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/(?:^|;\s*)eduflow_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
 function throwForError(response, data) {
   if (!response.ok) {
     throw new ApiError(
@@ -28,7 +34,10 @@ export function AuthProvider({ children }) {
 
   const refreshSession = useCallback(() => {
     if (!refreshPromiseRef.current) {
-      refreshPromiseRef.current = sendApiRequest("/auth/refresh", { method: "POST" })
+      refreshPromiseRef.current = sendApiRequest("/auth/refresh", {
+        method: "POST",
+        csrfToken: getCsrfToken(),
+      })
         .then(({ response, data }) => {
           if (response.status === 401 || response.status === 403) {
             updateSession(null);
@@ -128,15 +137,14 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await request("/auth/logout", {
+      await sendApiRequest("/auth/logout", {
         method: "POST",
-        authenticated: false,
-        retry: false,
+        csrfToken: getCsrfToken(),
       });
     } finally {
       updateSession(null);
     }
-  }, [request, updateSession]);
+  }, [updateSession]);
 
   const verifyEmail = useCallback(
     (token) => request("/auth/verify-email", {

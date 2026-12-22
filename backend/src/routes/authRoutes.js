@@ -15,6 +15,8 @@ import {
   verifyEmail,
 } from "../controllers/authController.js";
 import authenticate from "../middleware/authenticate.js";
+import csrfProtection from "../middleware/csrf.js";
+import asyncHandler from "../utils/asyncHandler.js";
 import { getAllowedFrontendOrigins } from "../config/auth.js";
 
 const router = Router();
@@ -112,17 +114,17 @@ function requireSameOrigin(req, res, next) {
   return next();
 }
 
-router.post("/register", registrationLimiter, register);
-router.post("/quick-account", registrationLimiter, quickAccount);
-router.post("/verify-email", verificationLimiter, verifyEmail);
-router.post("/resend-verification", resendLimiter, resendVerificationEmail);
-router.post("/login", loginLimiter, login);
-router.post("/refresh", refreshLimiter, requireSameOrigin, refresh);
-router.post("/logout", requireSameOrigin, logout);
+router.post("/register", registrationLimiter, asyncHandler(register));
+router.post("/quick-account", registrationLimiter, asyncHandler(quickAccount));
+router.post("/verify-email", verificationLimiter, asyncHandler(verifyEmail));
+router.post("/resend-verification", resendLimiter, asyncHandler(resendVerificationEmail));
+router.post("/login", loginLimiter, asyncHandler(login));
+router.post("/refresh", refreshLimiter, requireSameOrigin, csrfProtection, asyncHandler(refresh));
+router.post("/logout", requireSameOrigin, csrfProtection, asyncHandler(logout));
 router.get("/me", authenticate, me);
-router.patch("/profile", authenticate, profileUpdateLimiter, updateProfile);
-router.patch("/password", authenticate, passwordUpdateLimiter, updatePassword);
-router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
-router.post("/reset-password", resetPasswordLimiter, resetPassword);
+router.patch("/profile", authenticate, profileUpdateLimiter, asyncHandler(updateProfile));
+router.patch("/password", authenticate, passwordUpdateLimiter, asyncHandler(updatePassword));
+router.post("/forgot-password", forgotPasswordLimiter, asyncHandler(forgotPassword));
+router.post("/reset-password", resetPasswordLimiter, asyncHandler(resetPassword));
 
 export default router;

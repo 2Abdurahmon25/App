@@ -1,7 +1,6 @@
 import bcrypt from "bcryptjs";
 import {
   createHash,
-  createHmac,
   randomBytes,
   randomInt,
   randomUUID,
@@ -17,7 +16,10 @@ import {
   signAccessToken,
 } from "../config/auth.js";
 import {
+  createCsrfToken,
   createRefreshSession,
+  CSRF_COOKIE_NAME,
+  getCsrfCookieOptions,
   getRefreshCookieOptions,
   hashPasswordResetCode,
   hashToken as hashSessionToken,
@@ -31,8 +33,6 @@ const minimumPasswordLength = 8;
 const maximumPasswordBytes = 72;
 const verificationResendCooldownMs = 60 * 1000;
 const refreshConcurrencyGraceMs = 10 * 1000;
-const refreshCookieName = "eduflow_refresh";
-const refreshCookiePath = "/api/auth";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const verificationResponseMessage =
   "Agar bu manzil uchun tasdiqlanmagan hisob mavjud bo‘lsa, tasdiqlash xati yuboriladi.";
@@ -175,64 +175,16 @@ async function sendAccountEmail({ to, subject, text }) {
   }
 }
 
-function setRefreshCookie(res, token, expiresAt, rememberMe) {
-  const sameSite = getRefreshCookieSameSite();
-  const options = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production" || sameSite === "none",
-    sameSite,
-    path: refreshCookiePath,
-  };
-
-  if (rememberMe) {
-    options.maxAge = Math.max(0, expiresAt.getTime() - Date.now());
-  }
-
-  res.cookie(refreshCookieName, token, options);
+function setRefreshCookies(res, refreshToken, rememberMe) {
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(rememberMe));
+  res.cookie(CSRF_COOKIE_NAME, createCsrfToken(), getCsrfCookieOptions());
 }
 
 function clearRefreshCookie(res) {
-  const sameSite = getRefreshCookieSameSite();
-  res.clearCookie(refreshCookieName, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production" || sameSite === "none",
-    sameSite,
-    path: refreshCookiePath,
-  });
-}
-
-async function revokeRefreshFamily(userId, familyId) {
-  await User.updateOne(
-    { _id: userId },
-    { $set: { "refreshTokens.$[session].revokedAt": new Date() } },
-    {
-      arrayFilters: [
-        {
-          "session.familyId": familyId,
-          "session.revokedAt": null,
-        },
-      ],
-    },
-  );
-}
-
-function hasRecentRefreshSuccessor(user, session, now = Date.now()) {
-  const revokedAt = new Date(session.revokedAt).getTime();
-  if (
-    !Number.isFinite(revokedAt) ||
-    revokedAt > now ||
-    now - revokedAt > refreshConcurrencyGraceMs
-  ) {
-    return false;
-  }
-
-  return user.refreshTokens.some(
-    (entry) =>
-      entry.familyId === session.familyId &&
-      !entry.revokedAt &&
-      new Date(entry.expiresAt).getTime() > now &&
-      new Date(entry.createdAt).getTime() >= revokedAt,
-  );
+  const options = getRefreshCookieOptions(false);
+  delete options.maxAge;
+  res.clearCookie(REFRESH_COOKIE_NAME, options);
+  res.clearCookie(CSRF_COOKIE_NAME, getCsrfCookieOptions());
 }
 
 function getVerificationFields() {
@@ -646,7 +598,7 @@ export async function quickAccount(req, res, next) {
       rememberMe: true,
     });
 
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(true));
+    setRefreshCookies(res, refreshToken, true);
     return res.status(201).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -704,11 +656,7 @@ export async function login(req, res, next) {
       rememberMe,
     });
 
-    res.cookie(
-      REFRESH_COOKIE_NAME,
-      refreshToken,
-      getRefreshCookieOptions(rememberMe),
-    );
+    setRefreshCookies(res, refreshToken, rememberMe);
     return res.status(200).json({
       accessToken: signAccessToken(user, familyId),
       user: getPublicUser(user),
@@ -720,7 +668,7 @@ export async function login(req, res, next) {
 
 // POST /api/auth/refresh
 export async function refresh(req, res, next) {
-  const refreshToken = req.cookies?.[refreshCookieName];
+  const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
   if (!tokenHasValidFormat(refreshToken)) {
     clearRefreshCookie(res);
     return res
@@ -824,11 +772,7 @@ export async function refresh(req, res, next) {
       rememberMe: session.rememberMe === true,
     });
 
-    res.cookie(
-      REFRESH_COOKIE_NAME,
-      nextRefreshToken,
-      getRefreshCookieOptions(session.rememberMe === true),
-    );
+    setRefreshCookies(res, nextRefreshToken, session.rememberMe === true);
     return res.status(200).json({
       accessToken: signAccessToken(user, session.familyId),
       user: getPublicUser(user),
