@@ -313,6 +313,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 function Home() {
   const { t } = usePreferences();
   const [openFaq, setOpenFaq] = useState(null);
+  const [activeTab, setActiveTab] = useState("quiz");
   const demoLesson = CHESS_LESSONS[2];
 
   return (
