@@ -450,9 +450,18 @@
 
 .home-quiz-subject-desc {
   margin: 6px 0 0;
-  color: var(--ink-secondary);
-  font-size: 15px;
+  color: var(--ink-primary);
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.5;
+}
+
+.home-quiz-subject-note {
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .home-quiz-options {
@@ -563,6 +572,39 @@
 .home-quiz-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Dedicated Chess Demo section */
+.home-chess-section {
+  background: var(--bg-canvas);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.home-chess-section-inner {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 72px 24px;
+}
+
+.home-chess-section-inner h2 {
+  margin: 8px 0 0;
+  max-width: 38ch;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.home-chess-section .home-chess-demo {
+  margin-top: 24px;
+}
+
+.home-chess-section .home-quiz-link {
+  display: inline-block;
+  margin-top: 18px;
 }
 
 /* Chess demo (scoped overrides; board props/CSS untouched) */

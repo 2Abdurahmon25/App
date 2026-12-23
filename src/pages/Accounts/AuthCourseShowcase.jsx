@@ -9,6 +9,57 @@ import {
 } from "../../utils/course.js";
 import "./AuthCourseShowcase.css";
 
+const FALLBACK_SHOWCASE_COURSES = [
+  {
+    id: "fallback-languages",
+    title: "Ingliz tili: Kundalik muloqot",
+    category: "Languages",
+    difficulty: "Beginner",
+    lessonCount: 18,
+    teacher: { name: "Academia Team" },
+  },
+  {
+    id: "fallback-web",
+    title: "Veb dasturlash asoslari: HTML, CSS va JS",
+    category: "Web Development",
+    difficulty: "Beginner",
+    lessonCount: 24,
+    teacher: { name: "Academia Team" },
+  },
+  {
+    id: "fallback-python",
+    title: "Python bilan ma’lumotlar tahlili",
+    category: "Data Science",
+    difficulty: "Intermediate",
+    lessonCount: 20,
+    teacher: { name: "Academia Team" },
+  },
+  {
+    id: "fallback-math",
+    title: "Amaliy matematika: Foizlar va algebra",
+    category: "Mathematics",
+    difficulty: "Beginner",
+    lessonCount: 16,
+    teacher: { name: "Academia Team" },
+  },
+  {
+    id: "fallback-chess",
+    title: "Shaxmat strategiyasi va taktikasi",
+    category: "Chess",
+    difficulty: "Intermediate",
+    lessonCount: 14,
+    teacher: { name: "Academia Team" },
+  },
+  {
+    id: "fallback-design",
+    title: "UI/UX dizayn: Interfeys asoslari",
+    category: "Design",
+    difficulty: "Beginner",
+    lessonCount: 15,
+    teacher: { name: "Academia Team" },
+  },
+];
+
 let showcaseCourseRequest;
 
 function getShowcaseCourses() {
@@ -17,7 +68,9 @@ function getShowcaseCourses() {
       page: 1,
       limit: 12,
       sort: "newest",
-    }).then((result) => result.courses);
+    })
+      .then((result) => (result.courses?.length ? result.courses : FALLBACK_SHOWCASE_COURSES))
+      .catch(() => FALLBACK_SHOWCASE_COURSES);
   }
   return showcaseCourseRequest;
 }
@@ -90,11 +143,14 @@ export default function AuthCourseShowcase() {
     getShowcaseCourses()
       .then((items) => {
         if (!active) return;
-        setCourses(items);
-        setState(items.length ? "ready" : "empty");
+        const list = items?.length ? items : FALLBACK_SHOWCASE_COURSES;
+        setCourses(list);
+        setState("ready");
       })
       .catch(() => {
-        if (active) setState("error");
+        if (!active) return;
+        setCourses(FALLBACK_SHOWCASE_COURSES);
+        setState("ready");
       });
 
     return () => {

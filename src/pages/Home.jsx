@@ -10,8 +10,7 @@ const QUIZ_SUBJECTS = [
   { id: "languages", answer: 0, search: "language" },
   { id: "web", answer: 1, search: "web" },
   { id: "data", answer: 2, search: "python" },
-  { id: "math", answer: 1, search: "math" },
-  { id: "chess", answer: 1, search: "chess" },
+  { id: "math", answer: 1, search: "math", topicNote: "Foizlarni hisoblash · Percentage calculation" },
   { id: "design", answer: 1, search: "design" },
 ];
 
@@ -139,6 +138,9 @@ function QuizPlayground({ t }) {
                 <p className="home-quiz-subject-desc">
                   {t(`home.quiz.${subject.id}.question`)}
                 </p>
+                {subject.topicNote && (
+                  <p className="home-quiz-subject-note">{subject.topicNote}</p>
+                )}
               </div>
             </div>
 
@@ -440,6 +442,19 @@ function Home() {
                 <CosmeticsPlayground t={t} />
               </div>
             )}
+          </div>
+        </section>
+
+        <section className="home-chess-section" id="chess-demo" aria-labelledby="home-chess-section-title">
+          <div className="home-chess-section-inner">
+            <p className="home-section-eyebrow">{t("home.tabChess")}</p>
+            <h2 id="home-chess-section-title">{t("home.chessIntro")}</h2>
+            <div className="home-chess-demo">
+              <ChessLessonBoard lessonId={demoLesson.id} />
+            </div>
+            <Link className="home-quiz-link" to="/courses?search=chess">
+              {t("home.quiz.viewCourses")} →
+            </Link>
           </div>
         </section>
 
