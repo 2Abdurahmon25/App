@@ -493,8 +493,19 @@
   }
 }
 
-.theme-toggle-btn {
-  view-transition-name: theme-toggle;
+/* Keep the old page visible until the new theme has fully expanded. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+}
+
+::view-transition-old(root) {
+  z-index: 0;
 }
 
 .theme-morph-svg {
