@@ -493,19 +493,45 @@
   }
 }
 
-/* Keep the old page visible until the new theme has fully expanded. */
+/* Reveal the new theme directly from the theme toggle's viewport position. */
+@keyframes navbar-theme-circle-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+
+  to {
+    clip-path: circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  display: block;
 }
 
 ::view-transition-new(root) {
   z-index: 1;
+  animation: navbar-theme-circle-reveal 1450ms cubic-bezier(0.65, 0, 0.35, 1) both;
 }
 
 ::view-transition-old(root) {
   z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 .theme-morph-svg {

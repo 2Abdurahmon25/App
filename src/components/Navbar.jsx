@@ -175,42 +175,32 @@ function Navbar() {
                 const rect = event.currentTarget.getBoundingClientRect();
                 const x = rect.left + rect.width / 2;
                 const y = rect.top + rect.height / 2;
-                const endRadius = Math.hypot(
+                const endRadius = Math.ceil(Math.hypot(
                   Math.max(x, window.innerWidth - x),
                   Math.max(y, window.innerHeight - y),
-                );
+                ));
+                const root = document.documentElement;
+
+                // Pass the icon's exact viewport position to the CSS view-transition animation.
+                root.style.setProperty("--theme-reveal-x", `${x}px`);
+                root.style.setProperty("--theme-reveal-y", `${y}px`);
+                root.style.setProperty("--theme-reveal-radius", `${endRadius}px`);
 
                 isThemeTransitioningRef.current = true;
                 const transition = document.startViewTransition(() => {
-                  document.documentElement.dataset.theme = nextTheme;
+                  root.dataset.theme = nextTheme;
                   window.localStorage.setItem("edu-theme", nextTheme);
                   flushSync(() => {
                     setTheme(nextTheme);
                   });
                 });
 
-                transition.ready
-                  .then(() => {
-                    document.documentElement.animate(
-                      {
-                        clipPath: [
-                          `circle(0px at ${x}px ${y}px)`,
-                          `circle(${endRadius}px at ${x}px ${y}px)`,
-                        ],
-                      },
-                      {
-                        duration: 1250,
-                        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-                        fill: "both",
-                        pseudoElement: "::view-transition-new(root)",
-                      },
-                    );
-                  })
-                  .catch(() => {});
-
                 transition.finished
                   .catch(() => {})
                   .finally(() => {
+                    root.style.removeProperty("--theme-reveal-x");
+                    root.style.removeProperty("--theme-reveal-y");
+                    root.style.removeProperty("--theme-reveal-radius");
                     isThemeTransitioningRef.current = false;
                   });
               }}
