@@ -1,0 +1,229 @@
+/* Global UI, typography, layout, animation & accessibility polish */
+
+/* Prevent horizontal overflow on all screen sizes */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Scroll margin so anchor targets never hide behind sticky navbar */
+section,
+[id],
+h1,
+h2,
+h3 {
+  scroll-margin-top: 84px;
+}
+
+/* Typography fundamentals */
+body {
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.1;
+}
+
+/* Heading rhythm: margin-top = 2x margin-bottom */
+main section > h2,
+main article > h2 {
+  margin-top: 2em;
+  margin-bottom: 1em;
+}
+
+/* Baseline alignment for mixed-size text runs */
+.home-stat-value,
+.baseline-align {
+  align-items: baseline;
+}
+
+/* Left-align longer paragraphs */
+p {
+  max-width: 72ch;
+}
+
+/* Clearly distinguish 0 from O in code, numbers, and monospace text */
+code,
+pre,
+kbd,
+samp,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-feature-settings: "zero" 1, "ss01" 1;
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+
+/* Right-align numeric table cells */
+table td[data-numeric="true"],
+table th[data-numeric="true"],
+table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Hanging opening quote for blockquotes */
+blockquote {
+  position: relative;
+  padding-left: 1.25em;
+  margin-left: 0;
+}
+
+blockquote::before {
+  content: "“";
+  position: absolute;
+  left: 0;
+  top: -0.1em;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 1.8em;
+  line-height: 1;
+  color: var(--accent-primary, #2f855a);
+}
+
+/* Buttons: never wrap text, comfortable touch target */
+button,
+.btn {
+  white-space: nowrap;
+}
+
+button svg,
+.icon-btn {
+  min-width: 20px;
+  min-height: 20px;
+}
+
+/* Blue-tinted neutrals & layered soft shadows */
+:root {
+  --shadow-layered:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 4px 10px rgba(15, 23, 42, 0.06),
+    0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+/* Toasts / notifications generous padding */
+.toast,
+[role="status"].toast,
+[role="alert"].toast {
+  padding: 12px 16px;
+}
+
+/* Full-height sections safe for mobile browser bars */
+.full-svh {
+  min-height: 100svh;
+}
+
+/* Clearable input wrapper with dissolve animation */
+.ac-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.ac-input-wrap > input {
+  width: 100%;
+  padding-right: 40px !important;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.ac-input-wrap > input.is-dissolving {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+.ac-input-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.85);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted, #64748b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.ac-input-wrap.has-value > .ac-input-clear {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  pointer-events: auto;
+}
+
+.ac-input-clear:hover {
+  background: var(--bg-sunken, rgba(100, 116, 139, 0.14));
+  color: var(--ink-primary, #0f172a);
+}
+
+/* Skeleton loader & smooth reveal */
+@keyframes ac-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--bg-sunken, rgba(148, 163, 184, 0.16)) 25%,
+    var(--border-subtle, rgba(148, 163, 184, 0.28)) 50%,
+    var(--bg-sunken, rgba(148, 163, 184, 0.16)) 75%
+  );
+  background-size: 200% 100%;
+  animation: ac-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes ac-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.skeleton-reveal {
+  animation: ac-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Error state with retry helper */
+.ac-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--status-error-border, rgba(220, 38, 38, 0.35));
+  border-radius: 12px;
+  background: var(--status-error-bg, rgba(220, 38, 38, 0.08));
+  color: var(--status-error-ink, #b91c1c);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-input-wrap > input,
+  .ac-input-clear,
+  .skeleton,
+  .skeleton-reveal {
+    animation: none;
+    transition: none;
+  }
+}

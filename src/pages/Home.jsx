@@ -347,7 +347,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
                 className="home-stat-digit-strip"
                 style={{
                   transform: started ? `translateY(-${digit * 1.1}em)` : "translateY(0)",
-                  transitionDelay: `${index * 380}ms`,
+                  transitionDelay: `${index * 120}ms`,
                 }}
               >
                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
@@ -490,14 +490,19 @@ function Home() {
           </div>
         </section>
 
-        <section className="home-stats" id="about" aria-label={t("home.statsAriaLabel")}>
+        <section className="home-stats" id="about" aria-labelledby="home-stats-title">
           <div className="home-stats-header">
-            <p className="home-section-eyebrow">{t("home.statsAriaLabel")}</p>
+            <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
           </div>
           <div className="home-stats-inner">
             <AnimatedStat target={124} prefix="+" label={t("home.statsCoursesLabel")} />
             <AnimatedStat target={50} prefix="+" label={t("home.statsTracksLabel")} />
             <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
+          </div>
+          <div className="home-stats-cta">
+            <Link className="btn btn-primary" to="/create-account">
+              {t("nav.getStarted")}
+            </Link>
           </div>
         </section>
 
