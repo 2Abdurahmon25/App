@@ -24,6 +24,38 @@ const FRAMES = ["bronze", "silver", "gold", "emerald", "aurora", "obsidian"];
 const BACKGROUNDS = ["paper", "forest", "dusk", "amber", "slate", "ocean"];
 const FAQ_ITEMS = ["free", "languages", "lives", "rank", "certificates"];
 const STUDIO_TRACKS = ["languages", "math", "chess", "it"];
+const CARD_STACKS = [
+  {
+    id: "tech",
+    title: "Dasturlash va IT",
+    subtitle: "Veb, Python va zamonaviy interfeyslar",
+    cards: [
+      { title: "HTML, CSS va JS", tag: "Veb", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
+      { title: "Python va tahlil", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
+      { title: "UI/UX dizayn", tag: "Dizayn", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
+    ],
+  },
+  {
+    id: "logic",
+    title: "Mantiq va strategiya",
+    subtitle: "Shaxmat, matematika va tahliliy fikrlash",
+    cards: [
+      { title: "Shaxmat taktikasi", tag: "Shaxmat", image: "/images/course-covers/chess.jpg", link: "/courses?search=chess" },
+      { title: "Amaliy matematika", tag: "Matematika", image: "/images/course-covers/math.jpg", link: "/courses?search=math" },
+      { title: "Ma’lumotlar mantiqi", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
+    ],
+  },
+  {
+    id: "languages",
+    title: "Tillar va ijod",
+    subtitle: "Muloqot, dizayn va kundalik ko‘nikmalar",
+    cards: [
+      { title: "Ingliz tili", tag: "Tillar", image: "/images/course-covers/languages.jpg", link: "/courses?search=language" },
+      { title: "Vizual dizayn", tag: "Dizayn", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
+      { title: "Veb loyihalar", tag: "Veb", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
+    ],
+  },
+];
 
 function SparkIcon() {
   return (
@@ -336,6 +368,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 function Home() {
   const { t } = usePreferences();
   const [openFaq, setOpenFaq] = useState(null);
+  const [openStack, setOpenStack] = useState(null);
   const [activeTab, setActiveTab] = useState("quiz");
   const demoLesson = CHESS_LESSONS[2];
 
@@ -466,6 +499,57 @@ function Home() {
             <AnimatedStat target={124} prefix="+" label={t("home.statsCoursesLabel")} />
             <AnimatedStat target={50} prefix="+" label={t("home.statsTracksLabel")} />
             <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
+          </div>
+        </section>
+
+        <section className="home-stacks" aria-labelledby="home-stacks-title">
+          <div className="home-stacks-inner">
+            <div className="home-stacks-header">
+              <p className="home-section-eyebrow">Yo‘nalishlar</p>
+              <h2 id="home-stacks-title">Uchta asosiy to‘plamni ochib ko‘ring</h2>
+              <p className="home-stacks-subtitle">
+                Har bir to‘plam ustiga bosing va ichidagi kurslarni yoyib ko‘ring.
+              </p>
+            </div>
+            <div className="home-stacks-grid">
+              {CARD_STACKS.map((stack) => {
+                const isOpen = openStack === stack.id;
+                return (
+                  <div
+                    key={stack.id}
+                    className={`home-stack${isOpen ? " is-open" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="home-stack-deck"
+                      aria-expanded={isOpen}
+                      aria-label={`${stack.title} — ${isOpen ? "yopish" : "yoyish"}`}
+                      onClick={() => setOpenStack(isOpen ? null : stack.id)}
+                    >
+                      {stack.cards.map((card, cardIdx) => (
+                        <div
+                          key={card.title}
+                          className={`home-stack-card home-stack-card--${cardIdx + 1}`}
+                        >
+                          <img src={card.image} alt="" loading="lazy" />
+                          <div className="home-stack-card-body">
+                            <span>{card.tag}</span>
+                            <strong>{card.title}</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </button>
+                    <div className="home-stack-meta">
+                      <h3>{stack.title}</h3>
+                      <p>{stack.subtitle}</p>
+                      <span className="home-stack-hint">
+                        {isOpen ? "Yig‘ish uchun bosing ↑" : "Yoyish uchun bosing ↓"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 

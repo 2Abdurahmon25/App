@@ -1,25 +1,37 @@
 .auth-layout {
   display: grid;
-  min-height: 100vh;
-  min-height: 100svh;
-  grid-template-columns: minmax(0, 0.92fr) minmax(460px, 1.08fr);
-  background: var(--bg-canvas);
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1.25fr) minmax(460px, 0.75fr);
+  background:
+    radial-gradient(ellipse at 2% 2%, rgba(216, 233, 223, 0.82), transparent 55%),
+    linear-gradient(145deg, #f3f7f4 0%, #f8faf8 56%, var(--bg-canvas) 100%);
+}
+
+:root[data-theme="dark"] .auth-layout {
+  background:
+    radial-gradient(ellipse at 2% 2%, rgba(36, 92, 69, 0.28), transparent 58%),
+    var(--bg-canvas);
 }
 
 .auth-layout-content {
   display: grid;
   min-width: 0;
-  min-height: 100vh;
-  min-height: 100svh;
-  grid-template-rows: auto minmax(0, 1fr);
-  padding: 20px clamp(28px, 5vw, 84px) 36px;
-  background: var(--bg-canvas);
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 20px clamp(28px, 5vw, 84px);
+  overflow-y: auto;
+  background: transparent;
 }
 
 .auth-preferences-bar {
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 20;
   display: flex;
   align-items: center;
-  justify-self: end;
   gap: 8px;
   padding: 4px;
   border: 1px solid var(--border-subtle);
@@ -83,15 +95,20 @@
 
 @media (max-width: 760px) {
   .auth-layout {
+    height: auto;
+    overflow: visible;
     grid-template-columns: minmax(0, 1fr);
   }
 
   .auth-layout-content {
+    height: auto;
     min-height: auto;
     padding: 28px 20px 40px;
   }
 
   .auth-preferences-bar {
+    position: static;
+    justify-self: end;
     margin-bottom: 20px;
   }
 

@@ -1,15 +1,15 @@
 .auth-showcase {
-  position: relative;
+  position: sticky;
+  top: 0;
+  align-self: start;
   display: flex;
   min-width: 0;
-  min-height: 100vh;
-  min-height: 100svh;
+  height: 100vh;
+  height: 100svh;
   overflow: hidden;
   align-items: stretch;
-  padding: clamp(30px, 4vw, 64px);
-  background:
-    radial-gradient(ellipse at 2% 2%, rgba(216, 233, 223, 0.82), transparent 48%),
-    linear-gradient(145deg, #f3f7f4 0%, #f8faf8 56%, #f4f6f7 100%);
+  padding: 0;
+  background: transparent;
   color: var(--ink-primary);
 }
 
@@ -29,7 +29,7 @@
   position: relative;
   z-index: 1;
   display: flex;
-  width: min(100%, 620px);
+  width: 100%;
   min-height: 0;
   flex-direction: column;
   margin: 0 auto;
@@ -87,8 +87,19 @@
   min-height: 260px;
   flex: 1 1 auto;
   overflow: hidden;
-  padding: 2px 3px;
+  padding: 0;
   mask-image: linear-gradient(to bottom, transparent 0, #000 4%, #000 96%, transparent 100%);
+}
+
+.auth-course-lanes {
+  display: grid;
+  width: 132%;
+  margin-left: -16%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  transform: rotate(6deg) scale(1.12);
+  transform-origin: center center;
 }
 
 .auth-course-track {
@@ -96,8 +107,13 @@
   flex-direction: column;
 }
 
-.auth-course-track.is-animated {
+.auth-course-track--up.is-animated {
   animation: auth-course-scroll var(--auth-scroll-duration) linear infinite;
+  will-change: transform;
+}
+
+.auth-course-track--down.is-animated {
+  animation: auth-course-scroll-reverse var(--auth-scroll-duration) linear infinite;
   will-change: transform;
 }
 
@@ -114,21 +130,26 @@
 }
 
 .auth-course-card {
-  display: grid;
-  min-height: 136px;
-  grid-template-columns: minmax(92px, 0.34fr) minmax(0, 1fr);
-  gap: 16px;
-  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid rgba(226, 230, 236, 0.92);
-  border-radius: 13px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 5px 18px rgba(16, 24, 40, 0.045);
+  box-shadow: 0 6px 20px rgba(16, 24, 40, 0.055);
 }
 
 .auth-course-thumbnail {
-  min-height: 112px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 0;
   background:
     linear-gradient(145deg, rgba(36, 92, 69, 0.14), rgba(36, 92, 69, 0.02)),
     #e8eee9;
@@ -138,6 +159,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .auth-course-details {
@@ -145,27 +167,28 @@
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: flex-start;
+  padding: 10px 11px 11px;
 }
 
 .auth-course-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 7px;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .auth-course-tags span {
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
-  padding: 2px 7px;
+  min-height: 18px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: #eef4ef;
   color: #315d47;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 650;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .auth-course-tags span + span {
@@ -178,24 +201,46 @@
   overflow: hidden;
   margin: 0;
   color: #182b3f;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.35;
+  line-height: 1.28;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
+.auth-course-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 4px 0 0;
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.auth-course-meta {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .auth-course-instructor,
 .auth-course-lessons {
-  margin: 5px 0 0;
+  margin: 0;
   color: var(--ink-secondary);
   font-size: 10px;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .auth-course-lessons {
-  margin-top: 2px;
   color: var(--ink-muted);
 }
 
@@ -306,6 +351,15 @@
   }
 }
 
+@keyframes auth-course-scroll-reverse {
+  from {
+    transform: translate3d(0, -50%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes auth-skeleton-shimmer {
   to {
     background-position: -200% 0;
@@ -330,6 +384,8 @@
 
 @media (max-width: 760px) {
   .auth-showcase {
+    position: relative;
+    height: auto;
     min-height: 0;
     padding: 22px 22px 12px;
   }
@@ -418,9 +474,7 @@
 }
 
 :root[data-theme="dark"] .auth-showcase {
-  background:
-    radial-gradient(ellipse at 2% 2%, rgba(36, 92, 69, 0.28), transparent 48%),
-    linear-gradient(145deg, var(--bg-canvas), var(--bg-surface) 56%, var(--bg-canvas));
+  background: transparent;
 }
 
 :root[data-theme="dark"] .auth-showcase-heading h2,

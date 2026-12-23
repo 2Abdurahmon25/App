@@ -152,18 +152,24 @@ export function getCourseCoverImage(course) {
   }
 
   const category = String(course?.category || "").toLocaleLowerCase();
-  if (/design|dizayn|ux/.test(category)) {
-    return "https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85";
+  if (/chess|shaxmat|strategy/.test(category)) {
+    return "/images/course-covers/chess.jpg";
   }
-  if (/business|biznes|marketing/.test(category)) {
-    return "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=85";
+  if (/design|dizayn|ux|ui/.test(category)) {
+    return "/images/course-covers/design.jpg";
   }
-  if (/science|fan|math|matem|biology|kimyo/.test(category)) {
-    return "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1200&q=85";
+  if (/data|python|analytics|ai/.test(category)) {
+    return "/images/course-covers/data.jpg";
+  }
+  if (/science|fan|math|matem|algebra|biology|kimyo/.test(category)) {
+    return "/images/course-covers/math.jpg";
   }
   if (/technology|texnolog|program|development|dasturlash|web/.test(category)) {
-    return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85";
+    return "/images/course-covers/web.jpg";
+  }
+  if (/language|til|english|ingliz/.test(category)) {
+    return "/images/course-covers/languages.jpg";
   }
 
-  return "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=85";
+  return "/images/course-covers/languages.jpg";
 }

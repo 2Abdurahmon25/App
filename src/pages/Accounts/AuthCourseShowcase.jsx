@@ -13,6 +13,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-languages",
     title: "Ingliz tili: Kundalik muloqot",
+    description: "So‘zlashuv, talaffuz va amaliy dialoglar orqali ingliz tilini tez o‘rganing.",
     category: "Languages",
     difficulty: "Beginner",
     lessonCount: 18,
@@ -21,6 +22,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-web",
     title: "Veb dasturlash asoslari: HTML, CSS va JS",
+    description: "Noldan zamonaviy, moslashuvchan veb-saytlar va ilovalar yaratishni o‘rganing.",
     category: "Web Development",
     difficulty: "Beginner",
     lessonCount: 24,
@@ -29,6 +31,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-python",
     title: "Python bilan ma’lumotlar tahlili",
+    description: "Ma’lumotlarni qayta ishlash, grafiklar chizish va real loyihalar ustida ishlang.",
     category: "Data Science",
     difficulty: "Intermediate",
     lessonCount: 20,
@@ -37,6 +40,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-math",
     title: "Amaliy matematika: Foizlar va algebra",
+    description: "Kundalik va imtihon masalalarini sodda hamda mantiqiy usulda yeching.",
     category: "Mathematics",
     difficulty: "Beginner",
     lessonCount: 16,
@@ -45,6 +49,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-chess",
     title: "Shaxmat strategiyasi va taktikasi",
+    description: "Interaktiv taxtada kombinatsiyalar, debutlar va endshpillarni mashq qiling.",
     category: "Chess",
     difficulty: "Intermediate",
     lessonCount: 14,
@@ -53,6 +58,7 @@ const FALLBACK_SHOWCASE_COURSES = [
   {
     id: "fallback-design",
     title: "UI/UX dizayn: Interfeys asoslari",
+    description: "Foydalanuvchiga qulay, toza va zamonaviy interfeyslar loyihalashni o‘zlashtiring.",
     category: "Design",
     difficulty: "Beginner",
     lessonCount: 15,
@@ -102,12 +108,17 @@ function CourseCardPreview({ course }) {
           )}
         </div>
         <h3>{course.title}</h3>
-        <p className="auth-course-instructor">
-          {instructor || t("auth.showcaseInstructorMissing")}
-        </p>
-        {lessonCount != null && (
-          <p className="auth-course-lessons">{lessonCount} {t("course.lessons")}</p>
+        {course.description && (
+          <p className="auth-course-description">{course.description}</p>
         )}
+        <div className="auth-course-meta">
+          <span className="auth-course-instructor">
+            {instructor || t("auth.showcaseInstructorMissing")}
+          </span>
+          {lessonCount != null && (
+            <span className="auth-course-lessons">{lessonCount} {t("course.lessons")}</span>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -158,47 +169,59 @@ export default function AuthCourseShowcase() {
     };
   }, []);
 
-  const canScroll = courses.length >= 3;
-  const courseList = (duplicate = false) => (
-    <div
-      className={`auth-course-list${duplicate ? " auth-course-list--duplicate" : ""}`}
-      aria-hidden={duplicate || undefined}
-    >
-      {courses.map((course, index) => (
-        <CourseCardPreview
-          course={course}
-          key={`${course._id || course.id || course.title}-${index}`}
-        />
-      ))}
-    </div>
-  );
+  const canScroll = courses.length >= 2;
+  const makeLane = (offset) => {
+    if (!courses.length) return [];
+    const rotated = [...courses.slice(offset), ...courses.slice(0, offset)];
+    return rotated.length < 4 ? [...rotated, ...rotated] : rotated;
+  };
+  const safeLaneOne = makeLane(0);
+  const safeLaneTwo = makeLane(1 % Math.max(courses.length, 1));
+  const safeLaneThree = makeLane(2 % Math.max(courses.length, 1));
+  const safeLaneFour = makeLane(4 % Math.max(courses.length, 1));
+  const safeLaneFive = makeLane(5 % Math.max(courses.length, 1));
+
+  const renderLane = (items, direction, laneKey) => {
+    const laneList = (duplicate = false) => (
+      <div
+        className={`auth-course-list${duplicate ? " auth-course-list--duplicate" : ""}`}
+        aria-hidden={duplicate || undefined}
+      >
+        {items.map((course, index) => (
+          <CourseCardPreview
+            course={course}
+            key={`${laneKey}-${course._id || course.id || course.title}-${index}`}
+          />
+        ))}
+      </div>
+    );
+
+    return (
+      <div
+        className={`auth-course-track auth-course-track--${direction}${canScroll ? " is-animated" : " is-static"}`}
+        style={canScroll
+          ? { "--auth-scroll-duration": `${Math.max(items.length, 4) * 7.5}s` }
+          : undefined}
+      >
+        {laneList()}
+        {canScroll && laneList(true)}
+      </div>
+    );
+  };
 
   return (
     <aside className="auth-showcase" aria-label={t("auth.showcaseLabel")}>
       <div className="auth-showcase-glow" aria-hidden="true" />
       <div className="auth-showcase-inner">
-        <a className="auth-showcase-brand" href="/" aria-label={t("auth.showcaseBrand")}>
-          Academia<span>.</span>
-        </a>
-        <div className="auth-showcase-heading">
-          <p className="auth-showcase-eyebrow">{t("auth.showcaseEyebrow")}</p>
-          <h2>{t("auth.showcaseHeadline")}</h2>
-          <p className="auth-showcase-description">
-            {t("auth.showcaseDescription")}
-          </p>
-        </div>
-
         <div className={`auth-course-window${canScroll ? " is-scrollable" : ""}`}>
           {state === "loading" && <CourseSkeleton />}
           {state === "ready" && (
-            <div
-              className={`auth-course-track${canScroll ? " is-animated" : " is-static"}`}
-              style={canScroll
-                ? { "--auth-scroll-duration": `${courses.length * 4.5}s` }
-                : undefined}
-            >
-              {courseList()}
-              {canScroll && courseList(true)}
+            <div className="auth-course-lanes">
+              {renderLane(safeLaneOne, "up", "lane1")}
+              {renderLane(safeLaneTwo, "down", "lane2")}
+              {renderLane(safeLaneThree, "up", "lane3")}
+              {renderLane(safeLaneFour, "down", "lane4")}
+              {renderLane(safeLaneFive, "up", "lane5")}
             </div>
           )}
           {state === "empty" && (
@@ -216,9 +239,6 @@ export default function AuthCourseShowcase() {
             </div>
           )}
         </div>
-        <p className="auth-showcase-footnote">
-          {t("auth.showcaseFootnote")}
-        </p>
       </div>
     </aside>
   );
