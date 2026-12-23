@@ -7,7 +7,7 @@
 }
 
 .course-catalog-page {
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg-canvas);
 }
 
@@ -16,7 +16,7 @@
 }
 
 .course-catalog-shell {
-  min-height: 100vh;
+  min-height: 100svh;
   margin-left: 248px;
 }
 

@@ -1,11 +1,11 @@
 .admin-workspace-page {
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
 .admin-workspace-main {
-  min-height: 100vh;
+  min-height: 100svh;
   margin-left: 248px;
 }
 

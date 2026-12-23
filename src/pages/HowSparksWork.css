@@ -1,5 +1,5 @@
 .how-page {
-  min-height: 100vh;
+  min-height: 100svh;
   background: linear-gradient(180deg, var(--accent-tint), transparent 340px), var(--bg-canvas);
   color: var(--ink-primary);
 }

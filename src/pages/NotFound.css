@@ -1,11 +1,11 @@
 .not-found-page {
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
 .not-found-main {
-  min-height: calc(100vh - 64px);
+  min-height: calc(100svh - 64px);
   display: grid;
   place-items: center;
   padding: 48px 20px;

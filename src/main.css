@@ -225,14 +225,14 @@ html {
 
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
 #root {
-  min-height: 100vh;
+  min-height: 100svh;
 }
 
 button,
@@ -293,7 +293,7 @@ button:not(:disabled) {
 
 .route-loading,
 .app-error {
-  min-height: 100vh;
+  min-height: 100svh;
   display: grid;
   place-content: center;
   gap: 1rem;

@@ -509,11 +509,7 @@ function Home() {
         <section className="home-stacks" aria-labelledby="home-stacks-title">
           <div className="home-stacks-inner">
             <div className="home-stacks-header">
-              <p className="home-section-eyebrow">Yo‘nalishlar</p>
               <h2 id="home-stacks-title">Uchta asosiy to‘plamni ochib ko‘ring</h2>
-              <p className="home-stacks-subtitle">
-                Har bir to‘plam ustiga bosing va ichidagi kurslarni yoyib ko‘ring.
-              </p>
             </div>
             <div className="home-stacks-grid">
               {CARD_STACKS.map((stack) => {
@@ -553,6 +549,11 @@ function Home() {
                   </div>
                 );
               })}
+            </div>
+            <div className="home-stacks-cta">
+              <Link className="btn btn-primary" to="/create-account">
+                Check out
+              </Link>
             </div>
           </div>
         </section>

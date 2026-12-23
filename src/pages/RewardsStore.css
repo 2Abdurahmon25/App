@@ -356,7 +356,7 @@
 
 /* Shop layout (shared with the legacy Shop page styles) */
 .shop-page {
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg-canvas);
   color: var(--ink-primary);
 }

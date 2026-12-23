@@ -227,3 +227,90 @@ button svg,
     transition: none;
   }
 }
+
+/* ---------- Cross-device responsive safeguards ---------- */
+
+/* Images and media never distort or exceed their containers */
+img,
+video,
+svg,
+iframe {
+  max-width: 100%;
+}
+
+/* Tables remain usable on narrow viewports */
+table {
+  max-width: 100%;
+}
+
+/* Small smartphones (320px - 430px) */
+@media (max-width: 430px) {
+  .home-stacks-inner,
+  .home-stats,
+  .home-faq-inner,
+  .home-hero-inner,
+  .home-how-inner,
+  .home-playground-inner {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .home-stack-deck {
+    max-width: 280px;
+    height: 220px;
+  }
+
+  .home-stack-card img {
+    height: 136px;
+  }
+
+  .btn {
+    padding-left: 14px;
+    padding-right: 14px;
+    font-size: 13.5px;
+  }
+}
+
+/* Extra-small smartphones (320px - 374px) */
+@media (max-width: 374px) {
+  .home-stack-deck {
+    max-width: 256px;
+    height: 204px;
+  }
+
+  .home-stack-card img {
+    height: 124px;
+  }
+}
+
+/* 2K, 4K & Ultrawide displays (1921px+) */
+@media (min-width: 1921px) {
+  .home-hero-inner,
+  .home-how-inner,
+  .home-about-inner,
+  .home-stacks-inner,
+  .home-footer-inner,
+  .navbar-inner {
+    max-width: 1440px;
+  }
+
+  .learning-workspace-inner {
+    max-width: 1600px;
+  }
+}
+
+/* 4K & TV displays (2561px+) */
+@media (min-width: 2561px) {
+  html {
+    font-size: 17px;
+  }
+
+  .home-hero-inner,
+  .home-how-inner,
+  .home-about-inner,
+  .home-stacks-inner,
+  .home-footer-inner,
+  .navbar-inner {
+    max-width: 1680px;
+  }
+}

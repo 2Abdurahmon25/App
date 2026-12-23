@@ -1,6 +1,6 @@
 .auth-layout {
   display: grid;
-  height: 100vh;
+  height: 100svh;
   height: 100svh;
   overflow: hidden;
   grid-template-columns: minmax(0, 1.25fr) minmax(460px, 0.75fr);
