@@ -316,9 +316,9 @@ function CosmeticsPlayground({ t }) {
 }
 
 function AnimatedStat({ target, prefix = "", suffix = "", label }) {
-  const [value, setValue] = useState(0);
   const [started, setStarted] = useState(false);
   const ref = useRef(null);
+  const digits = String(target).split("").map(Number);
 
   useEffect(() => {
     const el = ref.current;
@@ -336,29 +336,28 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
     return () => observer.disconnect();
   }, [started]);
 
-  useEffect(() => {
-    if (!started) return undefined;
-    const duration = 2400;
-    const startTime = performance.now();
-    let rafId = 0;
-
-    const tick = (now) => {
-      const progress = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(target * eased));
-      if (progress < 1) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [started, target]);
-
   return (
     <div className="home-stat-card" ref={ref}>
-      <strong className="home-stat-value">
-        {prefix}{value}{suffix}
+      <strong className="home-stat-value" aria-label={`${prefix}${target}${suffix}`}>
+        {prefix && <span className="home-stat-affix" aria-hidden="true">{prefix}</span>}
+        <span className="home-stat-digits" aria-hidden="true">
+          {digits.map((digit, index) => (
+            <span className="home-stat-digit-window" key={index}>
+              <span
+                className="home-stat-digit-strip"
+                style={{
+                  transform: started ? `translateY(-${digit * 1.1}em)` : "translateY(0)",
+                  transitionDelay: `${index * 380}ms`,
+                }}
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                  <span className="home-stat-digit" key={n}>{n}</span>
+                ))}
+              </span>
+            </span>
+          ))}
+        </span>
+        {suffix && <span className="home-stat-affix" aria-hidden="true">{suffix}</span>}
       </strong>
       <span className="home-stat-label">{label}</span>
     </div>
