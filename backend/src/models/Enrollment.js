@@ -19,8 +19,12 @@ const enrollmentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["active", "completed"],
+      enum: ["active", "completed", "dropped"],
       default: "active",
+    },
+    lastViewedLessonId: {
+      type: String,
+      default: "",
     },
     completedLessons: {
       type: [String],

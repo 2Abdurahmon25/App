@@ -1,4 +1,6 @@
 import Course from "../models/Course.js";
+import AuditLog from "../models/AuditLog.js";
+import { recordAuditLog } from "../services/auditService.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
 import { revokeAllUserSessions } from "../services/tokenService.js";
@@ -189,6 +191,15 @@ export async function updateAdminUserRole(req, res, next) {
     user.role = role;
     await user.save();
     await revokeAllUserSessions(user._id);
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "admin.user_role_updated",
+      targetType: "user",
+      targetId: user._id,
+      metadata: { newRole: role },
+      ipAddress: req.ip,
+    });
     return res.status(200).json({ user: publicAdminUser(user) });
   } catch (error) {
     return next(error);
@@ -211,7 +222,47 @@ export async function updateAdminCourseStatus(req, res, next) {
 
     course.status = status;
     await course.save();
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "admin.course_status_updated",
+      targetType: "course",
+      targetId: course._id,
+      metadata: { status },
+      ipAddress: req.ip,
+    });
     return res.status(200).json({ course });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/audit-logs
+export async function getAdminAuditLogs(req, res, next) {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
+    const skip = (page - 1) * limit;
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find()
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("actor", "name email role")
+        .lean(),
+      AuditLog.countDocuments(),
+    ]);
+
+    return res.status(200).json({
+      logs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (error) {
     return next(error);
   }

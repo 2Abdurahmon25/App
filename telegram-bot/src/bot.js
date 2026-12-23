@@ -1,0 +1,79 @@
+import "dotenv/config";
+import { Telegraf } from "telegraf";
+import { handleStart } from "./commands/start.js";
+import { registerAdminHandlers } from "./handlers/adminHandler.js";
+import { registerStudentHandlers } from "./handlers/studentHandler.js";
+import { registerTeacherHandlers } from "./handlers/teacherHandler.js";
+import { languageKeyboard, roleMainKeyboard } from "./keyboards/mainKeyboard.js";
+import { getUserContext, updateLanguage } from "./services/apiService.js";
+import { t } from "./utils/i18n.js";
+
+const token = process.env.TELEGRAM_BOT_TOKEN;
+if (!token) {
+  console.error("TELEGRAM_BOT_TOKEN is required.");
+  process.exit(1);
+}
+
+const bot = new Telegraf(token);
+
+bot.start(handleStart);
+registerStudentHandlers(bot);
+registerTeacherHandlers(bot);
+registerAdminHandlers(bot);
+
+bot.command("help", async (ctx) => {
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ linked: false, language: "uz" }));
+  await ctx.reply(t(ctxData.language || "uz", "helpText"));
+});
+
+bot.command("language", async (ctx) => {
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ linked: false, language: "uz" }));
+  await ctx.reply(t(ctxData.language || "uz", "welcome"), languageKeyboard());
+});
+
+bot.command("menu", async (ctx) => {
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ linked: false, language: "uz" }));
+  const lang = ctxData.language || "uz";
+  if (!ctxData.linked) {
+    await ctx.reply(t(lang, "unlinkedRequired"));
+    return;
+  }
+  await ctx.reply(
+    t(lang, "welcomeLinked", { name: ctxData.user?.name || "Academia" }),
+    roleMainKeyboard(lang, ctxData.user?.role || "student"),
+  );
+});
+
+bot.action(/^lang:(en|uz|ru)$/, async (ctx) => {
+  const lang = ctx.match[1];
+  await ctx.answerCbQuery();
+  await updateLanguage(ctx.from.id, lang).catch(() => null);
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ linked: false }));
+  if (ctxData.linked) {
+    await ctx.editMessageText(
+      `${t(lang, "languageUpdated")}\n\n${t(lang, "welcomeLinked", { name: ctxData.user?.name || "Academia" })}`,
+      roleMainKeyboard(lang, ctxData.user?.role || "student"),
+    );
+  } else {
+    await ctx.editMessageText(`${t(lang, "languageUpdated")}\n\n${t(lang, "linkPrompt")}`);
+  }
+});
+
+bot.action("menu:language", async (ctx) => {
+  await ctx.answerCbQuery();
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ language: "uz" }));
+  await ctx.editMessageText(t(ctxData.language || "uz", "welcome"), languageKeyboard());
+});
+
+bot.action("menu:help", async (ctx) => {
+  await ctx.answerCbQuery();
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ language: "uz" }));
+  await ctx.reply(t(ctxData.language || "uz", "helpText"));
+});
+
+bot.launch().then(() => {
+  console.log("Academia Telegram Bot is running.");
+});
+
+process.once("SIGINT", () => bot.stop("SIGINT"));
+process.once("SIGTERM", () => bot.stop("SIGTERM"));

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Academia Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        margin: 0;
+        padding: 16px;
+        background: var(--tg-theme-bg-color, #ffffff);
+        color: var(--tg-theme-text-color, #111827);
+      }
+      .card {
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+      h1 { font-size: 1.25rem; margin: 0 0 8px; }
+      p { margin: 4px 0; opacity: 0.85; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Academia LMS</h1>
+      <p id="status">Authenticating with Academia...</p>
+    </div>
+    <script>
+      (async function init() {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        const statusEl = document.getElementById("status");
+        if (!tg || !tg.initData) {
+          statusEl.textContent = "Open this Mini App inside Telegram.";
+          return;
+        }
+        tg.ready();
+        try {
+          const res = await fetch("/api/telegram/mini-app/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ initData: tg.initData }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.linked) {
+            statusEl.textContent = data.message || "Please link your Academia account in the bot.";
+            return;
+          }
+          statusEl.textContent = "Signed in as " + data.user.name + " (" + data.user.role + ")";
+        } catch {
+          statusEl.textContent = "Unable to reach Academia server.";
+        }
+      })();
+    </script>
+  </body>
+</html>

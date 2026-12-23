@@ -1,0 +1,32 @@
+{
+  "welcome": "Academia LMS ga xush kelibsiz! Iltimos, tilni tanlang:",
+  "welcomeLinked": "Xush kelibsiz, {{name}}! Quyidagi menyudan kerakli bo‘limni tanlang:",
+  "languageUpdated": "Til o‘zbek tiliga o‘zgartirildi.",
+  "linkPrompt": "Academia hisobingizni ulash uchun Academia saytidagi Sozlamalar bo‘limidan 'Telegram ulash' tugmasini bosing.",
+  "linkSuccess": "Academia hisobingiz ({{name}}) muvaffaqiyatli ulandi!",
+  "linkFailed": "Hisobni ulab bo‘lmadi. Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.",
+  "unlinkedRequired": "Avval /start buyrug‘i orqali Academia hisobingizni ulang.",
+  "unauthorized": "Bu amalni bajarish uchun sizda ruxsat yo‘q.",
+  "errorGeneric": "Xatolik yuz berdi. Iltimos, keyinroq qayta urinib ko‘ring.",
+  "menu": {
+    "myCourses": "Mening kurslarim",
+    "myProgress": "Mening natijalarim",
+    "myQuizzes": "Testlar",
+    "quizResults": "Test natijalari",
+    "announcements": "E'lonlar",
+    "certificates": "Sertifikatlar",
+    "achievements": "Yutuqlar",
+    "reminders": "Eslatmalar",
+    "account": "Hisob ma'lumotlari",
+    "language": "Til sozlamalari",
+    "help": "Yordam",
+    "teacherAnalytics": "O‘qituvchi statistikasi",
+    "teacherStudents": "Talabalar",
+    "adminDashboard": "Admin paneli",
+    "adminUsers": "Ulangan hisoblar",
+    "adminControls": "Bot boshqaruvi",
+    "back": "Orqaga",
+    "cancel": "Bekor qilish"
+  },
+  "helpText": "Academia Telegram Bot yordami:\n/start - Boshlash yoki hisobni ulash\n/menu - Asosiy menyu\n/language - Tilni o‘zgartirish\n/help - Yordam xabarini ko‘rish"
+}

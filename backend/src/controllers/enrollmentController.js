@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { recordAuditLog } from "../services/auditService.js";
 import Course from "../models/Course.js";
 import Certificate from "../models/Certificate.js";
 import Enrollment from "../models/Enrollment.js";
@@ -29,8 +30,21 @@ export async function enrollInCourse(req, res, next) {
 
   try {
     const course = await Course.findById(courseId);
-    if (!course || course.status === "draft") {
+    if (!course || course.status === "draft" || course.status === "archived") {
       return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+
+    if (Array.isArray(course.prerequisiteCourses) && course.prerequisiteCourses.length > 0) {
+      const completedPrereqs = await Enrollment.countDocuments({
+        student: req.user.id,
+        course: { $in: course.prerequisiteCourses },
+        status: "completed",
+      });
+      if (completedPrereqs < course.prerequisiteCourses.length) {
+        return res.status(403).json({
+          message: "Ushbu kursga yozilish uchun avval talab qilingan kurslarni yakunlashingiz kerak.",
+        });
+      }
     }
 
     const existingEnrollment = await Enrollment.findOne({
@@ -45,6 +59,15 @@ export async function enrollInCourse(req, res, next) {
       student: req.user.id,
       course: courseId,
       status: "active",
+    });
+
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "enrollment.created",
+      targetType: "course",
+      targetId: courseId,
+      ipAddress: req.ip,
     });
 
     return res.status(201).json({
@@ -96,6 +119,14 @@ export async function unenrollCourse(req, res, next) {
     if (!deletedEnrollment) {
       return res.status(404).json({ message: "Kursga yozilish topilmadi." });
     }
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "enrollment.removed",
+      targetType: "course",
+      targetId: courseId,
+      ipAddress: req.ip,
+    });
     return res.json({ message: "Kursdan chiqdingiz." });
   } catch (error) {
     return next(error);
@@ -130,8 +161,21 @@ export async function getEnrollmentStatus(req, res, next) {
 
   try {
     const course = await Course.findById(courseId);
-    if (!course || course.status === "draft") {
+    if (!course || course.status === "draft" || course.status === "archived") {
       return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+
+    if (Array.isArray(course.prerequisiteCourses) && course.prerequisiteCourses.length > 0) {
+      const completedPrereqs = await Enrollment.countDocuments({
+        student: req.user.id,
+        course: { $in: course.prerequisiteCourses },
+        status: "completed",
+      });
+      if (completedPrereqs < course.prerequisiteCourses.length) {
+        return res.status(403).json({
+          message: "Ushbu kursga yozilish uchun avval talab qilingan kurslarni yakunlashingiz kerak.",
+        });
+      }
     }
 
     const enrollment = await Enrollment.findOne({

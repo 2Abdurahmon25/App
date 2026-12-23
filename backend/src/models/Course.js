@@ -156,9 +156,25 @@ const courseSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["draft", "published"],
+      enum: ["draft", "published", "archived"],
       default: "published",
       index: true,
+    },
+    visibility: {
+      type: String,
+      enum: ["public", "private", "unlisted"],
+      default: "public",
+    },
+    sequentialLessons: {
+      type: Boolean,
+      default: false,
+    },
+    prerequisiteCourses: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Course",
+      }],
+      default: [],
     },
     teacher: {
       type: mongoose.Schema.Types.ObjectId,

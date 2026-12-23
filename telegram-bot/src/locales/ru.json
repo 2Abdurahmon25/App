@@ -1,0 +1,32 @@
+{
+  "welcome": "Добро пожаловать в Academia LMS! Пожалуйста, выберите язык:",
+  "welcomeLinked": "С возвращением, {{name}}! Выберите нужный раздел в меню ниже:",
+  "languageUpdated": "Язык изменён на русский.",
+  "linkPrompt": "Чтобы привязать аккаунт Academia, откройте Настройки на сайте Academia и нажмите «Привязать Telegram».",
+  "linkSuccess": "Ваш аккаунт Academia ({{name}}) успешно привязан!",
+  "linkFailed": "Не удалось привязать аккаунт. Возможно, токен недействителен или истёк.",
+  "unlinkedRequired": "Пожалуйста, сначала привяжите аккаунт Academia с помощью /start.",
+  "unauthorized": "У вас нет прав для выполнения этого действия.",
+  "errorGeneric": "Произошла ошибка. Пожалуйста, попробуйте позже.",
+  "menu": {
+    "myCourses": "Мои курсы",
+    "myProgress": "Мой прогресс",
+    "myQuizzes": "Тесты",
+    "quizResults": "Результаты тестов",
+    "announcements": "Объявления",
+    "certificates": "Сертификаты",
+    "achievements": "Достижения",
+    "reminders": "Напоминания",
+    "account": "Аккаунт",
+    "language": "Язык",
+    "help": "Помощь",
+    "teacherAnalytics": "Аналитика преподавателя",
+    "teacherStudents": "Студенты",
+    "adminDashboard": "Панель администратора",
+    "adminUsers": "Привязанные аккаунты",
+    "adminControls": "Управление ботом",
+    "back": "Назад",
+    "cancel": "Отмена"
+  },
+  "helpText": "Помощь Academia Telegram Bot:\n/start - Начать или привязать аккаунт\n/menu - Главное меню\n/language - Сменить язык\n/help - Показать эту справку"
+}

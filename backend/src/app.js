@@ -23,6 +23,8 @@ import rewardsRoutes from "./routes/rewardsRoutes.js";
 import storeRoutes from "./routes/storeRoutes.js";
 import leaderboardRoutes from "./routes/leaderboardRoutes.js";
 import certificateRoutes from "./routes/certificateRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import telegramRoutes from "./routes/telegramRoutes.js";
 import Course from "./models/Course.js";
 import Enrollment from "./models/Enrollment.js";
 import User from "./models/User.js";
@@ -89,6 +91,8 @@ app.use("/api/store", writeLimiter, storeRoutes);
 app.use("/api/shop", writeLimiter, storeRoutes);
 app.use("/api/leaderboard", writeLimiter, leaderboardRoutes);
 app.use("/api/certificates", certificateRoutes);
+app.use("/api/notifications", writeLimiter, notificationRoutes);
+app.use("/api/telegram", writeLimiter, telegramRoutes);
 app.use(
   "/course-covers",
   express.static(courseCoverDirectory, {
