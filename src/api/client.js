@@ -1,6 +1,9 @@
 import { translateMessage } from "../utils/i18n.js";
 
-const apiBaseUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+const defaultApiUrl = import.meta.env.PROD
+  ? "https://academia-api-hit0.onrender.com/api"
+  : "/api";
+const apiBaseUrl = (import.meta.env.VITE_API_URL || defaultApiUrl).replace(/\/+$/, "");
 const apiUnavailableMessage = () => translateMessage("api.unavailable");
 const invalidApiUrlMessage = () => translateMessage("api.invalidUrl");
 
