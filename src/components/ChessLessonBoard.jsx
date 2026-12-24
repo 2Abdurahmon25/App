@@ -107,10 +107,12 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
       <div className="chess-lesson-header">
         <div>
           <span className="chess-lesson-progress">
-            Lesson {currentLesson.number} of {CHESS_LESSONS.length}
+            {t("chess.lessonProgress", { number: currentLesson.number, total: CHESS_LESSONS.length })}
           </span>
-          <h2>{currentLesson.title}</h2>
-          <p className="chess-lesson-instruction">{currentLesson.instruction}</p>
+          <h2>{t(`chess.lessons.${currentLesson.id}.title`, { defaultValue: currentLesson.title })}</h2>
+          <p className="chess-lesson-instruction">
+            {t(`chess.lessons.${currentLesson.id}.instruction`, { defaultValue: currentLesson.instruction })}
+          </p>
         </div>
       </div>
 
@@ -176,7 +178,8 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
 
       {showHint && (
         <div className="chess-hint" role="note">
-          <strong>{t("chess.hintLabel")}:</strong> {currentLesson.hint}
+          <strong>{t("chess.hintLabel")}:</strong>{" "}
+          {t(`chess.lessons.${currentLesson.id}.hint`, { defaultValue: currentLesson.hint })}
         </div>
       )}
 

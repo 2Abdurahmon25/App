@@ -132,37 +132,79 @@ function LearningStudioCard({ t }) {
 }
 
 function QuizPlayground({ t }) {
+  const questions = QUIZ_SUBJECTS.slice(0, 5);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [finished, setFinished] = useState(false);
 
   function selectAnswer(subjectId, index) {
     setAnswers((prev) => ({ ...prev, [subjectId]: index }));
   }
 
-  function resetAnswer(subjectId) {
-    setAnswers((prev) => {
-      const next = { ...prev };
-      delete next[subjectId];
-      return next;
-    });
+  function handleNext() {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex((prev) => prev + 1);
+    } else {
+      setFinished(true);
+    }
   }
 
-  return (
-    <div className="home-quiz-grid">
-      {QUIZ_SUBJECTS.map((subject, idx) => {
-        const selected = answers[subject.id] ?? null;
-        const answered = selected !== null;
-        const isCorrect = selected === subject.answer;
+  function handleRestart() {
+    setAnswers({});
+    setCurrentIndex(0);
+    setFinished(false);
+  }
 
-        return (
-          <section
-            key={subject.id}
-            className="home-quiz-subject-card"
-            aria-labelledby={`home-quiz-title-${subject.id}`}
-          >
-            <div className="home-quiz-subject-header">
-              <span className="home-quiz-subject-index" aria-hidden="true">
-                {String(idx + 1).padStart(2, "0")}
-              </span>
+  if (finished) {
+    const score = questions.reduce(
+      (sum, q) => sum + (answers[q.id] === q.answer ? 1 : 0),
+      0,
+    );
+    return (
+      <div className="home-quiz-single">
+        <section className="home-quiz-subject-card">
+          <div className="home-quiz-subject-header">
+            <span className="home-quiz-subject-index" aria-hidden="true">✓</span>
+            <div>
+              <h3 className="home-quiz-subject-title">
+                {score} / {questions.length}
+              </h3>
+              <p className="home-quiz-subject-desc">
+                {t("home.quiz.completedPrompt", {
+                  defaultValue: "Great job! Try the full Academia app to explore all courses and quizzes.",
+                })}
+              </p>
+            </div>
+          </div>
+          <div className="home-quiz-actions">
+            <Link className="btn btn-primary" to="/create-account">
+              {t("home.quiz.tryApp", { defaultValue: "Try the app →" })}
+            </Link>
+            <button type="button" className="btn btn-secondary home-quiz-reset" onClick={handleRestart}>
+              {t("home.quiz.reset")}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const subject = questions[currentIndex];
+  const selected = answers[subject.id] ?? null;
+  const answered = selected !== null;
+  const isCorrect = selected === subject.answer;
+
+  return (
+    <div className="home-quiz-single">
+      <section
+        key={subject.id}
+        className="home-quiz-subject-card"
+        aria-labelledby={`home-quiz-title-${subject.id}`}
+      >
+        <div className="home-quiz-subject-header">
+          <span className="home-quiz-subject-index" aria-hidden="true">
+            {String(currentIndex + 1).padStart(2, "0")} / {String(questions.length).padStart(2, "0")}
+          </span>
               <div>
                 <h3 id={`home-quiz-title-${subject.id}`} className="home-quiz-subject-title">
                   {t(`home.subject.${subject.id}`)}
@@ -222,10 +264,12 @@ function QuizPlayground({ t }) {
               {answered && (
                 <button
                   type="button"
-                  className="btn btn-secondary home-quiz-reset"
-                  onClick={() => resetAnswer(subject.id)}
+                  className="btn btn-primary"
+                  onClick={handleNext}
                 >
-                  {t("home.quiz.reset")}
+                  {currentIndex < questions.length - 1
+                    ? t("home.quiz.nextQuestion", { defaultValue: "Next question →" })
+                    : t("home.quiz.finish", { defaultValue: "Finish →" })}
                 </button>
               )}
               <Link className="home-quiz-link" to={`/courses?search=${encodeURIComponent(subject.search)}`}>
@@ -233,8 +277,6 @@ function QuizPlayground({ t }) {
               </Link>
             </div>
           </section>
-        );
-      })}
     </div>
   );
 }
@@ -317,8 +359,8 @@ function CosmeticsPlayground({ t }) {
 
 function AnimatedStat({ target, prefix = "", suffix = "", label }) {
   const [started, setStarted] = useState(false);
+  const [count, setCount] = useState(0);
   const ref = useRef(null);
-  const digits = String(target).split("").map(Number);
 
   useEffect(() => {
     const el = ref.current;
@@ -336,27 +378,33 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
     return () => observer.disconnect();
   }, [started]);
 
+  useEffect(() => {
+    if (!started) return undefined;
+    const duration = 2800;
+    const startTime = performance.now();
+    let frameId = 0;
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.round(eased * target));
+      if (progress < 1) {
+        frameId = window.requestAnimationFrame(tick);
+      } else {
+        setCount(target);
+      }
+    }
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [started, target]);
+
   return (
     <div className="home-stat-card" ref={ref}>
       <strong className="home-stat-value" aria-label={`${prefix}${target}${suffix}`}>
         {prefix && <span className="home-stat-affix" aria-hidden="true">{prefix}</span>}
-        <span className="home-stat-digits" aria-hidden="true">
-          {digits.map((digit, index) => (
-            <span className="home-stat-digit-window" key={index}>
-              <span
-                className="home-stat-digit-strip"
-                style={{
-                  transform: started ? `translateY(-${digit * 1.1}em)` : "translateY(0)",
-                  transitionDelay: `${index * 120}ms`,
-                }}
-              >
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                  <span className="home-stat-digit" key={n}>{n}</span>
-                ))}
-              </span>
-            </span>
-          ))}
-        </span>
+        <span aria-hidden="true">{count}</span>
         {suffix && <span className="home-stat-affix" aria-hidden="true">{suffix}</span>}
       </strong>
       <span className="home-stat-label">{label}</span>
@@ -366,7 +414,53 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 
 function Home() {
   const { t } = usePreferences();
-  const [openFaq, setOpenFaq] = useState(null);
+  const [openFaqs, setOpenFaqs] = useState(() => new Set());
+  const [faqVisible, setFaqVisible] = useState(false);
+  const faqSectionRef = useRef(null);
+  const faqTriggerRefs = useRef([]);
+
+  useEffect(() => {
+    const el = faqSectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setFaqVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const toggleFaq = (item) => {
+    setOpenFaqs((prev) => {
+      const next = new Set(prev);
+      if (next.has(item)) next.delete(item);
+      else next.add(item);
+      return next;
+    });
+  };
+
+  const allFaqsOpen = openFaqs.size === FAQ_ITEMS.length;
+  const toggleAllFaqs = () => {
+    setOpenFaqs(allFaqsOpen ? new Set() : new Set(FAQ_ITEMS));
+  };
+
+  const handleFaqKeyDown = (e, index) => {
+    const last = FAQ_ITEMS.length - 1;
+    let nextIndex = null;
+    if (e.key === "ArrowDown") nextIndex = index === last ? 0 : index + 1;
+    else if (e.key === "ArrowUp") nextIndex = index === 0 ? last : index - 1;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = last;
+    if (nextIndex !== null) {
+      e.preventDefault();
+      faqTriggerRefs.current[nextIndex]?.focus();
+    }
+  };
   const [openStack, setOpenStack] = useState(null);
   const [activeTab, setActiveTab] = useState("quiz");
   const demoLesson = CHESS_LESSONS[2];
@@ -558,25 +652,72 @@ function Home() {
           </div>
         </section>
 
-        <section className="home-faq" aria-labelledby="home-faq-title">
+        <section
+          ref={faqSectionRef}
+          className={`home-faq${faqVisible ? " is-visible" : ""}`}
+          aria-labelledby="home-faq-title"
+        >
           <div className="home-faq-inner home-faq-split">
             <div className="home-faq-intro">
               <p className="home-section-eyebrow">FAQ</p>
               <h2 id="home-faq-title">{t("home.faqTitle")}</h2>
+              <div className="home-faq-actions">
+                <button
+                  type="button"
+                  className="home-faq-toggle-all"
+                  onClick={toggleAllFaqs}
+                >
+                  <span className="home-faq-toggle-dot" aria-hidden="true" />
+                  <span>{allFaqsOpen ? "Barchasini yopish" : "Barchasini ochish"}</span>
+                  <span className="home-faq-count">
+                    {openFaqs.size}/{FAQ_ITEMS.length}
+                  </span>
+                </button>
+              </div>
             </div>
             <div className="home-faq-list">
-              {FAQ_ITEMS.map((item) => {
-                const isOpen = openFaq === item;
+              {FAQ_ITEMS.map((item, index) => {
+                const isOpen = openFaqs.has(item);
                 return (
-                  <div key={item} className={`home-faq-item${isOpen ? " is-open" : ""}`}>
+                  <div
+                    key={item}
+                    style={{ "--faq-index": index }}
+                    className={`home-faq-item${isOpen ? " is-open" : ""}`}
+                    onMouseMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+                      e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+                    }}
+                  >
                     <button
+                      ref={(el) => {
+                        faqTriggerRefs.current[index] = el;
+                      }}
                       type="button"
                       className="home-faq-trigger"
                       aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? null : item)}
+                      onClick={() => toggleFaq(item)}
+                      onKeyDown={(e) => handleFaqKeyDown(e, index)}
                     >
-                      <span>{t(`home.faq.${item}.q`)}</span>
-                      <span className="home-faq-chevron" aria-hidden="true">{isOpen ? "−" : "+"}</span>
+                      <span className="home-faq-question">{t(`home.faq.${item}.q`)}</span>
+                      <span className="home-faq-chevron" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                          <path
+                            className="home-faq-bar-h"
+                            d="M2.5 7H11.5"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                          />
+                          <path
+                            className="home-faq-bar-v"
+                            d="M7 2.5V11.5"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </span>
                     </button>
                     <div className="home-faq-drawer">
                       <div className="home-faq-drawer-inner">

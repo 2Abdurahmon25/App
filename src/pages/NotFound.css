@@ -13,7 +13,7 @@
 
 .not-found-card {
   width: min(560px, 100%);
-  padding: 48px;
+  padding: clamp(24px, 5vw, 48px);
   text-align: center;
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
@@ -24,7 +24,7 @@
 .not-found-code {
   display: block;
   color: var(--accent-primary);
-  font-size: 72px;
+  font-size: clamp(48px, 12vw, 72px);
   line-height: 1;
   font-weight: 800;
 }

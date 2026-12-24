@@ -1,4 +1,10 @@
-import "dotenv/config";
+yoimport dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, "../../backend.env") });
+dotenv.config();
 import { Telegraf } from "telegraf";
 import { handleStart } from "./commands/start.js";
 import { registerAdminHandlers } from "./handlers/adminHandler.js";

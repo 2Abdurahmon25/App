@@ -143,8 +143,7 @@ function Navbar() {
           {canManageCourses && <Link to="/manage/courses">{t("nav.manageCourses")}</Link>}
           <Link to="/leaderboard">{t("nav.leaderboard")}</Link>
           <Link to="/how-sparks-work" className="navbar-nav-hideable">{t("nav.howSparks")}</Link>
-          <Link to="/#about">{t("nav.about")}</Link>
-          <Link to="/#contact">{t("nav.contact")}</Link>
+          <Link to="/about">{t("nav.about")}</Link>
         </nav>
 
         <div className="navbar-actions">
@@ -391,8 +390,7 @@ function Navbar() {
               {user && (
                 <Link to="/rewards" onClick={closePreferences}>{t("nav.rewardsStore")}</Link>
               )}
-              <Link to="/#about" onClick={closePreferences}>{t("nav.about")}</Link>
-              <Link to="/#contact" onClick={closePreferences}>{t("nav.contact")}</Link>
+              <Link to="/about" onClick={closePreferences}>{t("nav.about")}</Link>
               {!isLoading && user ? (
                 <Link to="/dashboard" onClick={closePreferences}>
                   {t("nav.myDashboard")} ({user.name})

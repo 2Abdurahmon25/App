@@ -117,7 +117,7 @@ if (webAlreadyRunning) {
 }
 
 async function waitForApi(child, state) {
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + 60000;
   while (Date.now() < deadline) {
     if (state.failure) throw state.failure;
     if (child.exitCode !== null || child.signalCode !== null) {
@@ -137,7 +137,7 @@ async function waitForApi(child, state) {
   }
 
   if (state.failure) throw state.failure;
-  throw new Error(`API did not become ready within 20 seconds on port ${apiPort}.`);
+  throw new Error(`API did not become ready within 60 seconds on port ${apiPort}.`);
 }
 
 try {

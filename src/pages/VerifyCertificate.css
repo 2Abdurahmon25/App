@@ -8,7 +8,7 @@
 .verify-card {
   width: 100%;
   max-width: 520px;
-  padding: 28px;
+  padding: clamp(20px, 4vw, 28px);
   border-radius: 16px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -25,7 +25,7 @@
 
 .verify-card h1 {
   margin: 0 0 18px;
-  font-size: 24px;
+  font-size: clamp(20px, 4vw, 24px);
 }
 
 .verify-badge {
