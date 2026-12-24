@@ -678,6 +678,29 @@ export default function CourseManagement() {
               </button>
             </div>
 
+            {editingCourse && (
+              <div className="course-studio-bar" aria-label="Kurs studiyasi tezkor havolalari">
+                <div className="course-studio-stats">
+                  <span>{getCourseLessonCount(editingCourse)} dars</span>
+                  <span>•</span>
+                  <span>{editingCourse.enrolledCount ?? 0} o‘quvchi</span>
+                  <span>•</span>
+                  <span>{editingCourse.status === "published" ? "Nashr qilingan" : "Qoralama"}</span>
+                </div>
+                <div className="course-studio-links">
+                  <Link className="btn btn-secondary" to={`/courses/${editingCourse._id}`}>
+                    Kursni ko‘rish (Preview)
+                  </Link>
+                  <Link className="btn btn-secondary" to="/teacher/learning-tools">
+                    Testlar boshqaruvi
+                  </Link>
+                  <Link className="btn btn-secondary" to="/teacher/students">
+                    O‘quvchilar
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {formError && <p className="course-management-error" role="alert">{formError}</p>}
 
             <div className="course-management-form-grid">

@@ -27,6 +27,8 @@ const LearningWorkspace = lazy(() => import("./pages/LearningWorkspace.jsx"));
 const TeacherLearningTools = lazy(() => import("./pages/TeacherLearningTools.jsx"));
 const AccountSettings = lazy(() => import("./pages/AccountSettings.jsx"));
 const RewardsStore = lazy(() => import("./pages/RewardsStore.jsx"));
+const MyQuizzes = lazy(() => import("./pages/MyQuizzes.jsx"));
+const StudentAnalytics = lazy(() => import("./pages/StudentAnalytics.jsx"));
 const HowSparksWork = lazy(() => import("./pages/HowSparksWork.jsx"));
 const About = lazy(() => import("./pages/About.jsx"));
 const VerifyCertificate = lazy(() => import("./pages/VerifyCertificate.jsx"));
@@ -129,7 +131,22 @@ export default function App() {
                   path="/rewards"
                   element={<RequireAuth><RewardsStore /></RequireAuth>}
                 />
-                <Route path="/shop" element={<Navigate to="/rewards" replace />} />
+                <Route
+                  path="/quizzes"
+                  element={(
+                    <RequireAuth roles={["student"]}>
+                      <MyQuizzes />
+                    </RequireAuth>
+                  )}
+                />
+                <Route
+                  path="/analytics"
+                  element={(
+                    <RequireAuth roles={["student"]}>
+                      <StudentAnalytics />
+                    </RequireAuth>
+                  )}
+                />
                 <Route path="/how-sparks-work" element={<HowSparksWork />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/leaderboard" element={<Leaderboard />} />

@@ -29,6 +29,7 @@ export default function CourseCatalog({ showNavbar = false }) {
     () => searchParams.get("category") || "",
   );
   const [selectedDifficulty, setSelectedDifficulty] = useState("");
+  const [selectedInstructor, setSelectedInstructor] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -126,8 +127,50 @@ export default function CourseCatalog({ showNavbar = false }) {
     [difficulties, t],
   );
 
-  const filteredCourses = courses;
-  const hasFilters = Boolean(search.trim() || selectedCategory || selectedDifficulty);
+  const instructorOptions = useMemo(() => {
+    const names = new Set();
+    for (const course of courses) {
+      const name = course.instructor?.name || course.instructorName;
+      if (name) names.add(name);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [courses]);
+
+  const filteredCourses = useMemo(() => {
+    if (!selectedInstructor) return courses;
+    return courses.filter(
+      (course) => (course.instructor?.name || course.instructorName) === selectedInstructor,
+    );
+  }, [courses, selectedInstructor]);
+
+  const hasFilters = Boolean(
+    search.trim() || selectedCategory || selectedDifficulty || selectedInstructor,
+  );
+
+  const featuredCourses = useMemo(() => {
+    if (hasFilters || courses.length === 0) return [];
+    return [...courses]
+      .sort((a, b) => (b.enrolledCount || 0) - (a.enrolledCount || 0))
+      .slice(0, 3);
+  }, [courses, hasFilters]);
+
+  const recommendedCourses = useMemo(() => {
+    if (hasFilters || !isStudent || enrolledIds.size === 0) return [];
+    const enrolledCategories = new Set(
+      courses
+        .filter((c) => enrolledIds.has(String(c._id || c.id)))
+        .map((c) => c.category)
+        .filter(Boolean),
+    );
+    return courses
+      .filter((c) => !enrolledIds.has(String(c._id || c.id)))
+      .sort((a, b) => {
+        const aMatch = enrolledCategories.has(a.category) ? 1 : 0;
+        const bMatch = enrolledCategories.has(b.category) ? 1 : 0;
+        return bMatch - aMatch || (b.ratingAverage || 0) - (a.ratingAverage || 0);
+      })
+      .slice(0, 3);
+  }, [courses, enrolledIds, hasFilters, isStudent]);
 
   function selectCategory(value) {
     setSelectedCategory(value);
@@ -277,6 +320,21 @@ export default function CourseCatalog({ showNavbar = false }) {
             ))}
           </select>
         </label>
+
+        {instructorOptions.length > 0 && (
+          <label className="course-difficulty-filter">
+            <span>O‘qituvchi</span>
+            <select
+              value={selectedInstructor}
+              onChange={(event) => setSelectedInstructor(event.target.value)}
+            >
+              <option value="">Barcha o‘qituvchilar</option>
+              {instructorOptions.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div id="course-catalog-results" className="course-catalog-results">
@@ -313,11 +371,49 @@ export default function CourseCatalog({ showNavbar = false }) {
               setSearch("");
               setSelectedCategory("");
               setSelectedDifficulty("");
+              setSelectedInstructor("");
               setPage(1);
             }}
           >
             {t("catalog.clearFilters")}
           </button>
+        </div>
+      )}
+
+      {!isLoading && !error && featuredCourses.length > 0 && (
+        <div className="course-discovery-band" aria-label="Mashhur kurslar">
+          <div className="course-discovery-band-head">
+            <h2>Mashhur kurslar</h2>
+          </div>
+          <div className="course-grid">
+            {featuredCourses.map((course) => (
+              <CourseCard
+                key={`featured-${course._id || course.id}`}
+                course={course}
+                enrolled={
+                  enrollmentOwner === currentUserId
+                  && enrolledIds.has(String(course._id || course.id))
+                }
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!isLoading && !error && recommendedCourses.length > 0 && (
+        <div className="course-discovery-band" aria-label="Siz uchun tavsiya etiladi">
+          <div className="course-discovery-band-head">
+            <h2>Siz uchun tavsiya etiladi</h2>
+          </div>
+          <div className="course-grid">
+            {recommendedCourses.map((course) => (
+              <CourseCard
+                key={`rec-${course._id || course.id}`}
+                course={course}
+                enrolled={false}
+              />
+            ))}
+          </div>
         </div>
       )}
 

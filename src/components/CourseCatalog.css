@@ -399,3 +399,29 @@
     scroll-behavior: auto;
   }
 }
+
+
+.course-discovery-band {
+  margin-bottom: 32px;
+}
+
+.course-discovery-band-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.course-discovery-band-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.course-search input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
