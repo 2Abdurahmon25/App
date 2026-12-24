@@ -2,6 +2,7 @@ import "./config/env.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import express from "express";
+import mongoose from "mongoose";
 import { getDatabaseHealth } from "./config/db.js";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
@@ -115,9 +116,9 @@ app.get("/api/stats", async (req, res, next) => {
   try {
     const [totalCourses, totalStudents, totalInstructors, totalEnrollments] =
       await Promise.all([
-        Course.countDocuments({ status: { $ne: "draft" } }),
+        Course.countDocuments({ status: mongoose.trusted({ $ne: "draft" }) }),
         User.countDocuments({ role: "student" }),
-        User.countDocuments({ role: { $in: ["teacher", "instructor"] } }),
+        User.countDocuments({ role: mongoose.trusted({ $in: ["teacher", "instructor"] }) }),
         Enrollment.countDocuments(),
       ]);
     res.json({
