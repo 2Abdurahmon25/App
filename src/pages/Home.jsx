@@ -403,54 +403,61 @@ function CosmeticsPlayground({ t }) {
   );
 }
 
-function AnimatedStat({ target, prefix = "", suffix = "", label }) {
+function AnimatedStat({ target, suffix = "", label, delay = 0 }) {
   const [started, setStarted] = useState(false);
   const [count, setCount] = useState(0);
   const ref = useRef(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el || started) return undefined;
+    const element = ref.current;
+    if (!element || started) return undefined;
     const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+      ([entry]) => {
+        if (entry.isIntersecting) {
           setStarted(true);
           observer.disconnect();
         }
       },
-      { threshold: 0.25 },
+      { threshold: 0.3 },
     );
-    observer.observe(el);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [started]);
 
   useEffect(() => {
     if (!started) return undefined;
-    const duration = 2800;
-    const startTime = performance.now();
-    let frameId = 0;
-
-    function tick(now) {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.round(eased * target));
-      if (progress < 1) {
-        frameId = window.requestAnimationFrame(tick);
-      } else {
-        setCount(target);
-      }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCount(target);
+      return undefined;
     }
 
-    frameId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frameId);
-  }, [started, target]);
+    let frameId = 0;
+    const timeoutId = window.setTimeout(() => {
+      const duration = 2100;
+      const startTime = performance.now();
+      const tick = (now) => {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 4);
+        setCount(Math.round(eased * target));
+        if (progress < 1) frameId = window.requestAnimationFrame(tick);
+        else setCount(target);
+      };
+      frameId = window.requestAnimationFrame(tick);
+    }, delay);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [started, target, delay]);
+
+  const formattedCount = new Intl.NumberFormat().format(count);
+  const formattedTarget = new Intl.NumberFormat().format(target);
 
   return (
     <div className="home-stat-card" ref={ref}>
-      <strong className="home-stat-value" aria-label={`${prefix}${target}${suffix}`}>
-        {prefix && <span className="home-stat-affix" aria-hidden="true">{prefix}</span>}
-        <span aria-hidden="true">{count}</span>
+      <strong className="home-stat-value" aria-label={`${formattedTarget}${suffix}`}>
+        <span aria-hidden="true">{formattedCount}</span>
         {suffix && <span className="home-stat-affix" aria-hidden="true">{suffix}</span>}
       </strong>
       <span className="home-stat-label">{label}</span>
@@ -667,17 +674,24 @@ function Home() {
         <section className="home-stats" id="about" aria-labelledby="home-stats-title">
           <div className="home-stats-header">
             <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
+            <p className="home-stats-subtitle">{t("home.statsSubtitle")}</p>
           </div>
           <div className="home-stats-inner">
             <AnimatedStat
-              target={platformStats?.coursesCount ?? recentCourses.length}
+              target={platformStats?.totalCourses ?? recentCourses.length}
               label={t("home.statsCoursesLabel")}
+              delay={0}
             />
             <AnimatedStat
-              target={recentCategories.length}
+              target={platformStats?.totalStudents ?? 0}
               label={t("home.statsTracksLabel")}
+              delay={180}
             />
-            <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
+            <AnimatedStat
+              target={platformStats?.totalEnrollments ?? 0}
+              label={t("home.statsEnrollmentsLabel")}
+              delay={360}
+            />
           </div>
           <div className="home-stats-cta">
             <Link className="btn btn-primary" to="/create-account">
