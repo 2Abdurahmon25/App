@@ -19,7 +19,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['backend/**/*.js'],
+    files: ['backend/**/*.js', 'telegram-bot/**/*.js'],
     languageOptions: {
       globals: globals.node,
     },
