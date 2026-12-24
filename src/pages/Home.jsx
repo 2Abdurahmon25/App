@@ -4,7 +4,7 @@ import Navbar from "../components/Navbar";
 import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
 import CourseCard from "../components/CourseCard.jsx";
 import { CHESS_LESSONS } from "../components/chessLogic.js";
-import { getCoursesCatalog, getPlatformStats } from "../api/courses.js";
+import { getCoursesCatalog } from "../api/courses.js";
 import { getLocalizedCourseCategory } from "../utils/course.js";
 import usePreferences from "../context/usePreferences.js";
 import "./Home.css";
@@ -475,29 +475,27 @@ function Home() {
   const [recentCategories, setRecentCategories] = useState([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState("");
-  const [platformStats, setPlatformStats] = useState(null);
   const faqSectionRef = useRef(null);
   const faqTriggerRefs = useRef([]);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    Promise.allSettled([
-      getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal),
-      getPlatformStats(controller.signal),
-    ]).then(([catalogRes, statsRes]) => {
-      if (!active) return;
-      if (catalogRes.status === "fulfilled") {
-        setRecentCourses(catalogRes.value.courses || []);
-        setRecentCategories(catalogRes.value.categories || []);
-      } else if (catalogRes.reason?.name !== "AbortError") {
-        setRecentError(catalogRes.reason?.message || "Kurslarni yuklab bo‘lmadi.");
-      }
-      if (statsRes.status === "fulfilled") {
-        setPlatformStats(statsRes.value);
-      }
-      setRecentLoading(false);
-    });
+
+    getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal)
+      .then((catalog) => {
+        if (!active) return;
+        setRecentCourses(catalog.courses || []);
+        setRecentCategories(catalog.categories || []);
+      })
+      .catch((error) => {
+        if (!active || error?.name === "AbortError") return;
+        setRecentError(error?.message || "Kurslarni yuklab bo‘lmadi.");
+      })
+      .finally(() => {
+        if (active) setRecentLoading(false);
+      });
+
     return () => {
       active = false;
       controller.abort();
@@ -676,17 +674,20 @@ function Home() {
           </div>
           <div className="home-stats-inner">
             <AnimatedStat
-              target={platformStats?.totalCourses ?? recentCourses.length}
+              target={120}
+              suffix="+"
               label={t("home.statsCoursesLabel")}
               delay={0}
             />
             <AnimatedStat
-              target={platformStats?.totalStudents ?? 0}
+              target={2500}
+              suffix="+"
               label={t("home.statsTracksLabel")}
               delay={180}
             />
             <AnimatedStat
-              target={platformStats?.totalEnrollments ?? 0}
+              target={8500}
+              suffix="+"
               label={t("home.statsEnrollmentsLabel")}
               delay={360}
             />

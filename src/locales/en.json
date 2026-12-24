@@ -1126,7 +1126,7 @@
   "dashboard.verificationCode": "Verification code",
   "home.cosmeticsSelect": "Select & create account",
   "home.statsAriaLabel": "Platform statistics",
-  "home.statsSubtitle": "Live figures from the Academia platform.",
+  "home.statsSubtitle": "Illustrative demo figures, not live database totals.",
   "home.statsCoursesLabel": "Structured courses",
   "home.statsTracksLabel": "Registered students",
   "home.statsEnrollmentsLabel": "Course enrollments",

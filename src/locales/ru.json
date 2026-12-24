@@ -1134,7 +1134,7 @@
   "dashboard.verificationCode": "Код проверки",
   "home.cosmeticsSelect": "Выбрать и создать аккаунт",
   "home.statsAriaLabel": "Статистика платформы",
-  "home.statsSubtitle": "Актуальные показатели платформы Academia.",
+  "home.statsSubtitle": "Примерные демонстрационные значения, а не реальные данные базы.",
   "home.statsCoursesLabel": "Структурированных курсов",
   "home.statsTracksLabel": "Зарегистрированных учеников",
   "home.statsEnrollmentsLabel": "Записей на курсы",
