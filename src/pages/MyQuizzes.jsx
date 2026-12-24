@@ -87,7 +87,13 @@ export default function MyQuizzes() {
   }, [request]);
 
   useEffect(() => {
-    loadQuizzes();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadQuizzes();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadQuizzes]);
 
   const summary = useMemo(() => {
