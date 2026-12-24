@@ -190,21 +190,51 @@ export default function TeacherStudents() {
               ) : students.length === 0 ? (
                 <p className="teacher-empty-inline">{t("teacher.noMatchingStudents")}</p>
               ) : (
-                <table className="teacher-students-table">
-                  <thead>
-                    <tr>
-                      <th>{t("teacher.student")}</th>
-                      <th>{t("teacher.course")}</th>
-                      <th>{t("teacher.enrolledDate")}</th>
-                      <th>{t("teacher.progress")}</th>
-                      <th>{t("teacher.status")}</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <>
+                  <table className="teacher-students-table">
+                    <thead>
+                      <tr>
+                        <th>{t("teacher.student")}</th>
+                        <th>{t("teacher.course")}</th>
+                        <th>{t("teacher.enrolledDate")}</th>
+                        <th>{t("teacher.progress")}</th>
+                        <th>{t("teacher.status")}</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {students.map((student) => (
+                        <tr key={student.enrollmentId}>
+                          <td>
+                            <div className="teacher-student-name">
+                              <span className="teacher-student-avatar">{getInitials(student.name)}</span>
+                              <span>
+                                <strong>{student.name}</strong>
+                                <small>{student.email}</small>
+                              </span>
+                            </div>
+                          </td>
+                          <td>{student.courseTitle}</td>
+                          <td>{formatCourseDate(student.enrolledAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
+                          <td>
+                            <div className="teacher-progress-track" title={`${student.progressPercent}%`}>
+                              <span style={{ width: `${student.progressPercent}%` }} />
+                            </div>
+                          </td>
+                          <td>{student.status === "completed" ? t("teacher.completed") : t("teacher.active")}</td>
+                          <td>
+                            <Link to={`/teacher/students/${student.studentId}`}>{t("teacher.open")}</Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <caption className="sr-only">{totalLabel}</caption>
+                  </table>
+
+                  <div className="teacher-students-cards">
                     {students.map((student) => (
-                      <tr key={student.enrollmentId}>
-                        <td>
+                      <article key={`card-${student.enrollmentId}`} className="teacher-student-card">
+                        <div className="teacher-student-card-top">
                           <div className="teacher-student-name">
                             <span className="teacher-student-avatar">{getInitials(student.name)}</span>
                             <span>
@@ -212,23 +242,24 @@ export default function TeacherStudents() {
                               <small>{student.email}</small>
                             </span>
                           </div>
-                        </td>
-                        <td>{student.courseTitle}</td>
-                        <td>{formatCourseDate(student.enrolledAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
-                        <td>
-                          <div className="teacher-progress-track" title={`${student.progressPercent}%`}>
-                            <span style={{ width: `${student.progressPercent}%` }} />
-                          </div>
-                        </td>
-                        <td>{student.status === "completed" ? t("teacher.completed") : t("teacher.active")}</td>
-                        <td>
+                          <span className="teacher-student-card-status">
+                            {student.status === "completed" ? t("teacher.completed") : t("teacher.active")}
+                          </span>
+                        </div>
+                        <p className="teacher-student-card-course">{student.courseTitle}</p>
+                        <div className="teacher-progress-track" title={`${student.progressPercent}%`}>
+                          <span style={{ width: `${student.progressPercent}%` }} />
+                        </div>
+                        <div className="teacher-student-card-foot">
+                          <small>
+                            {formatCourseDate(student.enrolledAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}
+                          </small>
                           <Link to={`/teacher/students/${student.studentId}`}>{t("teacher.open")}</Link>
-                        </td>
-                      </tr>
+                        </div>
+                      </article>
                     ))}
-                  </tbody>
-                  <caption className="sr-only">{totalLabel}</caption>
-                </table>
+                  </div>
+                </>
               )}
               {pagination.total > 0 && !isLoading && (
                 <nav className="teacher-pagination" aria-label={t("teacher.studentPages")}>

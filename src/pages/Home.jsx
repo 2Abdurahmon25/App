@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
+import CourseCard from "../components/CourseCard.jsx";
 import { CHESS_LESSONS } from "../components/chessLogic.js";
+import { getCoursesCatalog, getPlatformStats } from "../api/courses.js";
+import { getLocalizedCourseCategory } from "../utils/course.js";
 import usePreferences from "../context/usePreferences.js";
 import "./Home.css";
 
@@ -22,6 +25,49 @@ const TABS = [
 ];
 const FRAMES = ["bronze", "silver", "gold", "emerald", "aurora", "obsidian"];
 const BACKGROUNDS = ["paper", "forest", "dusk", "amber", "slate", "ocean"];
+const SHOWCASE_MODES = [
+  {
+    id: "student",
+    label: "O‘quvchi tajribasi",
+    heading: "Tartibli o‘quvchi boshqaruv paneli",
+    description: "Yozilgan kurslar, kunlik ketma-ketlik, Oltin (Sparks) va o‘zlashtirish ko‘rsatkichlari bir joyda.",
+    points: ["Kurslarga tezkor yozilish", "Jonlar va Oltin tizimi", "Shaxsiy o‘quv tahlili"],
+    route: "/dashboard",
+  },
+  {
+    id: "teacher",
+    label: "O‘qituvchi tajribasi",
+    heading: "O‘qituvchilar uchun to‘liq boshqaruv",
+    description: "Kurslaringizga yozilgan o‘quvchilarni kuzating, testlarni boshqaring va natijalarni tahlil qiling.",
+    points: ["O‘quvchilar ro‘yxati va o‘sishi", "Test va e’lonlar boshqaruvi", "Kurslar statistikasi"],
+    route: "/teacher/dashboard",
+  },
+  {
+    id: "workspace",
+    label: "O‘quv muhiti",
+    heading: "Interaktiv dars va amaliyot oynasi",
+    description: "Matnli darslar, kod muharriri, shaxmat taxtasi va muhokamalar yagona interfeysda.",
+    points: ["Darslarni belgilash", "Kod va shaxmat mashqlari", "Dars bo‘yicha savol-javob"],
+    route: "/courses",
+  },
+  {
+    id: "quiz",
+    label: "Test tizimi",
+    heading: "Serverda tekshiriladigan testlar",
+    description: "Vaqt chegarasi, urinishlar soni va natijalar tarixi bilan ishonchli baholash.",
+    points: ["Yagona va ko‘p tanlovli savollar", "Avtomatik ball hisoblash", "Urinishlar tarixi"],
+    route: "/quizzes",
+  },
+  {
+    id: "studio",
+    label: "Kurs studiyasi",
+    heading: "Modullar va darslar konstruktori",
+    description: "Kurs ma’lumotlari, modullar tartibi va nashr holatini qulay boshqaring.",
+    points: ["Modullar va darslarni tartiblash", "Qoralama va nashr rejimi", "Jonli ko‘rish (Preview)"],
+    route: "/manage/courses",
+  },
+];
+
 const FAQ_ITEMS = ["free", "languages", "lives", "rank", "certificates"];
 const STUDIO_TRACKS = ["languages", "math", "chess", "it"];
 const CARD_STACKS = [
@@ -416,8 +462,42 @@ function Home() {
   const { t } = usePreferences();
   const [openFaqs, setOpenFaqs] = useState(() => new Set());
   const [faqVisible, setFaqVisible] = useState(false);
+  const [showcaseMode, setShowcaseMode] = useState("student");
+  const [roleView, setRoleView] = useState("student");
+  const [recentCourses, setRecentCourses] = useState([]);
+  const [recentCategories, setRecentCategories] = useState([]);
+  const [recentLoading, setRecentLoading] = useState(true);
+  const [recentError, setRecentError] = useState("");
+  const [platformStats, setPlatformStats] = useState(null);
   const faqSectionRef = useRef(null);
   const faqTriggerRefs = useRef([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setRecentLoading(true);
+    setRecentError("");
+    Promise.allSettled([
+      getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal),
+      getPlatformStats(controller.signal),
+    ]).then(([catalogRes, statsRes]) => {
+      if (!active) return;
+      if (catalogRes.status === "fulfilled") {
+        setRecentCourses(catalogRes.value.courses || []);
+        setRecentCategories(catalogRes.value.categories || []);
+      } else if (catalogRes.reason?.name !== "AbortError") {
+        setRecentError(catalogRes.reason?.message || "Kurslarni yuklab bo‘lmadi.");
+      }
+      if (statsRes.status === "fulfilled") {
+        setPlatformStats(statsRes.value);
+      }
+      setRecentLoading(false);
+    });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const el = faqSectionRef.current;
@@ -589,8 +669,14 @@ function Home() {
             <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
           </div>
           <div className="home-stats-inner">
-            <AnimatedStat target={124} prefix="+" label={t("home.statsCoursesLabel")} />
-            <AnimatedStat target={50} prefix="+" label={t("home.statsTracksLabel")} />
+            <AnimatedStat
+              target={platformStats?.coursesCount ?? recentCourses.length}
+              label={t("home.statsCoursesLabel")}
+            />
+            <AnimatedStat
+              target={recentCategories.length}
+              label={t("home.statsTracksLabel")}
+            />
             <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
           </div>
           <div className="home-stats-cta">
@@ -648,6 +734,172 @@ function Home() {
               <Link className="btn btn-primary" to="/create-account">
                 Check out
               </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-showcase" aria-labelledby="home-showcase-title">
+          <div className="home-showcase-inner">
+            <div className="home-showcase-head">
+              <p className="home-section-eyebrow">Platforma</p>
+              <h2 id="home-showcase-title">Academia ichidan ko‘rinish</h2>
+            </div>
+            <div className="home-showcase-tabs" role="tablist" aria-label="Platforma bo‘limlari">
+              {SHOWCASE_MODES.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseMode === mode.id}
+                  className={`home-showcase-tab${showcaseMode === mode.id ? " is-active" : ""}`}
+                  onClick={() => setShowcaseMode(mode.id)}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            {(() => {
+              const active = SHOWCASE_MODES.find((m) => m.id === showcaseMode) || SHOWCASE_MODES[0];
+              return (
+                <div className="home-showcase-panel" role="tabpanel">
+                  <div className="home-showcase-copy">
+                    <h3>{active.heading}</h3>
+                    <p>{active.description}</p>
+                    <ul className="home-showcase-points">
+                      {active.points.map((pt) => <li key={pt}>{pt}</li>)}
+                    </ul>
+                    <Link className="btn btn-primary" to={active.route}>
+                      Ko‘rib chiqish
+                    </Link>
+                  </div>
+                  <div className="home-showcase-preview" aria-hidden="true">
+                    <div className="home-showcase-window">
+                      <div className="home-showcase-bar">
+                        <span /><span /><span />
+                      </div>
+                      <div className="home-showcase-body">
+                        <p className="home-showcase-tag">{active.label}</p>
+                        <strong>{active.heading}</strong>
+                        <div className="home-showcase-bars">
+                          {active.points.map((pt) => (
+                            <div key={pt} className="home-showcase-row">
+                              <span>{pt}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </section>
+
+        <section className="home-recent-courses" aria-labelledby="home-recent-title">
+          <div className="home-recent-inner">
+            <div className="home-recent-head">
+              <div>
+                <p className="home-section-eyebrow">Katalog</p>
+                <h2 id="home-recent-title">Yangi qo‘shilgan kurslar</h2>
+              </div>
+              <Link className="btn btn-secondary" to="/courses">
+                Barcha kurslar
+              </Link>
+            </div>
+            {recentLoading && <p className="home-recent-state" role="status">Kurslar yuklanmoqda...</p>}
+            {!recentLoading && recentError && (
+              <p className="home-recent-state is-error" role="alert">{recentError}</p>
+            )}
+            {!recentLoading && !recentError && recentCourses.length === 0 && (
+              <p className="home-recent-state">Hozircha nashr qilingan kurslar yo‘q.</p>
+            )}
+            {!recentLoading && !recentError && recentCourses.length > 0 && (
+              <div className="home-recent-grid">
+                {recentCourses.slice(0, 4).map((course) => (
+                  <CourseCard key={course._id || course.id} course={course} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {recentCategories.length > 0 && (
+          <section className="home-categories-explorer" aria-labelledby="home-categories-title">
+            <div className="home-categories-inner">
+              <div className="home-categories-head">
+                <p className="home-section-eyebrow">Yo‘nalishlar</p>
+                <h2 id="home-categories-title">O‘rganish yo‘nalishini tanlang</h2>
+              </div>
+              <div className="home-categories-tiles">
+                {recentCategories.map((cat) => {
+                  const count = recentCourses.filter((c) => c.category === cat).length;
+                  return (
+                    <Link
+                      key={cat}
+                      className="home-category-tile"
+                      to={`/courses?category=${encodeURIComponent(cat)}`}
+                    >
+                      <span className="home-category-name">{getLocalizedCourseCategory({ category: cat }, t)}</span>
+                      {count > 0 && <span className="home-category-count">{count} kurs</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="home-role-switcher" aria-labelledby="home-role-title">
+          <div className="home-role-inner">
+            <div className="home-role-head">
+              <p className="home-section-eyebrow">Rollar</p>
+              <h2 id="home-role-title">O‘quvchi va o‘qituvchi imkoniyatlari</h2>
+              <div className="home-role-toggle" role="tablist" aria-label="Foydalanuvchi roli">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={roleView === "student"}
+                  className={roleView === "student" ? "is-active" : ""}
+                  onClick={() => setRoleView("student")}
+                >
+                  O‘quvchi
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={roleView === "teacher"}
+                  className={roleView === "teacher" ? "is-active" : ""}
+                  onClick={() => setRoleView("teacher")}
+                >
+                  O‘qituvchi
+                </button>
+              </div>
+            </div>
+            <div className="home-role-card">
+              {roleView === "student" ? (
+                <>
+                  <h3>O‘quvchi uchun</h3>
+                  <ul>
+                    <li>Kurslarga yozilish va darslarni bosqichma-bosqich o‘zlashtirish</li>
+                    <li>Interaktiv o‘quv muhiti (kod, shaxmat, matn)</li>
+                    <li>Serverda tekshiriladigan testlar va urinishlar tarixi</li>
+                    <li>Shaxsiy o‘quv tahlili va yutuqlar</li>
+                  </ul>
+                  <Link className="btn btn-primary" to="/create-account">O‘quvchi sifatida boshlash</Link>
+                </>
+              ) : (
+                <>
+                  <h3>O‘qituvchi uchun</h3>
+                  <ul>
+                    <li>Kurslar studiyasi: modullar va darslarni yaratish hamda tartiblash</li>
+                    <li>O‘quvchilar ro‘yxati va ularning o‘sishini kuzatish</li>
+                    <li>Testlar konstruktori: savollar, ballar va vaqt chegarasi</li>
+                    <li>Nashr holatini (qoralama / nashr) boshqarish</li>
+                  </ul>
+                  <Link className="btn btn-primary" to="/create-account">O‘qituvchi sifatida boshlash</Link>
+                </>
+              )}
             </div>
           </div>
         </section>
