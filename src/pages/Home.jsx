@@ -482,8 +482,6 @@ function Home() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setRecentLoading(true);
-    setRecentError("");
     Promise.allSettled([
       getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal),
       getPlatformStats(controller.signal),
