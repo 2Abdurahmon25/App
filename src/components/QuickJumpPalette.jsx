@@ -94,7 +94,7 @@ export default function QuickJumpPalette({ onToggleTheme }) {
         },
       },
     ],
-    [t, navigate, onToggleTheme, language, setLanguage],
+    [t, navigate, onToggleTheme, language, setLanguage, setTheme, theme, toggleTheme],
   );
 
   const items = useMemo(() => {
