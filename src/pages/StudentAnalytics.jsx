@@ -86,7 +86,13 @@ export default function StudentAnalytics() {
   }, [request]);
 
   useEffect(() => {
-    loadAnalytics();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadAnalytics();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadAnalytics]);
 
   const stats = useMemo(() => {
