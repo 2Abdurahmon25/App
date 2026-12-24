@@ -1,4 +1,4 @@
-﻿{
+{
   "nav.home": "Главная",
   "nav.courses": "Курсы",
   "nav.manageCourses": "Управление курсами",
@@ -1134,9 +1134,10 @@
   "dashboard.verificationCode": "Код проверки",
   "home.cosmeticsSelect": "Выбрать и создать аккаунт",
   "home.statsAriaLabel": "Статистика платформы",
+  "home.statsSubtitle": "Актуальные показатели платформы Academia.",
   "home.statsCoursesLabel": "Структурированных курсов",
-  "home.statsTracksLabel": "Направлений обучения",
-  "home.statsFreeLabel": "Бесплатных базовых уроков",
+  "home.statsTracksLabel": "Зарегистрированных учеников",
+  "home.statsEnrollmentsLabel": "Записей на курсы",
   "chess.tryAgain": "Не совсем так! Попробуйте снова или нажмите Подсказка.",
   "chess.lessonComplete": "Верно! Урок завершён.",
   "chess.nextMove": "Верно! Теперь сделайте следующий ход.",
