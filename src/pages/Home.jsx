@@ -427,8 +427,8 @@ function AnimatedStat({ target, suffix = "", label, delay = 0 }) {
   useEffect(() => {
     if (!started) return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setCount(target);
-      return undefined;
+      const frameId = window.requestAnimationFrame(() => setCount(target));
+      return () => window.cancelAnimationFrame(frameId);
     }
 
     let frameId = 0;
