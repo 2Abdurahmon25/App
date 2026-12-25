@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -112,6 +113,18 @@ bot.on("text", async (ctx) => {
     await ctx.reply(t(ctxData.language || "uz", "unknownCommand"));
   }
 });
+
+const port = Number(process.env.PORT);
+if (port) {
+  http
+    .createServer((req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end("Academia Telegram Bot is running.\n");
+    })
+    .listen(port, () => {
+      console.log(`Health check server listening on port ${port}.`);
+    });
+}
 
 bot.launch().then(() => {
   console.log("Academia Telegram Bot is running.");
