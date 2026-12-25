@@ -24,10 +24,26 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
   const accessTokenRef = useRef(null);
+  const csrfTokenRef = useRef("");
   const refreshPromiseRef = useRef(null);
+
+  const captureCsrfToken = useCallback((response) => {
+    const headerToken = response?.headers?.get?.("X-CSRF-Token");
+    if (headerToken) {
+      csrfTokenRef.current = headerToken;
+    }
+  }, []);
+
+  const getActiveCsrfToken = useCallback(
+    () => csrfTokenRef.current || getCsrfToken(),
+    [],
+  );
 
   const updateSession = useCallback((session) => {
     accessTokenRef.current = session?.accessToken || null;
+    if (!session) {
+      csrfTokenRef.current = "";
+    }
     setAccessToken(accessTokenRef.current);
     setUser(session?.user || null);
   }, []);
@@ -36,9 +52,10 @@ export function AuthProvider({ children }) {
     if (!refreshPromiseRef.current) {
       refreshPromiseRef.current = sendApiRequest("/auth/refresh", {
         method: "POST",
-        csrfToken: getCsrfToken(),
+        csrfToken: getActiveCsrfToken(),
       })
         .then(({ response, data }) => {
+          captureCsrfToken(response);
           if (response.status === 401 || response.status === 403) {
             setSessionError("");
             updateSession(null);
@@ -55,7 +72,7 @@ export function AuthProvider({ children }) {
     }
 
     return refreshPromiseRef.current;
-  }, [updateSession]);
+  }, [captureCsrfToken, getActiveCsrfToken, updateSession]);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +99,7 @@ export function AuthProvider({ children }) {
       accessToken: authenticated ? accessTokenRef.current : null,
       signal,
     });
+    captureCsrfToken(result.response);
 
     if (result.response.status === 401 && authenticated && retry) {
       const session = await refreshSession();
@@ -92,12 +110,13 @@ export function AuthProvider({ children }) {
           accessToken: session.accessToken,
           signal,
         });
+        captureCsrfToken(result.response);
       }
     }
 
     throwForError(result.response, result.data);
     return result.data;
-  }, [refreshSession]);
+  }, [captureCsrfToken, refreshSession]);
 
   const login = useCallback(async ({ email, password, rememberMe }) => {
     const data = await request("/auth/login", {

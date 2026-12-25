@@ -220,8 +220,11 @@ async function sendAccountEmail({ to, subject, text }) {
 }
 
 function setRefreshCookies(res, refreshToken, rememberMe) {
+  const csrfToken = createCsrfToken();
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions(rememberMe));
-  res.cookie(CSRF_COOKIE_NAME, createCsrfToken(), getCsrfCookieOptions());
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCsrfCookieOptions());
+  res.setHeader("X-CSRF-Token", csrfToken);
+  return csrfToken;
 }
 
 function clearRefreshCookie(res) {
