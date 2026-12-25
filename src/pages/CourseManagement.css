@@ -704,20 +704,24 @@
   flex-basis: 12px;
 }
 
-.course-management-card-menu {
+.course-management-card-actions .course-management-card-menu {
+  display: inline-flex;
+  align-items: center;
   position: relative;
 }
 
 .course-management-card-actions .course-management-card-menu summary {
-  display: grid;
+  display: inline-flex;
   width: 28px;
   height: 28px;
-  place-items: center;
-  border: 1px solid transparent;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  color: var(--ink-muted);
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
   cursor: pointer;
-  font-size: 20px;
+  font-size: 14px;
   line-height: 1;
   list-style: none;
 }
@@ -727,8 +731,9 @@
 }
 
 .course-management-card-actions .course-management-card-menu summary:hover {
-  border-color: var(--border-subtle);
-  background: #f7f8f6;
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
+  color: var(--ink-primary);
 }
 
 .course-management-card-menu>div {
