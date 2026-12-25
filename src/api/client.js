@@ -57,9 +57,7 @@ export async function sendApiRequest(
   path,
   { method = "GET", body, accessToken, csrfToken, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = {},
 ) {
-  const headers = {
-    "X-Requested-With": "XMLHttpRequest",
-  };
+  const headers = {};
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
