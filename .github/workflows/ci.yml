@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      - "feat/**"
+    branches: [main]
   pull_request:
+    branches: [main]
 
-jobs: 
-  checks:
+jobs:
+  frontend:
+    name: Frontend (Lint & Build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,11 +16,42 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
       - run: npm ci
-      - run: npm --prefix backend ci
       - run: npm run lint
-      - run: npm --prefix backend test
       - run: npm run build
+
+  telegram-bot:
+    name: Telegram Bot (Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: telegram-bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: telegram-bot/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  backend:
+    name: Backend (Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      JWT_SECRET: ci-test-jwt-secret-not-for-production
+      MONGODB_URI: mongodb://127.0.0.1:27017/academia_ci_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: node --test tests/seedData.test.js src/services/*.test.js
