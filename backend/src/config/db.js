@@ -44,7 +44,8 @@ export default async function connectDB() {
     throw new Error("MONGO_URI is required to connect to MongoDB.");
   }
 
-  mongoose.set("sanitizeFilter", true);
+  // Note: user-supplied Mongo operator keys ($ / .) are rejected by rejectUnsafeMongoKeys middleware.
+  // Do not enable sanitizeFilter globally because internal queries use $ne, $gt, $in, etc.
 
   await mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 10000,
