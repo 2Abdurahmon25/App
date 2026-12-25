@@ -39,12 +39,9 @@ export function AuthProvider({ children }) {
         csrfToken: getCsrfToken(),
       })
         .then(({ response, data }) => {
-          if (response.status === 401) {
+          if (response.status === 401 || response.status === 403) {
+            setSessionError("");
             updateSession(null);
-            return null;
-          }
-          if (response.status === 403) {
-            setSessionError(data.message || "Sessiyani yangilashda xatolik (CSRF).");
             return null;
           }
           throwForError(response, data);
