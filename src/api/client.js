@@ -42,11 +42,24 @@ async function readJson(response) {
   }
 }
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function combineSignals(userSignal, timeoutSignal) {
+  if (!userSignal) return timeoutSignal;
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function") {
+    return AbortSignal.any([userSignal, timeoutSignal]);
+  }
+  return userSignal;
+}
+
 export async function sendApiRequest(
   path,
-  { method = "GET", body, accessToken, csrfToken, signal } = {},
+  { method = "GET", body, accessToken, csrfToken, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = {},
 ) {
-  const headers = {};
+  const headers = {
+    "X-Requested-With": "XMLHttpRequest",
+  };
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
@@ -54,26 +67,57 @@ export async function sendApiRequest(
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
-  let response;
-  try {
-    response = await fetch(getApiUrl(path), {
-      method,
-      headers,
-      credentials: "include",
-      signal,
-      ...(body !== undefined
-        ? { body: isFormData ? body : JSON.stringify(body) }
-        : {}),
-    });
-  } catch (error) {
-    if (signal?.aborted || error?.name === "AbortError") {
-      throw error;
+  const isIdempotent = method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
+  const maxAttempts = isIdempotent ? 2 : 1;
+  const targetUrl = getApiUrl(path);
+
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const timeoutController = new AbortController();
+    const timerId = setTimeout(() => timeoutController.abort(), timeoutMs);
+    const mergedSignal = combineSignals(signal, timeoutController.signal);
+
+    try {
+      const response = await fetch(targetUrl, {
+        method,
+        headers,
+        credentials: "include",
+        signal: mergedSignal,
+        ...(body !== undefined
+          ? { body: isFormData ? body : JSON.stringify(body) }
+          : {}),
+      });
+
+      if (isIdempotent && attempt < maxAttempts && RETRYABLE_STATUSES.has(response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+
+      const data = await readJson(response);
+      return { response, data };
+    } catch (error) {
+      if (signal?.aborted) {
+        throw error;
+      }
+      if (timeoutController.signal.aborted) {
+        lastError = new ApiError(apiUnavailableMessage(), 408, "REQUEST_TIMEOUT");
+      } else if (error?.name === "AbortError") {
+        throw error;
+      } else {
+        lastError = new ApiError(apiUnavailableMessage(), 0, "API_UNAVAILABLE");
+      }
+
+      if (isIdempotent && attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+      throw lastError;
+    } finally {
+      clearTimeout(timerId);
     }
-    throw new ApiError(apiUnavailableMessage(), 0, "API_UNAVAILABLE");
   }
 
-  const data = await readJson(response);
-  return { response, data };
+  throw lastError;
 }
 
 export async function apiRequest(path, options) {

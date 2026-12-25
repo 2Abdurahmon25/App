@@ -62,7 +62,17 @@
   font: inherit;
 }
 
+.learning-tools-heading label {
+  display: grid;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .learning-tools-heading select {
+  min-width: 220px;
   padding: 10px 12px;
 }
 

@@ -292,7 +292,7 @@ export default function TeacherLearningTools() {
     } catch(requestError) { setError(requestError.message); }
   }
 
-  const selectedCourse=courses.find((item)=>String(item._id)===courseId);
+  const selectedCourse=courses.find((item)=>String(item._id||item.id)===courseId);
   const lessonOptions=(selectedCourse?.curriculum||[]).flatMap((module,moduleIndex)=>(module.lessons||[]).map((item,lessonIndex)=>({item,moduleIndex,lessonIndex,label:item.title||`Dars ${lessonIndex+1}`})));
 
   return (
