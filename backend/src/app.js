@@ -142,6 +142,7 @@ app.use((error, req, res, next) => {
   }
 
   if (error?.name === "ValidationError" || error?.name === "CastError") {
+    console.error(`[validation-error] ${req.method} ${req.originalUrl}: ${error.name} (${error.path || ""}): ${error.message}`);
     return res.status(400).json({ message: "So‘rov ma’lumotlari noto‘g‘ri." });
   }
 

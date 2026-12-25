@@ -86,13 +86,11 @@ export default function StudentAnalytics() {
   }, [request]);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (!cancelled) void loadAnalytics();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadAnalytics();
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { active = false; };
   }, [loadAnalytics]);
 
   const stats = useMemo(() => {

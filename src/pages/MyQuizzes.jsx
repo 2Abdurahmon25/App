@@ -87,13 +87,11 @@ export default function MyQuizzes() {
   }, [request]);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (!cancelled) void loadQuizzes();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) loadQuizzes();
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { active = false; };
   }, [loadQuizzes]);
 
   const summary = useMemo(() => {

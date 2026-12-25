@@ -53,7 +53,7 @@ test("all 10 seeded categories have localization keys in en, ru, and uz", () => 
   assert.equal(SEED_CATEGORIES.length, 10);
 
   for (const lang of ["en", "ru", "uz"]) {
-    const json = JSON.parse(readFileSync(path.join(localesDir, `${lang}.json`), "utf8"));
+    const json = JSON.parse(readFileSync(path.join(localesDir, `${lang}.json`), "utf8").replace(/^\uFEFF/, ""));
     for (const key of expectedKeys) {
       assert.equal(typeof json[key], "string", `Missing ${key} in ${lang}.json`);
       assert.ok(json[key].trim().length > 0, `Empty ${key} in ${lang}.json`);

@@ -156,7 +156,7 @@ export function registerStudentHandlers(bot) {
     const state = await loadLinkedContext(ctx);
     if (!state) return;
     const { ctxData, lang } = state;
-    const nextEnabled = !Boolean(ctxData.reminderPreferences?.enabled);
+    const nextEnabled = !ctxData.reminderPreferences?.enabled;
     const updated = await updateReminders(ctx.from.id, {
       ...(ctxData.reminderPreferences || {}),
       enabled: nextEnabled,

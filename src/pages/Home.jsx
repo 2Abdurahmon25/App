@@ -409,10 +409,6 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
   const ref = useRef(null);
 
   useEffect(() => {
-    setCount(target || 0);
-  }, [target]);
-
-  useEffect(() => {
     const el = ref.current;
     if (!el || started) return undefined;
     const observer = new IntersectionObserver(
@@ -480,8 +476,6 @@ function Home() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setRecentLoading(true);
-    setRecentError("");
     Promise.allSettled([
       getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal),
       getPlatformStats(controller.signal),

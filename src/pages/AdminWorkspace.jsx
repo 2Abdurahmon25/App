@@ -157,13 +157,13 @@ export default function AdminWorkspace() {
   }
 
   const statCards = stats ? [
-    { label: t("admin.totalUsers"), value: stats.totalUsers },
-    { label: t("teacher.students"), value: stats.totalStudents },
-    { label: t("admin.teachers"), value: stats.totalTeachers },
-    { label: t("teacher.totalCourses"), value: stats.totalCourses },
-    { label: t("teacher.published"), value: stats.publishedCourses },
-    { label: t("teacher.drafts"), value: stats.draftCourses },
-    { label: t("teacher.totalEnrollments"), value: stats.totalEnrollments },
+    { label: t("admin.totalUsers"), value: stats.totalUsers, targetTab: "users", targetRole: "all" },
+    { label: t("teacher.students"), value: stats.totalStudents, targetTab: "users", targetRole: "student" },
+    { label: t("admin.teachers"), value: stats.totalTeachers, targetTab: "teachers" },
+    { label: t("teacher.totalCourses"), value: stats.totalCourses, targetTab: "courses", targetStatus: "all" },
+    { label: t("teacher.published"), value: stats.publishedCourses, targetTab: "courses", targetStatus: "published" },
+    { label: t("teacher.drafts"), value: stats.draftCourses, targetTab: "courses", targetStatus: "draft" },
+    { label: t("teacher.totalEnrollments"), value: stats.totalEnrollments, targetTab: "overview" },
   ] : [];
   const error = statsError || listError;
 
@@ -192,10 +192,24 @@ export default function AdminWorkspace() {
             {isLoading ? (
               <p className="admin-workspace-state" role="status">{t("admin.statsLoading")}</p>
             ) : statCards.map((card) => (
-              <article className="admin-stat-card" key={card.label}>
+              <button
+                type="button"
+                className="admin-stat-card"
+                key={card.label}
+                onClick={() => {
+                  if (card.targetTab && card.targetTab !== "overview") {
+                    setIsListLoading(true);
+                    setActiveTab(card.targetTab);
+                    setPagination(emptyPagination);
+                    setSearch("");
+                    setRole(card.targetRole || "all");
+                    setStatus(card.targetStatus || "all");
+                  }
+                }}
+              >
                 <span>{card.label}</span>
                 <strong>{card.value}</strong>
-              </article>
+              </button>
             ))}
           </section>
 
