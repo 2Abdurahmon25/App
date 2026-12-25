@@ -55,3 +55,29 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: node --test tests/seedData.test.js src/services/*.test.js
+
+  deploy:
+    name: Deploy (CD)
+    needs: [frontend, telegram-bot, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Backend API deploy hook
+        env:
+          HOOK_URL: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK_URL" ]; then
+            curl -fsS -X POST "$HOOK_URL"
+          else
+            echo "RENDER_API_DEPLOY_HOOK secret not set — Render auto-deploy handles deployment."
+          fi
+
+      - name: Trigger Render Telegram Bot deploy hook
+        env:
+          HOOK_URL: ${{ secrets.RENDER_BOT_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK_URL" ]; then
+            curl -fsS -X POST "$HOOK_URL"
+          else
+            echo "RENDER_BOT_DEPLOY_HOOK secret not set — Render auto-deploy handles deployment."
+          fi
