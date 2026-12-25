@@ -2,12 +2,22 @@
   "welcome": "Welcome to Academia LMS! Please choose your preferred language:",
   "welcomeLinked": "Welcome back, {{name}}! Choose an option from the menu below:",
   "languageUpdated": "Language updated to English.",
-  "linkPrompt": "To link your Academia account, open Academia Settings and click 'Link Telegram', or use the link provided there.",
+  "linkPrompt": "Available commands:\n\nAccount:\n/login - Sign in with email & password\n/cancel - Cancel current action\n(Or open Academia Settings and click 'Link Telegram')\n\nGeneral:\n/start - Start or link account\n/menu - Open main menu\n/language - Change language\n/help - Show help",
   "linkSuccess": "Your Academia account ({{name}}) has been linked successfully!",
   "linkFailed": "Could not link your account. The token may be invalid or expired.",
-  "unlinkedRequired": "Please link your Academia account first using /start.",
+  "unlinkedRequired": "Please link your Academia account first using /start or /login.",
   "unauthorized": "You do not have permission to perform this action.",
   "errorGeneric": "Something went wrong. Please try again later.",
+  "unknownCommand": "Unknown command. Use /help to see available commands or /menu to open the main menu.",
+  "emptyCourses": "You are not enrolled in any courses yet.",
+  "emptyCertificates": "You have no certificates yet. Complete a course to earn one!",
+  "remindersOn": "Learning reminders are currently ON.",
+  "remindersOff": "Learning reminders are currently OFF.",
+  "remindersToggleOn": "Turn Reminders ON",
+  "remindersToggleOff": "Turn Reminders OFF",
+  "openInAcademia": "Open in Academia",
+  "refresh": "Refresh",
+  "home": "Main Menu",
   "menu": {
     "myCourses": "My Courses",
     "myProgress": "My Progress",
@@ -28,5 +38,5 @@
     "back": "Back",
     "cancel": "Cancel"
   },
-  "helpText": "Academia Telegram Bot Help:\n/start - Start or link account\n/menu - Open main menu\n/language - Change language\n/help - Show this help message"
+  "helpText": "Academia Telegram Bot Help:\n/start - Start or link account\n/login - Sign in with email & password\n/cancel - Cancel current action\n/menu - Open main menu\n/language - Change language\n/help - Show this help message"
 }

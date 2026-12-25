@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   authenticateMiniApp,
+  botLoginAndLink,
   completeTelegramLink,
   createLinkToken,
   getBotAdminDashboard,
@@ -28,6 +29,7 @@ router.post("/mini-app/auth", asyncHandler(authenticateMiniApp));
 
 // Bot-authenticated endpoints (protected by X-Telegram-Bot-Secret)
 router.post("/link", asyncHandler(completeTelegramLink));
+router.post("/bot/login", asyncHandler(botLoginAndLink));
 router.get("/bot/context/:telegramId", asyncHandler(getBotUserContext));
 router.patch("/bot/language", asyncHandler(updateBotLanguage));
 router.patch("/bot/reminders", asyncHandler(updateBotReminders));

@@ -1,6 +1,32 @@
 import { Markup } from "telegraf";
 import { t } from "../utils/i18n.js";
 
+export function navigationKeyboard(lang, { refreshAction, webUrl, webLabel } = {}) {
+  const rows = [];
+  if (webUrl) {
+    rows.push([Markup.button.url(webLabel || t(lang, "openInAcademia"), webUrl)]);
+  }
+  const bottomRow = [];
+  if (refreshAction) {
+    bottomRow.push(Markup.button.callback(`🔄 ${t(lang, "refresh")}`, refreshAction));
+  }
+  bottomRow.push(Markup.button.callback(`🏠 ${t(lang, "home")}`, "menu:home"));
+  rows.push(bottomRow);
+  return Markup.inlineKeyboard(rows);
+}
+
+export function remindersKeyboard(lang, enabled) {
+  return Markup.inlineKeyboard([
+    [
+      Markup.button.callback(
+        enabled ? `🔕 ${t(lang, "remindersToggleOff")}` : `🔔 ${t(lang, "remindersToggleOn")}`,
+        "student:reminders:toggle",
+      ),
+    ],
+    [Markup.button.callback(`🏠 ${t(lang, "home")}`, "menu:home")],
+  ]);
+}
+
 export function languageKeyboard() {
   return Markup.inlineKeyboard([
     [

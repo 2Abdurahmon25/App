@@ -25,9 +25,18 @@ describe("bot handlers", () => {
       "student:courses",
       "student:progress",
       "student:certificates",
+      "student:quizzes",
+      "student:results",
+      "student:announcements",
+      "student:achievements",
+      "student:reminders",
+      "student:reminders:toggle",
       "menu:account",
       "teacher:analytics",
+      "teacher:students",
       "admin:dashboard",
+      "admin:users",
+      "admin:controls",
     ]) {
       assert.ok(bot.actions.has(key), `Missing action ${key}`);
     }

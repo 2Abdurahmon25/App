@@ -4,7 +4,7 @@ import Navbar from "../components/Navbar";
 import ChessLessonBoard from "../components/ChessLessonBoard.jsx";
 import CourseCard from "../components/CourseCard.jsx";
 import { CHESS_LESSONS } from "../components/chessLogic.js";
-import { getCoursesCatalog } from "../api/courses.js";
+import { getCoursesCatalog, getPlatformStats } from "../api/courses.js";
 import { getLocalizedCourseCategory } from "../utils/course.js";
 import usePreferences from "../context/usePreferences.js";
 import "./Home.css";
@@ -403,61 +403,58 @@ function CosmeticsPlayground({ t }) {
   );
 }
 
-function AnimatedStat({ target, suffix = "", label, delay = 0 }) {
+function AnimatedStat({ target, prefix = "", suffix = "", label }) {
   const [started, setStarted] = useState(false);
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(target || 0);
   const ref = useRef(null);
 
   useEffect(() => {
-    const element = ref.current;
-    if (!element || started) return undefined;
+    setCount(target || 0);
+  }, [target]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || started) return undefined;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
           setStarted(true);
           observer.disconnect();
         }
       },
-      { threshold: 0.3 },
+      { threshold: 0.25 },
     );
-    observer.observe(element);
+    observer.observe(el);
     return () => observer.disconnect();
   }, [started]);
 
   useEffect(() => {
     if (!started) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const frameId = window.requestAnimationFrame(() => setCount(target));
-      return () => window.cancelAnimationFrame(frameId);
+    const duration = 2800;
+    const startTime = performance.now();
+    let frameId = 0;
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.round(eased * target));
+      if (progress < 1) {
+        frameId = window.requestAnimationFrame(tick);
+      } else {
+        setCount(target);
+      }
     }
 
-    let frameId = 0;
-    const timeoutId = window.setTimeout(() => {
-      const duration = 2100;
-      const startTime = performance.now();
-      const tick = (now) => {
-        const progress = Math.min((now - startTime) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 4);
-        setCount(Math.round(eased * target));
-        if (progress < 1) frameId = window.requestAnimationFrame(tick);
-        else setCount(target);
-      };
-      frameId = window.requestAnimationFrame(tick);
-    }, delay);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      window.cancelAnimationFrame(frameId);
-    };
-  }, [started, target, delay]);
-
-  const formattedCount = new Intl.NumberFormat().format(count);
-  const formattedTarget = new Intl.NumberFormat().format(target);
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [started, target]);
 
   return (
     <div className="home-stat-card" ref={ref}>
-      <strong className="home-stat-value" aria-label={`${formattedTarget}${suffix}`}>
-        <span aria-hidden="true">{formattedCount}</span>
+      <strong className="home-stat-value" aria-label={`${prefix}${target}${suffix}`}>
+        {prefix && <span className="home-stat-affix" aria-hidden="true">{prefix}</span>}
+        <span aria-hidden="true">{count}</span>
         {suffix && <span className="home-stat-affix" aria-hidden="true">{suffix}</span>}
       </strong>
       <span className="home-stat-label">{label}</span>
@@ -472,30 +469,36 @@ function Home() {
   const [showcaseMode, setShowcaseMode] = useState("student");
   const [roleView, setRoleView] = useState("student");
   const [recentCourses, setRecentCourses] = useState([]);
+  const [recentTotal, setRecentTotal] = useState(null);
   const [recentCategories, setRecentCategories] = useState([]);
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState("");
+  const [platformStats, setPlatformStats] = useState(null);
   const faqSectionRef = useRef(null);
   const faqTriggerRefs = useRef([]);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-
-    getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal)
-      .then((catalog) => {
-        if (!active) return;
-        setRecentCourses(catalog.courses || []);
-        setRecentCategories(catalog.categories || []);
-      })
-      .catch((error) => {
-        if (!active || error?.name === "AbortError") return;
-        setRecentError(error?.message || "Kurslarni yuklab bo‘lmadi.");
-      })
-      .finally(() => {
-        if (active) setRecentLoading(false);
-      });
-
+    setRecentLoading(true);
+    setRecentError("");
+    Promise.allSettled([
+      getCoursesCatalog({ sort: "newest", limit: 6 }, controller.signal),
+      getPlatformStats(controller.signal),
+    ]).then(([catalogRes, statsRes]) => {
+      if (!active) return;
+      if (catalogRes.status === "fulfilled") {
+        setRecentCourses(catalogRes.value.courses || []);
+        setRecentTotal(catalogRes.value.pagination?.total ?? null);
+        setRecentCategories(catalogRes.value.categories || []);
+      } else if (catalogRes.reason?.name !== "AbortError") {
+        setRecentError(catalogRes.reason?.message || "Kurslarni yuklab bo‘lmadi.");
+      }
+      if (statsRes.status === "fulfilled") {
+        setPlatformStats(statsRes.value);
+      }
+      setRecentLoading(false);
+    });
     return () => {
       active = false;
       controller.abort();
@@ -670,27 +673,19 @@ function Home() {
         <section className="home-stats" id="about" aria-labelledby="home-stats-title">
           <div className="home-stats-header">
             <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
-            <p className="home-stats-subtitle">{t("home.statsSubtitle")}</p>
           </div>
           <div className="home-stats-inner">
             <AnimatedStat
-              target={120}
-              suffix="+"
+              key={`courses-${platformStats?.totalCourses ?? platformStats?.coursesCount ?? recentTotal ?? 0}`}
+              target={platformStats?.totalCourses ?? platformStats?.coursesCount ?? recentTotal ?? 0}
               label={t("home.statsCoursesLabel")}
-              delay={0}
             />
             <AnimatedStat
-              target={2500}
-              suffix="+"
+              key={`cats-${recentCategories.length}`}
+              target={recentCategories.length}
               label={t("home.statsTracksLabel")}
-              delay={180}
             />
-            <AnimatedStat
-              target={8500}
-              suffix="+"
-              label={t("home.statsEnrollmentsLabel")}
-              delay={360}
-            />
+            <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
           </div>
           <div className="home-stats-cta">
             <Link className="btn btn-primary" to="/create-account">
@@ -829,7 +824,7 @@ function Home() {
             )}
             {!recentLoading && !recentError && recentCourses.length > 0 && (
               <div className="home-recent-grid">
-                {recentCourses.slice(0, 4).map((course) => (
+                {recentCourses.slice(0, 3).map((course) => (
                   <CourseCard key={course._id || course.id} course={course} />
                 ))}
               </div>

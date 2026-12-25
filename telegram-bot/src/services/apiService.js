@@ -1,12 +1,11 @@
-const API_URL = (process.env.ACADEMIA_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
-const BOT_SECRET = process.env.TELEGRAM_BOT_SECRET || "";
-
 async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
+  const apiUrl = (process.env.ACADEMIA_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
+  const botSecret = process.env.TELEGRAM_BOT_SECRET || "";
+  const res = await fetch(`${apiUrl}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "X-Telegram-Bot-Secret": BOT_SECRET,
+      "X-Telegram-Bot-Secret": botSecret,
       ...(options.headers || {}),
     },
   });
@@ -27,6 +26,13 @@ export function completeAccountLink({ token, telegramId, telegramUsername, langu
   return request("/telegram/link", {
     method: "POST",
     body: JSON.stringify({ token, telegramId: String(telegramId), telegramUsername, language }),
+  });
+}
+
+export function loginAndLink({ email, password, telegramId, telegramUsername, language }) {
+  return request("/telegram/bot/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password, telegramId: String(telegramId), telegramUsername, language }),
   });
 }
 

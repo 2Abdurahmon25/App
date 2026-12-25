@@ -2,12 +2,22 @@
   "welcome": "Academia LMS ga xush kelibsiz! Iltimos, tilni tanlang:",
   "welcomeLinked": "Xush kelibsiz, {{name}}! Quyidagi menyudan kerakli bo‘limni tanlang:",
   "languageUpdated": "Til o‘zbek tiliga o‘zgartirildi.",
-  "linkPrompt": "Academia hisobingizni ulash uchun Academia saytidagi Sozlamalar bo‘limidan 'Telegram ulash' tugmasini bosing.",
+  "linkPrompt": "Mavjud buyruqlar:\n\nHisob:\n/login - Email va parol orqali kirish\n/cancel - Joriy amalni bekor qilish\n(Yoki Academia Sozlamalaridan 'Telegram ulash' tugmasini bosing)\n\nUmumiy:\n/start - Boshlash yoki hisobni ulash\n/menu - Asosiy menyu\n/language - Tilni o‘zgartirish\n/help - Yordam",
   "linkSuccess": "Academia hisobingiz ({{name}}) muvaffaqiyatli ulandi!",
   "linkFailed": "Hisobni ulab bo‘lmadi. Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.",
-  "unlinkedRequired": "Avval /start buyrug‘i orqali Academia hisobingizni ulang.",
+  "unlinkedRequired": "Avval /start yoki /login buyrug‘i orqali Academia hisobingizni ulang.",
   "unauthorized": "Bu amalni bajarish uchun sizda ruxsat yo‘q.",
   "errorGeneric": "Xatolik yuz berdi. Iltimos, keyinroq qayta urinib ko‘ring.",
+  "unknownCommand": "Noma'lum buyruq. Mavjud buyruqlar uchun /help yoki asosiy menyu uchun /menu yuboring.",
+  "emptyCourses": "Siz hali birorta kursga yozilmagansiz.",
+  "emptyCertificates": "Sizda hali sertifikatlar yo‘q. Sertifikat olish uchun kursni yakunlang!",
+  "remindersOn": "O‘quv eslatmalari hozir YOQILGAN.",
+  "remindersOff": "O‘quv eslatmalari hozir O‘CHIRILGAN.",
+  "remindersToggleOn": "Eslatmalarni yoqish",
+  "remindersToggleOff": "Eslatmalarni o‘chirish",
+  "openInAcademia": "Academia saytida ochish",
+  "refresh": "Yangilash",
+  "home": "Asosiy menyu",
   "menu": {
     "myCourses": "Mening kurslarim",
     "myProgress": "Mening natijalarim",
@@ -28,5 +38,5 @@
     "back": "Orqaga",
     "cancel": "Bekor qilish"
   },
-  "helpText": "Academia Telegram Bot yordami:\n/start - Boshlash yoki hisobni ulash\n/menu - Asosiy menyu\n/language - Tilni o‘zgartirish\n/help - Yordam xabarini ko‘rish"
+  "helpText": "Academia Telegram Bot yordami:\n/start - Boshlash yoki hisobni ulash\n/login - Email va parol orqali kirish\n/cancel - Joriy amalni bekor qilish\n/menu - Asosiy menyu\n/language - Tilni o‘zgartirish\n/help - Yordam xabarini ko‘rish"
 }

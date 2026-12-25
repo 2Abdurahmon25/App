@@ -7,12 +7,19 @@ dotenv.config({ path: path.resolve(__dirname, "../../backend.env") });
 dotenv.config();
 import { Telegraf } from "telegraf";
 import { handleStart } from "./commands/start.js";
+import { registerAuthHandlers } from "./handlers/authHandler.js";
 import { registerAdminHandlers } from "./handlers/adminHandler.js";
 import { registerStudentHandlers } from "./handlers/studentHandler.js";
 import { registerTeacherHandlers } from "./handlers/teacherHandler.js";
-import { languageKeyboard, roleMainKeyboard } from "./keyboards/mainKeyboard.js";
+import { languageKeyboard, navigationKeyboard, roleMainKeyboard } from "./keyboards/mainKeyboard.js";
+import {
+  createDedupeMiddleware,
+  createErrorHandler,
+  createRateLimitMiddleware,
+} from "./middleware/guard.js";
 import { getUserContext, updateLanguage } from "./services/apiService.js";
 import { t } from "./utils/i18n.js";
+import { safeEditOrReply } from "./utils/ui.js";
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 if (!token) {
@@ -22,7 +29,12 @@ if (!token) {
 
 const bot = new Telegraf(token);
 
+bot.catch(createErrorHandler());
+bot.use(createDedupeMiddleware());
+bot.use(createRateLimitMiddleware());
+
 bot.start(handleStart);
+registerAuthHandlers(bot);
 registerStudentHandlers(bot);
 registerTeacherHandlers(bot);
 registerAdminHandlers(bot);
@@ -65,16 +77,40 @@ bot.action(/^lang:(en|uz|ru)$/, async (ctx) => {
   }
 });
 
+bot.action("menu:home", async (ctx) => {
+  await ctx.answerCbQuery();
+  const ctxData = await getUserContext(ctx.from.id).catch(() => ({ linked: false, language: "uz" }));
+  const lang = ctxData.language || "uz";
+  if (!ctxData.linked) {
+    await safeEditOrReply(ctx, t(lang, "unlinkedRequired"), languageKeyboard());
+    return;
+  }
+  await safeEditOrReply(
+    ctx,
+    t(lang, "welcomeLinked", { name: ctxData.user?.name || "Academia" }),
+    roleMainKeyboard(lang, ctxData.user?.role || "student"),
+  );
+});
+
 bot.action("menu:language", async (ctx) => {
   await ctx.answerCbQuery();
   const ctxData = await getUserContext(ctx.from.id).catch(() => ({ language: "uz" }));
-  await ctx.editMessageText(t(ctxData.language || "uz", "welcome"), languageKeyboard());
+  await safeEditOrReply(ctx, t(ctxData.language || "uz", "welcome"), languageKeyboard());
 });
 
 bot.action("menu:help", async (ctx) => {
   await ctx.answerCbQuery();
   const ctxData = await getUserContext(ctx.from.id).catch(() => ({ language: "uz" }));
-  await ctx.reply(t(ctxData.language || "uz", "helpText"));
+  const lang = ctxData.language || "uz";
+  await safeEditOrReply(ctx, t(lang, "helpText"), navigationKeyboard(lang));
+});
+
+bot.on("text", async (ctx) => {
+  const text = (ctx.message?.text || "").trim();
+  if (text.startsWith("/")) {
+    const ctxData = await getUserContext(ctx.from.id).catch(() => ({ language: "uz" }));
+    await ctx.reply(t(ctxData.language || "uz", "unknownCommand"));
+  }
 });
 
 bot.launch().then(() => {

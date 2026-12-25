@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import Certificate from "../models/Certificate.js";
 import Course from "../models/Course.js";
 import Enrollment from "../models/Enrollment.js";
@@ -48,6 +49,68 @@ export async function createLinkToken(req, res, next) {
       token: rawToken,
       expiresAt,
       deepLink,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// POST /api/telegram/bot/login (bot-authenticated)
+export async function botLoginAndLink(req, res, next) {
+  if (!requireBotSecret(req, res)) return;
+
+  const { email, password, telegramId, telegramUsername = "", language } = req.body || {};
+  if (!email || !password || !telegramId) {
+    return res.status(400).json({ message: "Email, password, and telegramId are required." });
+  }
+
+  try {
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail }).select("+password name email role").lean();
+
+    if (!user || !user.password) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    const isMatch = await bcrypt.compare(String(password), user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    const existingTg = await TelegramLink.findOne({ telegramId: String(telegramId) });
+    if (existingTg && String(existingTg.user) !== String(user._id)) {
+      return res.status(409).json({ message: "This Telegram account is already linked to another user." });
+    }
+
+    const update = {
+      user: user._id,
+      telegramId: String(telegramId),
+      telegramUsername: String(telegramUsername || ""),
+      isActive: true,
+      lastActiveAt: new Date(),
+    };
+    if (["en", "uz", "ru"].includes(language)) {
+      update.language = language;
+    }
+
+    const link = await TelegramLink.findOneAndUpdate(
+      { user: user._id },
+      { $set: update, $setOnInsert: { linkedAt: new Date() } },
+      { upsert: true, new: true },
+    );
+
+    await recordAuditLog({
+      actor: user._id,
+      actorRole: user.role || "student",
+      action: "telegram.linked_via_bot",
+      targetType: "telegram",
+      targetId: String(telegramId),
+    });
+
+    return res.status(200).json({
+      linked: true,
+      user: { id: user._id, name: user.name, role: user.role },
+      language: link.language,
     });
   } catch (error) {
     return next(error);
