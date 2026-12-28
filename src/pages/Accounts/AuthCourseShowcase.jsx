@@ -77,7 +77,10 @@ function getShowcaseCourses() {
       sort: "newest",
     })
       .then((result) => (result.courses?.length ? result.courses : FALLBACK_SHOWCASE_COURSES))
-      .catch(() => FALLBACK_SHOWCASE_COURSES);
+      .catch(() => {
+        showcaseCourseRequest = null;
+        return FALLBACK_SHOWCASE_COURSES;
+      });
   }
   return showcaseCourseRequest;
 }
