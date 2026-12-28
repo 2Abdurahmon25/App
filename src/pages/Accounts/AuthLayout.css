@@ -20,7 +20,7 @@
   min-width: 0;
   height: 100%;
   grid-template-rows: minmax(0, 1fr);
-  padding: 20px clamp(28px, 5vw, 84px);
+  padding: 12px clamp(24px, 4vw, 64px);
   overflow-y: auto;
   background: transparent;
 }

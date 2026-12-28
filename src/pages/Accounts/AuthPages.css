@@ -10,7 +10,9 @@
 
 .auth-card {
   width: min(100%, 460px);
-  padding: 40px;
+  max-height: calc(100svh - 24px);
+  overflow-y: auto;
+  padding: 24px 34px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
   background: var(--bg-surface);
@@ -19,9 +21,9 @@
 
 .auth-brand {
   display: inline-block;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
   color: var(--ink-primary);
   text-decoration: none;
@@ -37,24 +39,24 @@
   margin: 0;
   font-family: var(--font-display);
   color: var(--ink-primary);
-  font-size: clamp(28px, 4.5vw, 34px);
+  font-size: clamp(24px, 3.6vw, 30px);
   font-weight: 500;
   letter-spacing: -0.025em;
-  line-height: 1.15;
+  line-height: 1.12;
 }
 
 .auth-description {
-  margin: 10px 0 26px;
+  margin: 6px 0 16px;
   color: var(--ink-secondary);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 
 .auth-form label {
   display: block;
-  margin: 0 0 7px;
+  margin: 0 0 5px;
   color: var(--ink-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -63,9 +65,9 @@
 .auth-form input[type="text"],
 .auth-form select {
   width: 100%;
-  min-height: 46px;
-  margin-bottom: 18px;
-  padding: 11px 14px;
+  min-height: 40px;
+  margin-bottom: 12px;
+  padding: 9px 13px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   outline: none;
@@ -88,7 +90,7 @@
 
 .auth-form > .btn {
   width: 100%;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .auth-inline-options {
@@ -96,7 +98,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 20px;
+  margin: 0 0 14px;
   color: var(--ink-secondary);
   font-size: 13px;
 }
