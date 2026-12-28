@@ -6,6 +6,7 @@ import {
   getCourseDifficulty,
   getCourseLessonCount,
   getLocalizedCourseCategory,
+  getLocalizedCourseText,
 } from "../../utils/course.js";
 import "./AuthCourseShowcase.css";
 
@@ -82,7 +83,9 @@ function getShowcaseCourses() {
 }
 
 function CourseCardPreview({ course }) {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
+  const title = getLocalizedCourseText(course, "title", language);
+  const description = getLocalizedCourseText(course, "description", language);
   const instructor = course.teacher && typeof course.teacher === "object"
     ? course.teacher.name
     : "";
@@ -107,9 +110,9 @@ function CourseCardPreview({ course }) {
             <span>{getCourseDifficulty(course, t)}</span>
           )}
         </div>
-        <h3>{course.title}</h3>
-        {course.description && (
-          <p className="auth-course-description">{course.description}</p>
+        <h3>{title}</h3>
+        {description && (
+          <p className="auth-course-description">{description}</p>
         )}
         <div className="auth-course-meta">
           <span className="auth-course-instructor">
