@@ -72,7 +72,7 @@ function getShowcaseCourses() {
   if (!showcaseCourseRequest) {
     showcaseCourseRequest = getCoursesCatalog({
       page: 1,
-      limit: 12,
+      limit: 40,
       sort: "newest",
     })
       .then((result) => (result.courses?.length ? result.courses : FALLBACK_SHOWCASE_COURSES))
@@ -170,17 +170,27 @@ export default function AuthCourseShowcase() {
   }, []);
 
   const canScroll = courses.length >= 2;
-  const makeLane = (offset) => {
+  const shuffle = (items, seedOffset) => {
+    const result = [...items];
+    let seed = (seedOffset + 1) * 2654435761;
+    for (let i = result.length - 1; i > 0; i -= 1) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const j = seed % (i + 1);
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  };
+  const makeLane = (laneIndex) => {
     if (!courses.length) return [];
-    const rotated = [...courses.slice(offset), ...courses.slice(0, offset)];
-    return rotated.length < 4 ? [...rotated, ...rotated] : rotated;
+    const shuffled = shuffle(courses, laneIndex);
+    return shuffled.length < 4 ? [...shuffled, ...shuffled] : shuffled;
   };
   const safeLaneOne = makeLane(0);
-  const safeLaneTwo = makeLane(1 % Math.max(courses.length, 1));
-  const safeLaneThree = makeLane(2 % Math.max(courses.length, 1));
-  const safeLaneFour = makeLane(3 % Math.max(courses.length, 1));
-  const safeLaneFive = makeLane(4 % Math.max(courses.length, 1));
-  const safeLaneSix = makeLane(5 % Math.max(courses.length, 1));
+  const safeLaneTwo = makeLane(1);
+  const safeLaneThree = makeLane(2);
+  const safeLaneFour = makeLane(3);
+  const safeLaneFive = makeLane(4);
+  const safeLaneSix = makeLane(5);
 
   const renderLane = (items, direction, laneKey) => {
     const laneList = (duplicate = false) => (
