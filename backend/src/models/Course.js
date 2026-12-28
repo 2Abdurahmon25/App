@@ -44,6 +44,10 @@ const lessonSchema = new mongoose.Schema({
     type: [String],
     default: [],
   },
+  translations: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
+  },
   resources: {
     type: [{
       name: { type: String, trim: true, maxlength: 160, required: true },
@@ -116,6 +120,10 @@ const courseSchema = new mongoose.Schema(
       type: String,
       enum: ["beginner", "intermediate", "advanced"],
       default: "beginner",
+    },
+    translations: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     coverImage: {
       type: String,

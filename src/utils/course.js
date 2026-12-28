@@ -71,6 +71,17 @@ const difficultyUzbekLabels = new Map([
   ["advanced", "Yuqori"],
 ]);
 
+export function getLocalizedCourseText(item, field, language = "en") {
+  const translated = item?.translations?.[language]?.[field];
+  if (typeof translated === "string" && translated.trim()) {
+    return translated.trim();
+  }
+  if (Array.isArray(translated) && translated.length) {
+    return translated;
+  }
+  return item?.[field] ?? "";
+}
+
 export function getLocalizedCourseCategory(course, t) {
   const category =
     typeof course?.category === "string" ? course.category.trim() : "";

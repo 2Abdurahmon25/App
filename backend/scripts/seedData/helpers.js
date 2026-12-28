@@ -93,6 +93,34 @@ export function buildCourse({
             `Build a solid foundation in ${title}.`,
             `Apply core concepts through practical exercises and quizzes.`,
           ],
+      translations: {
+        en: {
+          title,
+          description,
+          learningObjectives: objectives.length
+            ? objectives
+            : [
+                `Build a solid foundation in ${title}.`,
+                `Apply core concepts through practical exercises and quizzes.`,
+              ],
+        },
+        uz: {
+          title,
+          description: `${title} bo‘yicha amaliy va tizimli kurs: ${description}`,
+          learningObjectives: [
+            `${title} bo‘yicha mustahkam asosiy bilimlarni egallash.`,
+            `Asosiy tushunchalarni amaliy mashqlar va testlar orqali qo‘llash.`,
+          ],
+        },
+        ru: {
+          title,
+          description: `Практический и структурированный курс «${title}»: ${description}`,
+          learningObjectives: [
+            `Сформировать прочную базу по курсу «${title}».`,
+            `Закрепить ключевые концепции с помощью практических заданий и тестов.`,
+          ],
+        },
+      },
       status: "published",
       curriculum,
     },
