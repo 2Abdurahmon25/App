@@ -1,3 +1,5 @@
+import { COURSE_TRANSLATIONS } from "./translations.js";
+
 export function makeObjectId(namespaceHex, index) {
   const ns = String(namespaceHex).padStart(8, "0").slice(0, 8);
   const idx = Number(index).toString(16).padStart(16, "0").slice(-16);
@@ -80,6 +82,14 @@ export function buildCourse({
     }),
   );
 
+  const tx = COURSE_TRANSLATIONS[title] || {};
+  const defaultObjectives = objectives.length
+    ? objectives
+    : [
+        `Build a solid foundation in ${title}.`,
+        `Apply core concepts through practical exercises and quizzes.`,
+      ];
+
   return {
     course: {
       _id: courseId,
@@ -87,36 +97,26 @@ export function buildCourse({
       description,
       category,
       difficulty,
-      learningObjectives: objectives.length
-        ? objectives
-        : [
-            `Build a solid foundation in ${title}.`,
-            `Apply core concepts through practical exercises and quizzes.`,
-          ],
+      learningObjectives: defaultObjectives,
       translations: {
         en: {
           title,
           description,
-          learningObjectives: objectives.length
-            ? objectives
-            : [
-                `Build a solid foundation in ${title}.`,
-                `Apply core concepts through practical exercises and quizzes.`,
-              ],
+          learningObjectives: defaultObjectives,
         },
         uz: {
-          title,
-          description: `${title} bo‘yicha amaliy va tizimli kurs: ${description}`,
+          title: tx.uz?.title || title,
+          description: tx.uz?.description || description,
           learningObjectives: [
-            `${title} bo‘yicha mustahkam asosiy bilimlarni egallash.`,
+            `${tx.uz?.title || title} bo‘yicha mustahkam asosiy bilimlarni egallash.`,
             `Asosiy tushunchalarni amaliy mashqlar va testlar orqali qo‘llash.`,
           ],
         },
         ru: {
-          title,
-          description: `Практический и структурированный курс «${title}»: ${description}`,
+          title: tx.ru?.title || title,
+          description: tx.ru?.description || description,
           learningObjectives: [
-            `Сформировать прочную базу по курсу «${title}».`,
+            `Сформировать прочную базу по курсу «${tx.ru?.title || title}».`,
             `Закрепить ключевые концепции с помощью практических заданий и тестов.`,
           ],
         },
