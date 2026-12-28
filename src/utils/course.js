@@ -138,6 +138,27 @@ export function formatCourseDate(value, language = "uz", options = {}) {
   return date.toLocaleDateString(locales[language] || locales.uz, options);
 }
 
+const DEFAULT_COVER_POOL = [
+  "/images/course-covers/languages.jpg",
+  "/images/course-covers/web.jpg",
+  "/images/course-covers/data.jpg",
+  "/images/course-covers/math.jpg",
+  "/images/course-covers/design.jpg",
+  "/images/course-covers/chess.jpg",
+  "/images/course-covers/business.jpg",
+  "/images/course-covers/career.jpg",
+  "/images/course-covers/science.jpg",
+  "/images/course-covers/humanities.jpg",
+];
+
+function hashCourseSeed(seed) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
 export function getCourseCoverImage(course) {
   if (typeof course?.coverImage === "string" && course.coverImage.trim()) {
     const coverImage = course.coverImage.trim();
@@ -152,24 +173,40 @@ export function getCourseCoverImage(course) {
   }
 
   const category = String(course?.category || "").toLocaleLowerCase();
-  if (/chess|shaxmat|strategy/.test(category)) {
+  const title = String(course?.title || "").toLocaleLowerCase();
+  const combined = `${category} ${title}`;
+
+  if (/chess|shaxmat|strategy|strateg/.test(combined)) {
     return "/images/course-covers/chess.jpg";
   }
-  if (/design|dizayn|ux|ui/.test(category)) {
+  if (/design|dizayn|ux|ui|creativ|ijod|art|brand|slide|presentation/.test(combined)) {
     return "/images/course-covers/design.jpg";
   }
-  if (/data|python|analytics|ai/.test(category)) {
+  if (/business|biznes|finance|moliya|account|invest|marketing|entrepreneur/.test(combined)) {
+    return "/images/course-covers/business.jpg";
+  }
+  if (/career|karyera|resume|portfolio|interview|teamwork|time management|goal setting|productivity|everyday|kundalik/.test(combined)) {
+    return "/images/course-covers/career.jpg";
+  }
+  if (/data|python|analytics|ai|excel|sheet|cloud|sql|machine learning/.test(combined)) {
     return "/images/course-covers/data.jpg";
   }
-  if (/science|fan|math|matem|algebra|biology|kimyo/.test(category)) {
+  if (/science|biology|kimyo|physics|fizika|chemistry|exam|imtihon|ielts|sat/.test(combined)) {
+    return "/images/course-covers/science.jpg";
+  }
+  if (/math|matem|algebra|geometry|calculus|logic|thinking|study/.test(combined)) {
     return "/images/course-covers/math.jpg";
   }
-  if (/technology|texnolog|program|development|dasturlash|web/.test(category)) {
+  if (/technology|texnolog|program|development|dasturlash|web|software|\bit\b|code|docker|api/.test(combined)) {
     return "/images/course-covers/web.jpg";
   }
-  if (/language|til|english|ingliz/.test(category)) {
+  if (/world|humanit|history|tarix|geograph|philosoph|culture|literature/.test(combined)) {
+    return "/images/course-covers/humanities.jpg";
+  }
+  if (/language|til|english|ingliz|speaking|writing|communication/.test(combined)) {
     return "/images/course-covers/languages.jpg";
   }
 
-  return "/images/course-covers/languages.jpg";
+  const seed = String(course?._id || course?.id || course?.title || category || "academia");
+  return DEFAULT_COVER_POOL[hashCourseSeed(seed) % DEFAULT_COVER_POOL.length];
 }
