@@ -3,6 +3,8 @@ import AuditLog from "../models/AuditLog.js";
 import { recordAuditLog } from "../services/auditService.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
+import TeacherApplication from "../models/TeacherApplication.js";
+import { publicTeacherApplication } from "./teacherApplicationController.js";
 import { revokeAllUserSessions } from "../services/tokenService.js";
 import mongoose from "mongoose";
 
@@ -262,6 +264,90 @@ export async function getAdminAuditLogs(req, res, next) {
         total,
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/teacher-applications
+export async function getAdminTeacherApplications(req, res, next) {
+  try {
+    const { page, limit } = getPagination(req.query);
+    const statusFilter = ["pending", "approved", "rejected"].includes(req.query.status)
+      ? { status: req.query.status }
+      : {};
+    const skip = (page - 1) * limit;
+
+    const [applications, total] = await Promise.all([
+      TeacherApplication.find(statusFilter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("user", "name email role"),
+      TeacherApplication.countDocuments(statusFilter),
+    ]);
+
+    return res.status(200).json({
+      applications: applications.map(publicTeacherApplication),
+      pagination: getPageInfo(page, limit, total),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/admin/teacher-applications/:applicationId/review
+export async function reviewAdminTeacherApplication(req, res, next) {
+  const { applicationId } = req.params;
+  const decision = req.body?.decision;
+  const reviewNote = String(req.body?.reviewNote || "").trim().slice(0, 600);
+
+  if (!mongoose.isObjectIdOrHexString(applicationId) || !["approved", "rejected"].includes(decision)) {
+    return res.status(400).json({ message: "Invalid application ID or decision." });
+  }
+
+  try {
+    const application = await TeacherApplication.findById(applicationId).populate("user", "name email role");
+    if (!application) {
+      return res.status(404).json({ message: "Teacher application not found." });
+    }
+    if (application.status !== "pending") {
+      return res.status(409).json({ message: "This application has already been reviewed." });
+    }
+
+    application.status = decision;
+    application.reviewNote = reviewNote;
+    application.reviewedBy = req.user.id;
+    application.reviewedAt = new Date();
+    await application.save();
+
+    if (decision === "approved" && application.user) {
+      const user = await User.findById(application.user._id || application.user);
+      if (user && user.role === "student") {
+        user.role = "teacher";
+        await user.save();
+        await revokeAllUserSessions(user._id);
+      }
+    }
+
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: decision === "approved"
+        ? "admin.teacher_application_approved"
+        : "admin.teacher_application_rejected",
+      targetType: "teacher_application",
+      targetId: application._id,
+      metadata: {
+        applicantId: application.user?._id || application.user,
+        decision,
+      },
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({
+      application: publicTeacherApplication(application),
     });
   } catch (error) {
     return next(error);

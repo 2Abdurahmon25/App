@@ -178,8 +178,9 @@ export default function AuthCourseShowcase() {
   const safeLaneOne = makeLane(0);
   const safeLaneTwo = makeLane(1 % Math.max(courses.length, 1));
   const safeLaneThree = makeLane(2 % Math.max(courses.length, 1));
-  const safeLaneFour = makeLane(4 % Math.max(courses.length, 1));
-  const safeLaneFive = makeLane(5 % Math.max(courses.length, 1));
+  const safeLaneFour = makeLane(3 % Math.max(courses.length, 1));
+  const safeLaneFive = makeLane(4 % Math.max(courses.length, 1));
+  const safeLaneSix = makeLane(5 % Math.max(courses.length, 1));
 
   const renderLane = (items, direction, laneKey) => {
     const laneList = (duplicate = false) => (
@@ -222,6 +223,7 @@ export default function AuthCourseShowcase() {
               {renderLane(safeLaneThree, "up", "lane3")}
               {renderLane(safeLaneFour, "down", "lane4")}
               {renderLane(safeLaneFive, "up", "lane5")}
+              {renderLane(safeLaneSix, "down", "lane6")}
             </div>
           )}
           {state === "empty" && (

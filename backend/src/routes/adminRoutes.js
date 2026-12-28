@@ -3,8 +3,10 @@ import {
   getAdminAuditLogs,
   getAdminCourses,
   getAdminDashboard,
+  getAdminTeacherApplications,
   getAdminTeachers,
   getAdminUsers,
+  reviewAdminTeacherApplication,
   updateAdminCourseStatus,
   updateAdminUserRole,
 } from "../controllers/adminController.js";
@@ -19,6 +21,12 @@ router.use(authenticate, authorizeRoles("admin"));
 router.get("/dashboard", asyncHandler(getAdminDashboard));
 router.get("/users", asyncHandler(getAdminUsers));
 router.get("/teachers", asyncHandler(getAdminTeachers));
+router.get("/teacher-applications", asyncHandler(getAdminTeacherApplications));
+router.patch(
+  "/teacher-applications/:applicationId/review",
+  validateObjectIdParams("applicationId"),
+  asyncHandler(reviewAdminTeacherApplication),
+);
 router.get("/courses", asyncHandler(getAdminCourses));
 router.get("/audit-logs", asyncHandler(getAdminAuditLogs));
 router.patch("/users/:userId/role", validateObjectIdParams("userId"), asyncHandler(updateAdminUserRole));

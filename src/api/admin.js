@@ -35,3 +35,14 @@ export async function updateAdminCourseStatus(request, courseId, status) {
     body: { status },
   });
 }
+
+export async function getAdminTeacherApplications(request, params = {}) {
+  return request(`/admin/teacher-applications?${buildQuery(params)}`);
+}
+
+export async function reviewAdminTeacherApplication(request, applicationId, decision, reviewNote = "") {
+  return request(`/admin/teacher-applications/${encodeURIComponent(applicationId)}/review`, {
+    method: "PATCH",
+    body: { decision, reviewNote },
+  });
+}
