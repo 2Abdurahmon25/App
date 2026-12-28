@@ -62,6 +62,7 @@ async function seed() {
           category: course.category,
           difficulty: course.difficulty,
           learningObjectives: course.learningObjectives,
+          translations: course.translations,
           status: course.status,
           curriculum: course.curriculum,
           instructor: teacherId,
