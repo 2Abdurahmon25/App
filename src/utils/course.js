@@ -149,6 +149,9 @@ const DEFAULT_COVER_POOL = [
   "/images/course-covers/career.jpg",
   "/images/course-covers/science.jpg",
   "/images/course-covers/humanities.jpg",
+  "/images/course-covers/marketing.jpg",
+  "/images/course-covers/coding.jpg",
+  "/images/course-covers/finance.jpg",
 ];
 
 function hashCourseSeed(seed) {
@@ -182,7 +185,16 @@ export function getCourseCoverImage(course) {
   if (/design|dizayn|ux|ui|creativ|ijod|art|brand|slide|presentation/.test(combined)) {
     return "/images/course-covers/design.jpg";
   }
-  if (/business|biznes|finance|moliya|account|invest|marketing|entrepreneur/.test(combined)) {
+  if (/marketing|brand|social media|seo|copywriting|advertis/.test(combined)) {
+    return "/images/course-covers/marketing.jpg";
+  }
+  if (/software|coding|algorithm|backend|frontend|api|docker|database|git/.test(combined)) {
+    return "/images/course-covers/coding.jpg";
+  }
+  if (/personal finance|invest|budget|saving|wallet|tax|accounting|moliya/.test(combined)) {
+    return "/images/course-covers/finance.jpg";
+  }
+  if (/business|biznes|entrepreneur|management/.test(combined)) {
     return "/images/course-covers/business.jpg";
   }
   if (/career|karyera|resume|portfolio|interview|teamwork|time management|goal setting|productivity|everyday|kundalik/.test(combined)) {
