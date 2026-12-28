@@ -42,7 +42,7 @@ async function readJson(response) {
   }
 }
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 
 function combineSignals(userSignal, timeoutSignal) {
