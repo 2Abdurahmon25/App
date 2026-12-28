@@ -108,7 +108,9 @@ export default function App() {
                 <Route path="/" element={<Home />} />
                 <Route element={<AuthLayout />}>
                   <Route path="/create-account" element={<CreateAccount />} />
-                  <Route path="/skip-account" element={<SkipAccount />} />
+                  {import.meta.env.DEV && (
+                    <Route path="/skip-account" element={<SkipAccount />} />
+                  )}
                   <Route path="/login" element={<Login />} />
                   <Route path="/verify-email" element={<VerifyEmail />} />
                   <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -216,11 +216,13 @@ export default function Signup() {
             {t("auth.signIn")}
           </Link>
         </p>
-        <p className="auth-footer">
-          <Link className="auth-link" to="/skip-account" state={preservedNext ? { next: preservedNext } : undefined}>
-            {t("auth.testAccountLink")}
-          </Link>
-        </p>
+        {import.meta.env.DEV && (
+          <p className="auth-footer">
+            <Link className="auth-link" to="/skip-account" state={preservedNext ? { next: preservedNext } : undefined}>
+              {t("auth.testAccountLink")}
+            </Link>
+          </p>
+        )}
       </section>
     </div>
   );
