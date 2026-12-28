@@ -117,11 +117,6 @@
   will-change: transform;
 }
 
-.auth-course-window:hover .auth-course-track.is-animated,
-.auth-course-window:focus-within .auth-course-track.is-animated {
-  animation-play-state: paused;
-}
-
 .auth-course-list {
   display: grid;
   flex: 0 0 auto;
