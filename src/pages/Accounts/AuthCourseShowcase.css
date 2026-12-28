@@ -93,8 +93,9 @@
 
 .auth-course-lanes {
   display: grid;
-  width: 158%;
-  margin-left: -34%;
+  width: 140%;
+  height: 100%;
+  margin-left: -20%;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
   align-items: start;
