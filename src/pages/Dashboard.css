@@ -12,6 +12,8 @@
   width: 248px;
   flex-direction: column;
   padding: 27px 17px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-right: 1px solid var(--border-subtle);
   background: var(--bg-surface);
 }
