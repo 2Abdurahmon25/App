@@ -1464,3 +1464,22 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.dashboard-floating-brand {
+  position: fixed;
+  top: 16px;
+  right: 24px;
+  z-index: 35;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-card, rgba(13, 33, 24, 0.85));
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 960px) {
+  .dashboard-floating-brand {
+    display: none;
+  }
+}

@@ -130,9 +130,6 @@ export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) 
       )}
 
       <aside className={`dashboard-sidebar ${isNavOpen ? "is-open" : ""}`}>
-        <Link className="dashboard-brand" to="/" aria-label={t("sidebar.home")} onClick={closeMenu}>
-          Academia<span>.</span>
-        </Link>
 
         {isAdmin ? (
           <nav className="dashboard-nav dashboard-nav-grouped" aria-label={t("sidebar.managementNavigation")}>
@@ -271,6 +268,10 @@ export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) 
           {logoutError && <p className="dashboard-logout-error" role="alert">{logoutError}</p>}
         </div>
       </aside>
+
+      <Link className="dashboard-brand dashboard-floating-brand" to="/" aria-label={t("sidebar.home")}>
+        Academia<span>.</span>
+      </Link>
 
       <header className="dashboard-mobile-header">
         <button
