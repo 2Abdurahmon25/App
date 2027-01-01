@@ -26,46 +26,11 @@ const TABS = [
 const FRAMES = ["bronze", "silver", "gold", "emerald", "aurora", "obsidian"];
 const BACKGROUNDS = ["paper", "forest", "dusk", "amber", "slate", "ocean"];
 const SHOWCASE_MODES = [
-  {
-    id: "student",
-    label: "O‘quvchi tajribasi",
-    heading: "Tartibli o‘quvchi boshqaruv paneli",
-    description: "Yozilgan kurslar, kunlik ketma-ketlik, Oltin (Sparks) va o‘zlashtirish ko‘rsatkichlari bir joyda.",
-    points: ["Kurslarga tezkor yozilish", "Jonlar va Oltin tizimi", "Shaxsiy o‘quv tahlili"],
-    route: "/dashboard",
-  },
-  {
-    id: "teacher",
-    label: "O‘qituvchi tajribasi",
-    heading: "O‘qituvchilar uchun to‘liq boshqaruv",
-    description: "Kurslaringizga yozilgan o‘quvchilarni kuzating, testlarni boshqaring va natijalarni tahlil qiling.",
-    points: ["O‘quvchilar ro‘yxati va o‘sishi", "Test va e’lonlar boshqaruvi", "Kurslar statistikasi"],
-    route: "/teacher/dashboard",
-  },
-  {
-    id: "workspace",
-    label: "O‘quv muhiti",
-    heading: "Interaktiv dars va amaliyot oynasi",
-    description: "Matnli darslar, kod muharriri, shaxmat taxtasi va muhokamalar yagona interfeysda.",
-    points: ["Darslarni belgilash", "Kod va shaxmat mashqlari", "Dars bo‘yicha savol-javob"],
-    route: "/courses",
-  },
-  {
-    id: "quiz",
-    label: "Test tizimi",
-    heading: "Serverda tekshiriladigan testlar",
-    description: "Vaqt chegarasi, urinishlar soni va natijalar tarixi bilan ishonchli baholash.",
-    points: ["Yagona va ko‘p tanlovli savollar", "Avtomatik ball hisoblash", "Urinishlar tarixi"],
-    route: "/quizzes",
-  },
-  {
-    id: "studio",
-    label: "Kurs studiyasi",
-    heading: "Modullar va darslar konstruktori",
-    description: "Kurs ma’lumotlari, modullar tartibi va nashr holatini qulay boshqaring.",
-    points: ["Modullar va darslarni tartiblash", "Qoralama va nashr rejimi", "Jonli ko‘rish (Preview)"],
-    route: "/manage/courses",
-  },
+  { id: "student", points: ["p1", "p2", "p3"], route: "/dashboard" },
+  { id: "teacher", points: ["p1", "p2", "p3"], route: "/teacher/dashboard" },
+  { id: "workspace", points: ["p1", "p2", "p3"], route: "/courses" },
+  { id: "quiz", points: ["p1", "p2", "p3"], route: "/quizzes" },
+  { id: "studio", points: ["p1", "p2", "p3"], route: "/manage/courses" },
 ];
 
 const FAQ_ITEMS = ["free", "languages", "lives", "rank", "certificates"];
@@ -73,35 +38,145 @@ const STUDIO_TRACKS = ["languages", "math", "chess", "it"];
 const CARD_STACKS = [
   {
     id: "tech",
-    title: "Dasturlash va IT",
-    subtitle: "Veb, Python va zamonaviy interfeyslar",
     cards: [
-      { title: "HTML, CSS va JS", tag: "Veb", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
-      { title: "Python va tahlil", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
-      { title: "UI/UX dizayn", tag: "Dizayn", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
+      { title: "HTML, CSS & JS", tag: "Web", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
+      { title: "Python & Data", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
+      { title: "UI/UX Design", tag: "Design", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
     ],
   },
   {
     id: "logic",
-    title: "Mantiq va strategiya",
-    subtitle: "Shaxmat, matematika va tahliliy fikrlash",
     cards: [
-      { title: "Shaxmat taktikasi", tag: "Shaxmat", image: "/images/course-covers/chess.jpg", link: "/courses?search=chess" },
-      { title: "Amaliy matematika", tag: "Matematika", image: "/images/course-covers/math.jpg", link: "/courses?search=math" },
-      { title: "Ma’lumotlar mantiqi", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
+      { title: "Chess Tactics", tag: "Chess", image: "/images/course-covers/chess.jpg", link: "/courses?search=chess" },
+      { title: "Applied Math", tag: "Math", image: "/images/course-covers/math.jpg", link: "/courses?search=math" },
+      { title: "Data Logic", tag: "Data", image: "/images/course-covers/data.jpg", link: "/courses?search=python" },
     ],
   },
   {
     id: "languages",
-    title: "Tillar va ijod",
-    subtitle: "Muloqot, dizayn va kundalik ko‘nikmalar",
     cards: [
-      { title: "Ingliz tili", tag: "Tillar", image: "/images/course-covers/languages.jpg", link: "/courses?search=language" },
-      { title: "Vizual dizayn", tag: "Dizayn", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
-      { title: "Veb loyihalar", tag: "Veb", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
+      { title: "English", tag: "Languages", image: "/images/course-covers/languages.jpg", link: "/courses?search=language" },
+      { title: "Visual Design", tag: "Design", image: "/images/course-covers/design.jpg", link: "/courses?search=design" },
+      { title: "Web Projects", tag: "Web", image: "/images/course-covers/web.jpg", link: "/courses?search=web" },
     ],
   },
 ];
+
+function StatIcon({ type }) {
+  if (type === "courses") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (type === "students") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    );
+  }
+  if (type === "tracks") {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function DirectionIcon({ category }) {
+  const key = String(category || "").toLowerCase();
+  if (/chess|strategy/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 21h6M8 18h8l-1-4H9l-1 4zM12 3a3 3 0 0 0-3 3c0 1.4.9 2.6 2.2 2.9L10 14h4l-1.2-5.1A3 3 0 0 0 15 6a3 3 0 0 0-3-3z" />
+      </svg>
+    );
+  }
+  if (/math/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="2" width="16" height="20" rx="2" />
+        <path d="M8 6h8M8 12h2M14 12h2M8 16h2M14 16h2" />
+      </svg>
+    );
+  }
+  if (/software|it|program|web|code/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="16 18 22 12 16 6" />
+        <polyline points="8 6 2 12 8 18" />
+      </svg>
+    );
+  }
+  if (/language/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+      </svg>
+    );
+  }
+  if (/design|creativ/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 19l7-7 3 3-7 7-3-3z" />
+        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+      </svg>
+    );
+  }
+  if (/business|finance/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 3v18h18" />
+        <path d="m7 14 4-4 3 3 5-6" />
+      </svg>
+    );
+  }
+  if (/science|exam/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" />
+      </svg>
+    );
+  }
+  if (/thinking|study/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" />
+      </svg>
+    );
+  }
+  if (/career|everyday/.test(key)) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2" y="7" width="20" height="14" rx="2" />
+        <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
 
 function SparkIcon() {
   return (
@@ -403,9 +478,9 @@ function CosmeticsPlayground({ t }) {
   );
 }
 
-function AnimatedStat({ target, prefix = "", suffix = "", label }) {
+function AnimatedStat({ target, icon, prefix = "", suffix = "", label, note }) {
   const [started, setStarted] = useState(false);
-  const [count, setCount] = useState(target || 0);
+  const [count, setCount] = useState(0);
   const ref = useRef(null);
 
   useEffect(() => {
@@ -418,7 +493,7 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
           observer.disconnect();
         }
       },
-      { threshold: 0.25 },
+      { threshold: 0.2 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -426,7 +501,15 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
 
   useEffect(() => {
     if (!started) return undefined;
-    const duration = 2800;
+    const prefersReduced =
+      typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReduced || target === 0) {
+      const id = window.requestAnimationFrame(() => setCount(target));
+      return () => window.cancelAnimationFrame(id);
+    }
+
+    const duration = 1200;
     const startTime = performance.now();
     let frameId = 0;
 
@@ -447,14 +530,20 @@ function AnimatedStat({ target, prefix = "", suffix = "", label }) {
   }, [started, target]);
 
   return (
-    <div className="home-stat-card" ref={ref}>
+    <article className="home-stat-card" ref={ref}>
+      <div className="home-stat-top">
+        <span className="home-stat-icon" aria-hidden="true">
+          <StatIcon type={icon} />
+        </span>
+      </div>
       <strong className="home-stat-value" aria-label={`${prefix}${target}${suffix}`}>
         {prefix && <span className="home-stat-affix" aria-hidden="true">{prefix}</span>}
-        <span aria-hidden="true">{count}</span>
+        <span aria-hidden="true">{count.toLocaleString()}</span>
         {suffix && <span className="home-stat-affix" aria-hidden="true">{suffix}</span>}
       </strong>
       <span className="home-stat-label">{label}</span>
-    </div>
+      {note && <span className="home-stat-note">{note}</span>}
+    </article>
   );
 }
 
@@ -467,6 +556,7 @@ function Home() {
   const [recentCourses, setRecentCourses] = useState([]);
   const [recentTotal, setRecentTotal] = useState(null);
   const [recentCategories, setRecentCategories] = useState([]);
+  const [categoryCounts, setCategoryCounts] = useState({});
   const [recentLoading, setRecentLoading] = useState(true);
   const [recentError, setRecentError] = useState("");
   const [platformStats, setPlatformStats] = useState(null);
@@ -485,8 +575,9 @@ function Home() {
         setRecentCourses(catalogRes.value.courses || []);
         setRecentTotal(catalogRes.value.pagination?.total ?? null);
         setRecentCategories(catalogRes.value.categories || []);
+        setCategoryCounts(catalogRes.value.categoryCounts || {});
       } else if (catalogRes.reason?.name !== "AbortError") {
-        setRecentError(catalogRes.reason?.message || "Kurslarni yuklab bo‘lmadi.");
+        setRecentError(catalogRes.reason?.message || "__default__");
       }
       if (statsRes.status === "fulfilled") {
         setPlatformStats(statsRes.value);
@@ -653,49 +744,71 @@ function Home() {
 
         <section className="home-chess-section" id="chess-demo" aria-labelledby="home-chess-section-title">
           <div className="home-chess-section-inner">
-            <p className="home-section-eyebrow">{t("home.tabChess")}</p>
-            <h2 id="home-chess-section-title">{t("home.chessIntro")}</h2>
+            <div className="home-chess-head">
+              <div>
+                <h2 id="home-chess-section-title">{t("chess.sectionTitle")}</h2>
+                <p className="home-chess-subtitle">{t("chess.sectionSubtitle")}</p>
+              </div>
+              <Link className="home-quiz-link" to="/courses?search=chess">
+                {t("home.quiz.viewCourses")} <span aria-hidden="true">→</span>
+              </Link>
+            </div>
             <div className="home-chess-demo">
               <ChessLessonBoard lessonId={demoLesson.id} />
             </div>
-            <Link className="home-quiz-link" to="/courses?search=chess">
-              {t("home.quiz.viewCourses")} →
-            </Link>
           </div>
         </section>
 
         <section className="home-stats" id="about" aria-labelledby="home-stats-title">
-          <div className="home-stats-header">
-            <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
-          </div>
-          <div className="home-stats-inner">
-            <AnimatedStat
-              key={`courses-${platformStats?.totalCourses ?? platformStats?.coursesCount ?? recentTotal ?? 0}`}
-              target={platformStats?.totalCourses ?? platformStats?.coursesCount ?? recentTotal ?? 0}
-              label={t("home.statsCoursesLabel")}
-            />
-            <AnimatedStat
-              key={`cats-${recentCategories.length}`}
-              target={recentCategories.length}
-              label={t("home.statsTracksLabel")}
-            />
-            <AnimatedStat target={100} suffix="%" label={t("home.statsFreeLabel")} />
-          </div>
-          <div className="home-stats-cta">
-            <Link className="btn btn-primary" to="/create-account">
-              {t("nav.getStarted")}
-            </Link>
+          <div className="home-stats-container">
+            <div className="home-stats-header">
+              <p className="home-section-eyebrow">{t("home.statsEyebrow")}</p>
+              <h2 id="home-stats-title">{t("home.statsAriaLabel")}</h2>
+              <p className="home-stats-subtitle">{t("home.statsSubtitle")}</p>
+            </div>
+            <div className="home-stats-inner">
+              <AnimatedStat
+                key={`courses-${platformStats?.totalCourses ?? recentTotal ?? 0}`}
+                icon="courses"
+                target={platformStats?.totalCourses ?? recentTotal ?? 0}
+                label={t("home.statsCoursesLabel")}
+                note={t("home.statsNoteCourses")}
+              />
+              <AnimatedStat
+                key={`students-${platformStats?.totalStudents ?? 0}`}
+                icon="students"
+                target={platformStats?.totalStudents ?? 0}
+                label={t("home.statsStudentsLabel")}
+                note={t("home.statsNoteStudents")}
+              />
+              <AnimatedStat
+                key={`tracks-${recentCategories.length}`}
+                icon="tracks"
+                target={recentCategories.length}
+                label={t("home.statsTracksLabel")}
+                note={t("home.statsNoteTracks")}
+              />
+              <AnimatedStat
+                icon="free"
+                target={100}
+                suffix="%"
+                label={t("home.statsFreeLabel")}
+                note={t("home.statsNoteFree")}
+              />
+            </div>
           </div>
         </section>
 
         <section className="home-stacks" aria-labelledby="home-stacks-title">
           <div className="home-stacks-inner">
             <div className="home-stacks-header">
-              <h2 id="home-stacks-title">Uchta asosiy to‘plamni ochib ko‘ring</h2>
+              <h2 id="home-stacks-title">{t("home.stacksTitle")}</h2>
             </div>
             <div className="home-stacks-grid">
               {CARD_STACKS.map((stack) => {
                 const isOpen = openStack === stack.id;
+                const stackTitle = t(`home.stack.${stack.id}.title`);
+                const stackSubtitle = t(`home.stack.${stack.id}.subtitle`);
                 return (
                   <div
                     key={stack.id}
@@ -705,7 +818,7 @@ function Home() {
                       type="button"
                       className="home-stack-deck"
                       aria-expanded={isOpen}
-                      aria-label={`${stack.title} — ${isOpen ? "yopish" : "yoyish"}`}
+                      aria-label={stackTitle}
                       onClick={() => setOpenStack(isOpen ? null : stack.id)}
                     >
                       {stack.cards.map((card, cardIdx) => (
@@ -722,10 +835,10 @@ function Home() {
                       ))}
                     </button>
                     <div className="home-stack-meta">
-                      <h3>{stack.title}</h3>
-                      <p>{stack.subtitle}</p>
+                      <h3>{stackTitle}</h3>
+                      <p>{stackSubtitle}</p>
                       <span className="home-stack-hint">
-                        {isOpen ? "Yig‘ish uchun bosing ↑" : "Yoyish uchun bosing ↓"}
+                        {isOpen ? t("home.stacksCollapse") : t("home.stacksExpand")}
                       </span>
                     </div>
                   </div>
@@ -734,7 +847,7 @@ function Home() {
             </div>
             <div className="home-stacks-cta">
               <Link className="btn btn-primary" to="/create-account">
-                Check out
+                {t("home.stacksCta")}
               </Link>
             </div>
           </div>
@@ -743,10 +856,10 @@ function Home() {
         <section className="home-showcase" aria-labelledby="home-showcase-title">
           <div className="home-showcase-inner">
             <div className="home-showcase-head">
-              <p className="home-section-eyebrow">Platforma</p>
-              <h2 id="home-showcase-title">Academia ichidan ko‘rinish</h2>
+              <p className="home-section-eyebrow">{t("home.showcaseEyebrow")}</p>
+              <h2 id="home-showcase-title">{t("home.showcaseTitle")}</h2>
             </div>
-            <div className="home-showcase-tabs" role="tablist" aria-label="Platforma bo‘limlari">
+            <div className="home-showcase-tabs" role="tablist" aria-label={t("home.showcaseTitle")}>
               {SHOWCASE_MODES.map((mode) => (
                 <button
                   key={mode.id}
@@ -756,22 +869,27 @@ function Home() {
                   className={`home-showcase-tab${showcaseMode === mode.id ? " is-active" : ""}`}
                   onClick={() => setShowcaseMode(mode.id)}
                 >
-                  {mode.label}
+                  {t(`home.showcase.${mode.id}.label`)}
                 </button>
               ))}
             </div>
             {(() => {
               const active = SHOWCASE_MODES.find((m) => m.id === showcaseMode) || SHOWCASE_MODES[0];
+              const activeLabel = t(`home.showcase.${active.id}.label`);
+              const activeHeading = t(`home.showcase.${active.id}.heading`);
+              const activeDesc = t(`home.showcase.${active.id}.desc`);
               return (
                 <div className="home-showcase-panel" role="tabpanel">
                   <div className="home-showcase-copy">
-                    <h3>{active.heading}</h3>
-                    <p>{active.description}</p>
+                    <h3>{activeHeading}</h3>
+                    <p>{activeDesc}</p>
                     <ul className="home-showcase-points">
-                      {active.points.map((pt) => <li key={pt}>{pt}</li>)}
+                      {active.points.map((pt) => (
+                        <li key={pt}>{t(`home.showcase.${active.id}.${pt}`)}</li>
+                      ))}
                     </ul>
                     <Link className="btn btn-primary" to={active.route}>
-                      Ko‘rib chiqish
+                      {t("home.showcaseCta")}
                     </Link>
                   </div>
                   <div className="home-showcase-preview" aria-hidden="true">
@@ -780,12 +898,12 @@ function Home() {
                         <span /><span /><span />
                       </div>
                       <div className="home-showcase-body">
-                        <p className="home-showcase-tag">{active.label}</p>
-                        <strong>{active.heading}</strong>
+                        <p className="home-showcase-tag">{activeLabel}</p>
+                        <strong>{activeHeading}</strong>
                         <div className="home-showcase-bars">
                           {active.points.map((pt) => (
                             <div key={pt} className="home-showcase-row">
-                              <span>{pt}</span>
+                              <span>{t(`home.showcase.${active.id}.${pt}`)}</span>
                             </div>
                           ))}
                         </div>
@@ -802,19 +920,21 @@ function Home() {
           <div className="home-recent-inner">
             <div className="home-recent-head">
               <div>
-                <p className="home-section-eyebrow">Katalog</p>
-                <h2 id="home-recent-title">Yangi qo‘shilgan kurslar</h2>
+                <p className="home-section-eyebrow">{t("home.recentEyebrow")}</p>
+                <h2 id="home-recent-title">{t("home.recentTitle")}</h2>
               </div>
               <Link className="btn btn-secondary" to="/courses">
-                Barcha kurslar
+                {t("home.recentAll")}
               </Link>
             </div>
-            {recentLoading && <p className="home-recent-state" role="status">Kurslar yuklanmoqda...</p>}
+            {recentLoading && <p className="home-recent-state" role="status">{t("home.recentLoading")}</p>}
             {!recentLoading && recentError && (
-              <p className="home-recent-state is-error" role="alert">{recentError}</p>
+              <p className="home-recent-state is-error" role="alert">
+                {recentError === "__default__" ? t("home.recentError") : recentError}
+              </p>
             )}
             {!recentLoading && !recentError && recentCourses.length === 0 && (
-              <p className="home-recent-state">Hozircha nashr qilingan kurslar yo‘q.</p>
+              <p className="home-recent-state">{t("home.recentEmpty")}</p>
             )}
             {!recentLoading && !recentError && recentCourses.length > 0 && (
               <div className="home-recent-grid">
@@ -830,20 +950,41 @@ function Home() {
           <section className="home-categories-explorer" aria-labelledby="home-categories-title">
             <div className="home-categories-inner">
               <div className="home-categories-head">
-                <p className="home-section-eyebrow">Yo‘nalishlar</p>
-                <h2 id="home-categories-title">O‘rganish yo‘nalishini tanlang</h2>
+                <div>
+                  <p className="home-section-eyebrow">{t("home.categoriesEyebrow")}</p>
+                  <h2 id="home-categories-title">{t("home.categoriesTitle")}</h2>
+                  <p className="home-categories-subtitle">{t("home.categoriesSubtitle")}</p>
+                </div>
+                <Link className="btn btn-secondary" to="/courses">
+                  {t("home.categoriesViewAll")}
+                </Link>
               </div>
               <div className="home-categories-tiles">
                 {recentCategories.map((cat) => {
-                  const count = recentCourses.filter((c) => c.category === cat).length;
+                  const totalForCat = categoryCounts[cat] ?? recentCourses.filter((c) => c.category === cat).length;
                   return (
                     <Link
                       key={cat}
                       className="home-category-tile"
                       to={`/courses?category=${encodeURIComponent(cat)}`}
                     >
-                      <span className="home-category-name">{getLocalizedCourseCategory({ category: cat }, t)}</span>
-                      {count > 0 && <span className="home-category-count">{count} kurs</span>}
+                      <div className="home-category-top">
+                        <span className="home-category-icon" aria-hidden="true">
+                          <DirectionIcon category={cat} />
+                        </span>
+                        {totalForCat > 0 && (
+                          <span className="home-category-count">
+                            {t("home.categoriesCourseCount", { count: totalForCat })}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="home-category-name">
+                        {getLocalizedCourseCategory({ category: cat }, t)}
+                      </h3>
+                      <span className="home-category-link">
+                        <span>{t("home.categoriesExplore")}</span>
+                        <span className="home-category-arrow" aria-hidden="true">→</span>
+                      </span>
                     </Link>
                   );
                 })}
@@ -855,9 +996,9 @@ function Home() {
         <section className="home-role-switcher" aria-labelledby="home-role-title">
           <div className="home-role-inner">
             <div className="home-role-head">
-              <p className="home-section-eyebrow">Rollar</p>
-              <h2 id="home-role-title">O‘quvchi va o‘qituvchi imkoniyatlari</h2>
-              <div className="home-role-toggle" role="tablist" aria-label="Foydalanuvchi roli">
+              <p className="home-section-eyebrow">{t("home.rolesEyebrow")}</p>
+              <h2 id="home-role-title">{t("home.rolesTitle")}</h2>
+              <div className="home-role-toggle" role="tablist" aria-label={t("home.rolesTitle")}>
                 <button
                   type="button"
                   role="tab"
@@ -865,7 +1006,7 @@ function Home() {
                   className={roleView === "student" ? "is-active" : ""}
                   onClick={() => setRoleView("student")}
                 >
-                  O‘quvchi
+                  {t("home.rolesStudent")}
                 </button>
                 <button
                   type="button"
@@ -874,34 +1015,20 @@ function Home() {
                   className={roleView === "teacher" ? "is-active" : ""}
                   onClick={() => setRoleView("teacher")}
                 >
-                  O‘qituvchi
+                  {t("home.rolesTeacher")}
                 </button>
               </div>
             </div>
             <div className="home-role-card">
-              {roleView === "student" ? (
-                <>
-                  <h3>O‘quvchi uchun</h3>
-                  <ul>
-                    <li>Kurslarga yozilish va darslarni bosqichma-bosqich o‘zlashtirish</li>
-                    <li>Interaktiv o‘quv muhiti (kod, shaxmat, matn)</li>
-                    <li>Serverda tekshiriladigan testlar va urinishlar tarixi</li>
-                    <li>Shaxsiy o‘quv tahlili va yutuqlar</li>
-                  </ul>
-                  <Link className="btn btn-primary" to="/create-account">O‘quvchi sifatida boshlash</Link>
-                </>
-              ) : (
-                <>
-                  <h3>O‘qituvchi uchun</h3>
-                  <ul>
-                    <li>Kurslar studiyasi: modullar va darslarni yaratish hamda tartiblash</li>
-                    <li>O‘quvchilar ro‘yxati va ularning o‘sishini kuzatish</li>
-                    <li>Testlar konstruktori: savollar, ballar va vaqt chegarasi</li>
-                    <li>Nashr holatini (qoralama / nashr) boshqarish</li>
-                  </ul>
-                  <Link className="btn btn-primary" to="/create-account">O‘qituvchi sifatida boshlash</Link>
-                </>
-              )}
+              <h3>{t(`home.roles.${roleView}.title`)}</h3>
+              <ul>
+                {["p1", "p2", "p3", "p4"].map((pt) => (
+                  <li key={pt}>{t(`home.roles.${roleView}.${pt}`)}</li>
+                ))}
+              </ul>
+              <Link className="btn btn-primary" to="/create-account">
+                {t(`home.roles.${roleView}.cta`)}
+              </Link>
             </div>
           </div>
         </section>
@@ -922,7 +1049,7 @@ function Home() {
                   onClick={toggleAllFaqs}
                 >
                   <span className="home-faq-toggle-dot" aria-hidden="true" />
-                  <span>{allFaqsOpen ? "Barchasini yopish" : "Barchasini ochish"}</span>
+                  <span>{allFaqsOpen ? t("home.faqCollapseAll") : t("home.faqExpandAll")}</span>
                   <span className="home-faq-count">
                     {openFaqs.size}/{FAQ_ITEMS.length}
                   </span>
@@ -986,12 +1113,32 @@ function Home() {
         </section>
 
         <section className="home-final-cta" id="contact">
-          <div className="home-final-cta-inner">
-            <h2>{t("home.finalTitle")}</h2>
-            <p>{t("home.finalText")}</p>
-            <Link className="btn btn-primary" to="/create-account">
-              {t("nav.getStarted")}
-            </Link>
+          <div className="home-final-cta-panel">
+            <div className="home-final-cta-copy">
+              <p className="home-section-eyebrow">{t("home.finalEyebrow")}</p>
+              <h2>{t("home.finalTitle")}</h2>
+              <p>{t("home.finalText")}</p>
+              <div className="home-final-cta-actions">
+                <Link className="btn btn-primary" to="/create-account">
+                  {t("nav.getStarted")}
+                </Link>
+                <Link className="btn btn-secondary" to="/courses">
+                  {t("home.finalSecondary")}
+                </Link>
+              </div>
+            </div>
+            <ul className="home-final-cta-features">
+              {["home.finalFeature1", "home.finalFeature2", "home.finalFeature3"].map((key) => (
+                <li key={key}>
+                  <span className="home-final-check" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m3 8.5 3.2 3.2L13 5" />
+                    </svg>
+                  </span>
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
       </main>
