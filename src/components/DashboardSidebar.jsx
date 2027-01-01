@@ -68,8 +68,8 @@ const navigation = [
 ];
 
 export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) {
-  const { user, logout, updateProfile } = useAuth();
-  const { theme, setTheme, language, setLanguage, t } = usePreferences();
+  const { user, logout } = useAuth();
+  const { t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -109,13 +109,6 @@ export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) 
 
   function closeMenu() {
     setIsNavOpen(false);
-  }
-
-  function savePreference(patch) {
-    if (!user) return;
-    updateProfile({ profile: patch }).catch(() => {
-      // Local preference still applies even if syncing fails.
-    });
   }
 
   return (
@@ -220,40 +213,6 @@ export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) 
               <small>{user?.email || t("sidebar.userAccount")}</small>
               {profile.bio && <span className="dashboard-profile-bio">{profile.bio}</span>}
             </span>
-          </div>
-          <div className="dashboard-sidebar-preferences">
-            <div className="dashboard-sidebar-theme" role="group" aria-label={t("preferences.appearance")}>
-              {["light", "dark"].map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={theme === mode}
-                  className={theme === mode ? "is-active" : ""}
-                  onClick={() => {
-                    setTheme(mode);
-                    savePreference({ theme: mode });
-                  }}
-                >
-                  {t(`preferences.${mode}`)}
-                </button>
-              ))}
-            </div>
-            <div className="dashboard-sidebar-language" role="group" aria-label={t("preferences.language")}>
-              {["uz", "ru", "en"].map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={language === code}
-                  className={language === code ? "is-active" : ""}
-                  onClick={() => {
-                    setLanguage(code);
-                    savePreference({ language: code });
-                  }}
-                >
-                  {code.toUpperCase()}
-                </button>
-              ))}
-            </div>
           </div>
           <Button
             type="button"
