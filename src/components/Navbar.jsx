@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
@@ -90,9 +90,19 @@ function Navbar() {
   useEffect(() => {
     if (!preferencesOpen) return undefined;
     const menuButton = menuButtonRef.current;
+    const savedScrollX = window.scrollX;
+    const savedScrollY = window.scrollY;
     const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
     document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    // Focus close button without triggering browser auto-scroll to the top.
+    closeButtonRef.current?.focus({ preventScroll: true });
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
@@ -119,7 +129,11 @@ function Navbar() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      menuButton?.focus();
+      document.body.style.paddingRight = previousPaddingRight;
+      menuButton?.focus({ preventScroll: true });
+      if (window.scrollX !== savedScrollX || window.scrollY !== savedScrollY) {
+        window.scrollTo({ left: savedScrollX, top: savedScrollY, behavior: "instant" });
+      }
     };
   }, [preferencesOpen]);
 
@@ -350,7 +364,7 @@ function Navbar() {
         </div>
       </div>
 
-      {preferencesOpen && (
+      {preferencesOpen && createPortal(
         <>
           <button
             type="button"
@@ -439,7 +453,8 @@ function Navbar() {
               </div>
             </section>
           </aside>
-        </>
+        </>,
+        document.body,
       )}
     </header>
   );
