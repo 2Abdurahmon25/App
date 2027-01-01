@@ -225,19 +225,20 @@ export default function AdminWorkspace() {
         ...params,
         ...(applicationStatus !== "all" ? { status: applicationStatus } : {}),
       });
+    } else if (activeTab === "analytics") {
+      loader = getAdminAnalytics(request, analyticsRange);
     } else if (activeTab === "enrollments") {
-      downloadCsv(
-        "academia-enrollments.csv",
-        ["Student", "Email", "Course", "Status", "Progress", "Enrolled"],
-        records.map((e) => [
-          e.student?.name || "",
-          e.student?.email || "",
-          getLocalizedCourseText(e.course, language, "title", e.course?.title || ""),
-          e.status || "active",
-          `${e.progressPercent ?? 0}%`,
-          e.enrolledAt || "",
-        ]),
-      );
+      loader = getAdminEnrollments(request, {
+        ...params,
+        search: debouncedSearch,
+        status: enrollmentStatus,
+        sort: enrollmentSort,
+      });
+    } else if (activeTab === "notifications") {
+      loader = getMyNotifications(request, {
+        ...params,
+        unreadOnly: notificationsUnreadOnly ? "true" : undefined,
+      });
     } else if (activeTab === "courses") {
       loader = getAdminCourses(request, { ...params, search: debouncedSearch, status });
     } else if (activeTab === "audit") {
@@ -502,19 +503,20 @@ export default function AdminWorkspace() {
         ["Name", "Email", "Courses", "Verified", "Registered"],
         records.map((u) => [u.name, u.email, u.courseCount ?? 0, u.emailVerified ? "yes" : "no", u.createdAt || ""]),
       );
+    } else if (activeTab === "analytics") {
+      loader = getAdminAnalytics(request, analyticsRange);
     } else if (activeTab === "enrollments") {
-      downloadCsv(
-        "academia-enrollments.csv",
-        ["Student", "Email", "Course", "Status", "Progress", "Enrolled"],
-        records.map((e) => [
-          e.student?.name || "",
-          e.student?.email || "",
-          getLocalizedCourseText(e.course, language, "title", e.course?.title || ""),
-          e.status || "active",
-          `${e.progressPercent ?? 0}%`,
-          e.enrolledAt || "",
-        ]),
-      );
+      loader = getAdminEnrollments(request, {
+        ...params,
+        search: debouncedSearch,
+        status: enrollmentStatus,
+        sort: enrollmentSort,
+      });
+    } else if (activeTab === "notifications") {
+      loader = getMyNotifications(request, {
+        ...params,
+        unreadOnly: notificationsUnreadOnly ? "true" : undefined,
+      });
     } else if (activeTab === "courses") {
       downloadCsv(
         "academia-courses.csv",

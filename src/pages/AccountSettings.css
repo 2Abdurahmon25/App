@@ -332,3 +332,8 @@
   font-size: 0.8rem;
   color: var(--ink-secondary);
 }
+
+.account-settings-column {
+  display: grid;
+  gap: 16px;
+}

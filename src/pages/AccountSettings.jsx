@@ -133,6 +133,38 @@ export default function AccountSettings() {
             language={formLanguage ?? language}
             t={t}
           />
+
+          <section className="account-settings-panel">
+            <h2>{t("settings.updatePassword")}</h2>
+            <form onSubmit={handlePasswordSubmit}>
+              <label>
+                {t("settings.currentPassword")}
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <label>
+                {t("settings.newPassword")}
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  minLength={8}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+              {passwordError && <p className="account-settings-error" role="alert">{passwordError}</p>}
+              {passwordMessage && <p className="account-settings-success" role="status">{passwordMessage}</p>}
+              <button type="submit" disabled={isSavingPassword}>
+                {isSavingPassword ? t("settings.updating") : t("settings.updatePassword")}
+              </button>
+            </form>
+          </section>
         </div>
 
         <section className="account-settings-panel">
@@ -272,38 +304,6 @@ export default function AccountSettings() {
             {profileMessage && <p className="account-settings-success" role="status">{profileMessage}</p>}
             <button type="submit" disabled={isSavingProfile}>
               {isSavingProfile ? t("settings.saving") : t("settings.saveProfile")}
-            </button>
-          </form>
-        </section>
-
-        <section className="account-settings-panel">
-          <h2>{t("settings.updatePassword")}</h2>
-          <form onSubmit={handlePasswordSubmit}>
-            <label>
-              {t("settings.currentPassword")}
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <label>
-              {t("settings.newPassword")}
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                minLength={8}
-                autoComplete="new-password"
-                required
-              />
-            </label>
-            {passwordError && <p className="account-settings-error" role="alert">{passwordError}</p>}
-            {passwordMessage && <p className="account-settings-success" role="status">{passwordMessage}</p>}
-            <button type="submit" disabled={isSavingPassword}>
-              {isSavingPassword ? t("settings.updating") : t("settings.updatePassword")}
             </button>
           </form>
         </section>
