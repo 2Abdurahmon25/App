@@ -122,34 +122,22 @@ export default function AccountSettings() {
           <p>{t("settings.description")}</p>
         </header>
 
-        <ProfilePreviewCard
-          user={user}
-          name={name}
-          bio={bio}
-          avatarColor={avatarColor}
-          avatarIcon={avatarIcon}
-          theme={formTheme ?? theme}
-          language={formLanguage ?? language}
-          t={t}
-        />
+        <div className="account-settings-column">
+          <ProfilePreviewCard
+            user={user}
+            name={name}
+            bio={bio}
+            avatarColor={avatarColor}
+            avatarIcon={avatarIcon}
+            theme={formTheme ?? theme}
+            language={formLanguage ?? language}
+            t={t}
+          />
+        </div>
 
         <section className="account-settings-panel">
           <h2>{t("settings.customize")}</h2>
           <p>{user?.email}</p>
-          <div className="profile-preview-card">
-            <AvatarBadge
-              user={user}
-              name={previewDisplayName}
-              avatarColor={avatarColor}
-              avatarIcon={avatarIcon}
-              size="lg"
-            />
-            <div className="profile-preview-copy">
-              <span className="profile-preview-eyebrow">{t("settings.avatarPreview")}</span>
-              <strong>{previewDisplayName}</strong>
-              <p>{bio.trim() || t("settings.bioPlaceholder")}</p>
-            </div>
-          </div>
 
           <form onSubmit={handleProfileSubmit}>
             <label>
