@@ -55,6 +55,7 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
   const [feedback, setFeedback] = useState({ type: "idle", text: "" });
   const [showHint, setShowHint] = useState(false);
   const ghostTimersRef = useRef([]);
+  const ghostSeqRef = useRef(0);
 
   useEffect(() => {
     const timers = ghostTimersRef.current;
@@ -114,7 +115,8 @@ export default function ChessLessonBoard({ lessonId, onNextLesson }) {
 
     const capturedPiece = pieces.find((item) => item.square === to);
     if (capturedPiece) {
-      const ghostId = `ghost-${Date.now()}-${capturedPiece.id}`;
+      ghostSeqRef.current += 1;
+      const ghostId = `ghost-${ghostSeqRef.current}-${capturedPiece.id}`;
       setCapturedGhosts((prev) => [...prev, { ...capturedPiece, ghostId }]);
       const timerId = window.setTimeout(() => {
         setCapturedGhosts((prev) => prev.filter((item) => item.ghostId !== ghostId));

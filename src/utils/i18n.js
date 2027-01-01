@@ -14,10 +14,14 @@ export function translateMessage(key, params) {
   } catch {
     // Storage unavailable (private mode / non-browser): keep the fallback.
   }
-  let text = messages[language][key] || messages.uz[key] || key;
+  const template = messages[language]?.[key] ?? messages.uz?.[key];
+  let text = template !== undefined ? template : (params?.defaultValue ?? key);
   if (params) {
     for (const [name, value] of Object.entries(params)) {
-      text = text.replaceAll(`{${name}}`, String(value ?? ""));
+      if (name === "defaultValue") continue;
+      const replacement = String(value ?? "");
+      text = text.replaceAll(`{{${name}}}`, replacement);
+      text = text.replaceAll(`{${name}}`, replacement);
     }
   }
   return text;
