@@ -7,9 +7,11 @@ import {
   deleteAdminCourse,
   deleteAdminUser,
   getAdminActivityLogs,
+  getAdminAnalytics,
   getAdminAuditLogs,
   getAdminCourses,
   getAdminDashboard,
+  getAdminEnrollments,
   getAdminTeacherApplications,
   getAdminTeachers,
   getAdminUsers,
@@ -18,16 +20,20 @@ import {
   updateAdminUser,
   updateAdminUserRole,
 } from "../api/admin.js";
+import AdminAnalyticsPanel from "../components/admin/AdminAnalyticsPanel.jsx";
+import AdminEnrollmentsPanel from "../components/admin/AdminEnrollmentsPanel.jsx";
 import { formatCourseDate, getLocalizedCourseText } from "../utils/course.js";
 import "./AdminWorkspace.css";
 
 const pageSize = 20;
 const tabs = [
   { id: "overview", label: "admin.overview" },
+  { id: "analytics", label: "sidebar.adminAnalytics" },
   { id: "users", label: "admin.users" },
   { id: "teachers", label: "admin.teachers" },
   { id: "applications", label: "admin.applications" },
   { id: "courses", label: "admin.courses" },
+  { id: "enrollments", label: "sidebar.adminEnrollments" },
   { id: "audit", label: "admin.auditLog" },
   { id: "activity", label: "admin.activityLog" },
 ];
@@ -137,6 +143,10 @@ export default function AdminWorkspace() {
   const [applicationStatus, setApplicationStatus] = useState("pending");
   const [auditAction, setAuditAction] = useState("all");
   const [activityEvent, setActivityEvent] = useState("all");
+  const [analyticsRange, setAnalyticsRange] = useState("30d");
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [enrollmentStatus, setEnrollmentStatus] = useState("all");
+  const [enrollmentSort, setEnrollmentSort] = useState("newest");
 
   // UI state
   const [isLoading, setIsLoading] = useState(true);
@@ -207,6 +217,15 @@ export default function AdminWorkspace() {
         ...params,
         ...(applicationStatus !== "all" ? { status: applicationStatus } : {}),
       });
+    } else if (activeTab === "analytics") {
+      loader = getAdminAnalytics(request, analyticsRange);
+    } else if (activeTab === "enrollments") {
+      loader = getAdminEnrollments(request, {
+        ...params,
+        search: debouncedSearch,
+        status: enrollmentStatus,
+        sort: enrollmentSort,
+      });
     } else if (activeTab === "courses") {
       loader = getAdminCourses(request, { ...params, search: debouncedSearch, status });
     } else if (activeTab === "audit") {
@@ -224,11 +243,17 @@ export default function AdminWorkspace() {
     loader
       .then((result) => {
         if (!active) return;
+        if (activeTab === "analytics") {
+          setAnalyticsData(result);
+          setListError("");
+          return;
+        }
         const entries =
           result.users
           || result.teachers
           || result.applications
           || result.courses
+          || result.enrollments
           || result.logs
           || result.activities
           || [];
@@ -461,6 +486,15 @@ export default function AdminWorkspace() {
         ["Name", "Email", "Courses", "Verified", "Registered"],
         records.map((u) => [u.name, u.email, u.courseCount ?? 0, u.emailVerified ? "yes" : "no", u.createdAt || ""]),
       );
+    } else if (activeTab === "analytics") {
+      loader = getAdminAnalytics(request, analyticsRange);
+    } else if (activeTab === "enrollments") {
+      loader = getAdminEnrollments(request, {
+        ...params,
+        search: debouncedSearch,
+        status: enrollmentStatus,
+        sort: enrollmentSort,
+      });
     } else if (activeTab === "courses") {
       downloadCsv(
         "academia-courses.csv",
@@ -614,7 +648,18 @@ export default function AdminWorkspace() {
             })}
           </nav>
 
-          {activeTab === "overview" ? (
+          {activeTab === "analytics" ? (
+            <AdminAnalyticsPanel
+              analytics={analyticsData}
+              range={analyticsRange}
+              onRangeChange={setAnalyticsRange}
+              isLoading={isListLoading}
+              error={listError}
+              onRetry={() => setRetry((c) => c + 1)}
+              t={t}
+              getCourseTitle={(course) => getLocalizedCourseText(course, language, "title", course?.title || "—")}
+            />
+          ) : activeTab === "overview" ? (
             <div className="admin-overview-grid">
               <section className="admin-workspace-panel">
                 <div className="admin-panel-heading">
@@ -752,6 +797,22 @@ export default function AdminWorkspace() {
                     <option value="all">{t("admin.statusAll")}</option>
                   </select>
                 )}
+                {activeTab === "enrollments" && (
+                  <>
+                    <select value={enrollmentStatus} onChange={(event) => updateFilter(setEnrollmentStatus, event.target.value)} aria-label={t("admin.statusCol")}>
+                      <option value="all">{t("admin.allStatuses")}</option>
+                      <option value="active">{t("admin.enrollmentStatus.active")}</option>
+                      <option value="completed">{t("admin.enrollmentStatus.completed")}</option>
+                      <option value="dropped">{t("admin.enrollmentStatus.dropped")}</option>
+                    </select>
+                    <select value={enrollmentSort} onChange={(event) => updateFilter(setEnrollmentSort, event.target.value)} aria-label={t("admin.sortLabel")}>
+                      <option value="newest">{t("admin.sortNewest")}</option>
+                      <option value="progress_desc">{t("admin.sortProgressDesc")}</option>
+                      <option value="progress_asc">{t("admin.sortProgressAsc")}</option>
+                      <option value="last_accessed">{t("admin.sortLastAccessed")}</option>
+                    </select>
+                  </>
+                )}
                 {activeTab === "audit" && (
                   <select value={auditAction} onChange={(event) => updateFilter(setAuditAction, event.target.value)} aria-label={t("admin.colAction")}>
                     <option value="all">{t("admin.allActions")}</option>
@@ -791,6 +852,16 @@ export default function AdminWorkspace() {
                       ? t("admin.noActivityLogs")
                       : t("admin.noMatchingRecords")}
                 </p>
+              ) : activeTab === "enrollments" ? (
+                <AdminEnrollmentsPanel
+                  enrollments={records}
+                  isLoading={isListLoading}
+                  error={listError}
+                  onRetry={() => setRetry((c) => c + 1)}
+                  formatDate={formatDate}
+                  getCourseTitle={(course) => getLocalizedCourseText(course, language, "title", course?.title || "—")}
+                  t={t}
+                />
               ) : activeTab === "applications" ? (
                 <div className="admin-app-list">
                   {records.map((app) => {
@@ -1026,7 +1097,23 @@ export default function AdminWorkspace() {
                       </>
                     )}
 
-                    {activeTab === "audit" && (
+                    {activeTab === "enrollments" && (
+                  <>
+                    <select value={enrollmentStatus} onChange={(event) => updateFilter(setEnrollmentStatus, event.target.value)} aria-label={t("admin.statusCol")}>
+                      <option value="all">{t("admin.allStatuses")}</option>
+                      <option value="active">{t("admin.enrollmentStatus.active")}</option>
+                      <option value="completed">{t("admin.enrollmentStatus.completed")}</option>
+                      <option value="dropped">{t("admin.enrollmentStatus.dropped")}</option>
+                    </select>
+                    <select value={enrollmentSort} onChange={(event) => updateFilter(setEnrollmentSort, event.target.value)} aria-label={t("admin.sortLabel")}>
+                      <option value="newest">{t("admin.sortNewest")}</option>
+                      <option value="progress_desc">{t("admin.sortProgressDesc")}</option>
+                      <option value="progress_asc">{t("admin.sortProgressAsc")}</option>
+                      <option value="last_accessed">{t("admin.sortLastAccessed")}</option>
+                    </select>
+                  </>
+                )}
+                {activeTab === "audit" && (
                       <>
                         <thead>
                           <tr>

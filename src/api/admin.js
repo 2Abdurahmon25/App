@@ -73,3 +73,11 @@ export async function deleteAdminCourse(request, courseId) {
     method: "DELETE",
   });
 }
+
+export async function getAdminAnalytics(request, range = "30d") {
+  return request(`/admin/analytics?${buildQuery({ range })}`);
+}
+
+export async function getAdminEnrollments(request, params = {}) {
+  return request(`/admin/enrollments?${buildQuery(params)}`);
+}

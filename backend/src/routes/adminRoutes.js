@@ -3,9 +3,11 @@ import {
   deleteAdminCourse,
   deleteAdminUser,
   getAdminActivityLogs,
+  getAdminAnalytics,
   getAdminAuditLogs,
   getAdminCourses,
   getAdminDashboard,
+  getAdminEnrollments,
   getAdminTeacherApplications,
   getAdminTeachers,
   getAdminUsers,
@@ -23,6 +25,8 @@ const router = Router();
 
 router.use(authenticate, authorizeRoles("admin"));
 router.get("/dashboard", asyncHandler(getAdminDashboard));
+router.get("/analytics", asyncHandler(getAdminAnalytics));
+router.get("/enrollments", asyncHandler(getAdminEnrollments));
 router.get("/users", asyncHandler(getAdminUsers));
 router.get("/teachers", asyncHandler(getAdminTeachers));
 router.get("/teacher-applications", asyncHandler(getAdminTeacherApplications));

@@ -1,5 +1,6 @@
 import Course from "../models/Course.js";
 import AuditLog from "../models/AuditLog.js";
+import Notification from "../models/Notification.js";
 import UserActivity from "../models/UserActivity.js";
 import { recordAuditLog } from "../services/auditService.js";
 import Enrollment from "../models/Enrollment.js";
@@ -51,7 +52,10 @@ export async function getAdminDashboard(req, res, next) {
       totalEnrollments,
       pendingApplications,
       verifiedUsers,
+      unreadNotifications,
       recentAuditLogs,
+      recentUsers,
+      recentCourses,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: "student" }),
@@ -62,11 +66,29 @@ export async function getAdminDashboard(req, res, next) {
       Enrollment.countDocuments(),
       dbReady ? TeacherApplication.countDocuments({ status: "pending" }).catch(() => 0) : Promise.resolve(0),
       dbReady ? User.countDocuments({ emailVerified: true }).catch(() => 0) : Promise.resolve(0),
+      dbReady ? Notification.countDocuments({ recipient: req.user.id, read: false }).catch(() => 0) : Promise.resolve(0),
       dbReady
         ? AuditLog.find()
             .sort({ createdAt: -1 })
             .limit(6)
             .populate("actor", "name email role")
+            .lean()
+            .catch(() => [])
+        : Promise.resolve([]),
+      dbReady
+        ? User.find()
+            .select("name email role emailVerified createdAt")
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .lean()
+            .catch(() => [])
+        : Promise.resolve([]),
+      dbReady
+        ? Course.find()
+            .select("title category status updatedAt teacher translations")
+            .populate("teacher", "name")
+            .sort({ updatedAt: -1 })
+            .limit(5)
             .lean()
             .catch(() => [])
         : Promise.resolve([]),
@@ -83,8 +105,11 @@ export async function getAdminDashboard(req, res, next) {
         totalEnrollments,
         pendingApplications,
         verifiedUsers,
+        unreadNotifications,
       },
       recentAuditLogs,
+      recentUsers,
+      recentCourses,
     });
   } catch (error) {
     return next(error);
@@ -475,6 +500,198 @@ export async function deleteAdminCourse(req, res, next) {
     });
 
     return res.status(200).json({ message: "Kurs o‘chirildi." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/analytics
+export async function getAdminAnalytics(req, res, next) {
+  try {
+    const range = ["7d", "30d", "90d", "all"].includes(req.query.range) ? req.query.range : "30d";
+    const daysMap = { "7d": 7, "30d": 30, "90d": 90 };
+    const since = range === "all"
+      ? null
+      : new Date(Date.now() - daysMap[range] * 24 * 60 * 60 * 1000);
+
+    const userMatch = since ? { createdAt: { $gte: since } } : {};
+    const enrollMatch = since ? { enrolledAt: { $gte: since } } : {};
+
+    const [
+      userTrend,
+      enrollmentTrend,
+      statusBreakdown,
+      progressAgg,
+      topCourses,
+      lowEngagementCourses,
+    ] = await Promise.all([
+      User.aggregate([
+        { $match: userMatch },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+        { $limit: 90 },
+      ]),
+      Enrollment.aggregate([
+        { $match: enrollMatch },
+        {
+          $group: {
+            _id: { $dateToString: { format: "%Y-%m-%d", date: "$enrolledAt" } },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+        { $limit: 90 },
+      ]),
+      Enrollment.aggregate([
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
+      Enrollment.aggregate([
+        {
+          $group: {
+            _id: null,
+            avgProgress: { $avg: "$progressPercent" },
+            total: { $sum: 1 },
+          },
+        },
+      ]),
+      Enrollment.aggregate([
+        {
+          $group: {
+            _id: "$course",
+            enrollments: { $sum: 1 },
+            avgProgress: { $avg: "$progressPercent" },
+            completed: {
+              $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] },
+            },
+          },
+        },
+        { $sort: { enrollments: -1 } },
+        { $limit: 6 },
+        {
+          $lookup: {
+            from: Course.collection.name,
+            localField: "_id",
+            foreignField: "_id",
+            as: "courseDoc",
+          },
+        },
+        { $unwind: { path: "$courseDoc", preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            _id: 1,
+            enrollments: 1,
+            avgProgress: { $round: ["$avgProgress", 0] },
+            completed: 1,
+            title: "$courseDoc.title",
+            category: "$courseDoc.category",
+            translations: "$courseDoc.translations",
+          },
+        },
+      ]),
+      Course.aggregate([
+        { $match: { status: "published" } },
+        {
+          $lookup: {
+            from: Enrollment.collection.name,
+            localField: "_id",
+            foreignField: "course",
+            as: "enrolls",
+          },
+        },
+        {
+          $project: {
+            title: 1,
+            category: 1,
+            translations: 1,
+            enrollments: { $size: "$enrolls" },
+          },
+        },
+        { $sort: { enrollments: 1, updatedAt: -1 } },
+        { $limit: 5 },
+      ]),
+    ]);
+
+    const enrollmentStatusCounts = { active: 0, completed: 0, dropped: 0 };
+    for (const row of statusBreakdown) {
+      if (row._id && Object.hasOwn(enrollmentStatusCounts, row._id)) {
+        enrollmentStatusCounts[row._id] = row.count;
+      }
+    }
+
+    return res.status(200).json({
+      range,
+      userTrend: userTrend.map((r) => ({ date: r._id, count: r.count })),
+      enrollmentTrend: enrollmentTrend.map((r) => ({ date: r._id, count: r.count })),
+      enrollmentStatusCounts,
+      averageProgress: Math.round(progressAgg[0]?.avgProgress || 0),
+      topCourses,
+      lowEngagementCourses,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/enrollments
+export async function getAdminEnrollments(req, res, next) {
+  try {
+    const { page, limit } = getPagination(req.query);
+    const skip = (page - 1) * limit;
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    if (status && status !== "all" && !["active", "completed", "dropped"].includes(status)) {
+      return res.status(400).json({ message: "Yozilish holati noto‘g‘ri." });
+    }
+
+    const filter = {};
+    if (status && status !== "all") filter.status = status;
+
+    const search = getSearchRegex(req.query.search);
+    if (search) {
+      const [matchingStudents, matchingCourses] = await Promise.all([
+        User.distinct("_id", { $or: [{ name: search }, { email: search }] }),
+        Course.distinct("_id", {
+          $or: [
+            { title: search },
+            { "translations.uz.title": search },
+            { "translations.ru.title": search },
+            { "translations.en.title": search },
+          ],
+        }),
+      ]);
+      filter.$or = [
+        { student: { $in: matchingStudents } },
+        { course: { $in: matchingCourses } },
+      ];
+    }
+
+    const sortMap = {
+      newest: { enrolledAt: -1 },
+      progress_desc: { progressPercent: -1, enrolledAt: -1 },
+      progress_asc: { progressPercent: 1, enrolledAt: -1 },
+      last_accessed: { lastAccessedAt: -1 },
+    };
+    const sort = sortMap[req.query.sort] || sortMap.newest;
+
+    const [enrollments, total] = await Promise.all([
+      Enrollment.find(filter)
+        .sort(sort)
+        .skip(skip)
+        .limit(limit)
+        .populate("student", "name email")
+        .populate("course", "title category translations")
+        .lean(),
+      Enrollment.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      enrollments,
+      pagination: getPageInfo(page, limit, total),
+    });
   } catch (error) {
     return next(error);
   }
