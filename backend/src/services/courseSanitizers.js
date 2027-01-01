@@ -36,6 +36,7 @@ export function sanitizePublicCourse(course) {
     ...(module._id ? { _id: module._id } : {}),
     title: module.title,
     description: module.description || "",
+    ...(module.translations ? { translations: module.translations } : {}),
     lessons: (module.lessons || [])
       .filter((lesson) => lesson.status === "published")
       .map((lesson) => {
@@ -60,6 +61,7 @@ export function sanitizePublicCourse(course) {
           ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}),
           ...(lesson.status ? { status: lesson.status } : {}),
           ...(lesson.order !== undefined ? { order: lesson.order } : {}),
+          ...(lesson.translations ? { translations: lesson.translations } : {}),
           isFreePreview: preview,
           ...(preview ? {
             videoUrl: safeHttpUrl(lesson.videoUrl),

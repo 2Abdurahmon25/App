@@ -65,7 +65,7 @@ async function seed() {
           translations: course.translations,
           status: course.status,
           curriculum: course.curriculum,
-          instructor: teacherId,
+          teacher: teacherId,
         },
       },
       upsert: true,

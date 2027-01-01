@@ -27,8 +27,38 @@ const courseFields = new Set([
   "difficulty",
   "learningObjectives",
   "curriculum",
+  "translations",
   "status",
 ]);
+const supportedLanguages = ["uz", "ru", "en"];
+
+function sanitizeTranslationsMap(value, allowedTextFields) {
+  if (!isRequestObject(value)) {
+    return { error: "Tarjimalar maydoni obyekt bo‘lishi kerak." };
+  }
+  const clean = {};
+  for (const [lang, entry] of Object.entries(value)) {
+    if (!supportedLanguages.includes(lang)) continue;
+    if (!isRequestObject(entry)) continue;
+    const langObj = {};
+    for (const [field, maxLen] of Object.entries(allowedTextFields)) {
+      const raw = entry[field];
+      if (typeof raw === "string" && raw.trim()) {
+        langObj[field] = raw.trim().slice(0, maxLen);
+      } else if (Array.isArray(raw)) {
+        const items = raw
+          .filter((item) => typeof item === "string" && item.trim())
+          .slice(0, 20)
+          .map((item) => item.trim().slice(0, maxLen));
+        if (items.length) langObj[field] = items;
+      }
+    }
+    if (Object.keys(langObj).length > 0) {
+      clean[lang] = langObj;
+    }
+  }
+  return { value: clean };
+}
 const instructorRoles = ["teacher", "instructor"];
 const allowedDifficulties = new Set(["beginner", "intermediate", "advanced"]);
 const allowedStatuses = new Set(["draft", "published"]);
@@ -116,7 +146,7 @@ function validateCurriculum(value) {
           (key) => ![
             "_id", "title", "description", "durationMinutes", "learningObjectives",
             "content", "videoUrl", "resources", "practiceInstructions",
-            "takeaways", "status", "order", "isFreePreview",
+            "takeaways", "status", "order", "isFreePreview", "translations",
           ].includes(key),
         )
       ) {
@@ -225,6 +255,18 @@ function validateCurriculum(value) {
           return { error: "Video URL manzili http yoki https bo‘lishi kerak." };
         }
       }
+      if (lesson.translations !== undefined) {
+        const translated = sanitizeTranslationsMap(lesson.translations, {
+          title: 160,
+          description: 1200,
+          content: 10000,
+          practiceInstructions: 5000,
+          learningObjectives: 500,
+          takeaways: 500,
+        });
+        if (translated.error) return translated;
+        normalizedLesson.translations = translated.value;
+      }
       normalizedLesson.order = lessons.length;
       lessons.push(normalizedLesson);
     }
@@ -290,6 +332,16 @@ function validateCourseInput(body, { partial = false, admin = false } = {}) {
         return { error: "Kurs holati draft yoki published bo‘lishi kerak." };
       }
       courseData.status = value;
+    } else if (field === "translations") {
+      const parsed = parseStructuredField(value, field);
+      if (parsed.error) return parsed;
+      const result = sanitizeTranslationsMap(parsed.value, {
+        title: 120,
+        description: 5000,
+        learningObjectives: 240,
+      });
+      if (result.error) return result;
+      courseData.translations = result.value;
     } else if (field === "learningObjectives" || field === "curriculum") {
       const parsed = parseStructuredField(value, field);
       if (parsed.error) return parsed;
@@ -365,10 +417,16 @@ export async function listCourses(req, res, next) {
         role:{ $in:instructorRoles },
       });
       filter.$or = [
-        { title:regex },
-        { description:regex },
-        { category:regex },
-        { teacher:{ $in:matchingTeachers } },
+        { title: regex },
+        { description: regex },
+        { category: regex },
+        { "translations.uz.title": regex },
+        { "translations.uz.description": regex },
+        { "translations.ru.title": regex },
+        { "translations.ru.description": regex },
+        { "translations.en.title": regex },
+        { "translations.en.description": regex },
+        { teacher: { $in: matchingTeachers } },
       ];
     }
 
@@ -398,14 +456,25 @@ export async function listCourses(req, res, next) {
       : 9;
     const skip = (parsedPage - 1) * parsedLimit;
     const publicFilter = { status:{ $ne:"draft" } };
-    const [total, categoryValues, difficultyValues] = await Promise.all([
+    const [total, categoryValues, difficultyValues, categoryCountRows] = await Promise.all([
       Course.countDocuments(filter),
       Course.distinct("category", publicFilter),
       Course.distinct("difficulty", {
         ...publicFilter,
         difficulty:{ $exists:true, $ne:null },
       }),
+      mongoose.connection.readyState === 1
+        ? Course.aggregate([
+            { $match: publicFilter },
+            { $group: { _id: "$category", count: { $sum: 1 } } },
+          ])
+        : Promise.resolve([]),
     ]);
+    const categoryCounts = Object.fromEntries(
+      categoryCountRows
+        .filter((row) => typeof row._id === "string" && row._id.trim())
+        .map((row) => [row._id, row.count]),
+    );
 
     let courseDocs;
     if (sort === "popular") {
@@ -497,6 +566,7 @@ export async function listCourses(req, res, next) {
     return res.json({
       courses: courses.map(sanitizePublicCourse),
       categories: categoryValues.filter(Boolean).sort(),
+      categoryCounts,
       difficulties: difficultyValues.filter(Boolean).sort(),
       pagination: {
         page: parsedPage,
