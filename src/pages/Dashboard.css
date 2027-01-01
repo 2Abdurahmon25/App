@@ -11,8 +11,10 @@
   display: flex;
   width: 248px;
   flex-direction: column;
-  padding: 27px 17px 16px;
+  padding: 18px 14px 12px;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   overscroll-behavior: contain;
   border-right: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -85,11 +87,15 @@
   line-height: 1;
 }
 
+.dashboard-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
 .dashboard-sidebar-footer {
   display: grid;
-  gap: 11px;
+  gap: 8px;
   margin-top: auto;
-  padding: 14px 5px 0;
+  padding: 10px 4px 0;
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -609,8 +615,8 @@
 
 .dashboard-sidebar-preferences {
   display: grid;
-  gap: 6px;
-  margin: 12px 0;
+  gap: 4px;
+  margin: 6px 0;
 }
 
 .dashboard-sidebar-theme,
@@ -1405,7 +1411,7 @@
 
 .dashboard-nav-grouped {
   display: grid;
-  gap: 14px;
+  gap: 8px;
 }
 
 .dashboard-nav-group {
