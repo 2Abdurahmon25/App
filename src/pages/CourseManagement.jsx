@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   createCourse,
   deleteCourse,
@@ -171,6 +171,9 @@ function getDroppedImageSource(dataTransfer) {
 export default function CourseManagement() {
   const { user, request } = useAuth();
   const { t } = usePreferences();
+  const [searchParams] = useSearchParams();
+  const editCourseParam = searchParams.get("edit") || "";
+  const didAutoOpenRef = useRef("");
   const isAdmin = user?.role === "admin";
   const [courses, setCourses] = useState([]);
   const [instructors, setInstructors] = useState([]);
@@ -209,6 +212,18 @@ export default function CourseManagement() {
         if (active) {
           setCourses(items);
           setLoadError("");
+          if (editCourseParam && didAutoOpenRef.current !== editCourseParam) {
+            const match = items.find((item) => String(item._id) === String(editCourseParam));
+            if (match) {
+              didAutoOpenRef.current = editCourseParam;
+              setIsFormOpen(true);
+              setEditingCourse(match);
+              setForm(getFormValues(match));
+              setFormError("");
+              setSuccessMessage("");
+              setDeleteCandidate("");
+            }
+          }
         }
       })
       .catch((error) => {
@@ -222,7 +237,7 @@ export default function CourseManagement() {
     return () => {
       active = false;
     };
-  }, [reloadCount, request, t]);
+  }, [reloadCount, request, t, editCourseParam]);
 
   useEffect(() => {
     if (!isAdmin) return undefined;

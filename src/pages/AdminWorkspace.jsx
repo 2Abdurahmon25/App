@@ -4,6 +4,8 @@ import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import {
+  deleteAdminCourse,
+  deleteAdminUser,
   getAdminActivityLogs,
   getAdminAuditLogs,
   getAdminCourses,
@@ -13,6 +15,7 @@ import {
   getAdminUsers,
   reviewAdminTeacherApplication,
   updateAdminCourseStatus,
+  updateAdminUser,
   updateAdminUserRole,
 } from "../api/admin.js";
 import { formatCourseDate, getLocalizedCourseText } from "../utils/course.js";
@@ -56,8 +59,14 @@ function formatAuditAction(action, t) {
   switch (action) {
     case "admin.user_role_updated":
       return t("admin.actionRoleUpdated");
+    case "admin.user_updated":
+      return t("admin.actionUserUpdated");
+    case "admin.user_deleted":
+      return t("admin.actionUserDeleted");
     case "admin.course_status_updated":
       return t("admin.actionCourseStatus");
+    case "admin.course_deleted":
+      return t("admin.actionCourseDeleted");
     case "admin.teacher_application_approved":
       return t("admin.actionAppApproved");
     case "admin.teacher_application_rejected":
@@ -138,6 +147,9 @@ export default function AdminWorkspace() {
   const [updatingRecordId, setUpdatingRecordId] = useState("");
   const [reviewNotes, setReviewNotes] = useState({});
   const [pendingRoleChange, setPendingRoleChange] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editUserForm, setEditUserForm] = useState({ name: "", email: "", role: "student", emailVerified: false });
+  const [deletingTarget, setDeletingTarget] = useState(null);
   const [retry, setRetry] = useState(0);
   const toastTimerRef = useRef(null);
 
@@ -334,6 +346,74 @@ export default function AdminWorkspace() {
       setRetry((count) => count + 1);
     } catch (requestError) {
       setActionError(requestError.message || t("admin.courseUpdateFailed"));
+    } finally {
+      setUpdatingRecordId("");
+    }
+  }
+
+  function openEditUser(user) {
+    setActionError("");
+    setEditingUser(user);
+    setEditUserForm({
+      name: user.name || "",
+      email: user.email || "",
+      role: user.role === "instructor" ? "teacher" : user.role,
+      emailVerified: Boolean(user.emailVerified),
+    });
+  }
+
+  async function saveEditedUser(event) {
+    event.preventDefault();
+    if (!editingUser) return;
+    const isSelf = String(editingUser._id) === String(currentUser?.id);
+    setUpdatingRecordId(`user:${editingUser._id}`);
+    setActionError("");
+    try {
+      const payload = {
+        name: editUserForm.name.trim(),
+        email: editUserForm.email.trim(),
+        emailVerified: Boolean(editUserForm.emailVerified),
+        ...(!isSelf && editingUser.role !== "admin" ? { role: editUserForm.role } : {}),
+      };
+      const result = await updateAdminUser(request, editingUser._id, payload);
+      setRecords((current) => current.map((record) => (
+        String(record._id) === String(editingUser._id)
+          ? { ...record, ...result.user }
+          : record
+      )));
+      setEditingUser(null);
+      showToast(t("admin.userUpdatedToast"));
+      setIsLoading(true);
+      setRetry((count) => count + 1);
+    } catch (requestError) {
+      setActionError(requestError.message || t("admin.userUpdateFailed"));
+    } finally {
+      setUpdatingRecordId("");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deletingTarget) return;
+    const { type, record } = deletingTarget;
+    setDeletingTarget(null);
+    setUpdatingRecordId(`${type}:${record._id}`);
+    setActionError("");
+    try {
+      if (type === "user") {
+        await deleteAdminUser(request, record._id);
+        showToast(t("admin.userDeletedToast"));
+      } else {
+        await deleteAdminCourse(request, record._id);
+        showToast(t("admin.courseDeletedToast"));
+      }
+      setRecords((current) => current.filter((item) => String(item._id) !== String(record._id)));
+      setIsLoading(true);
+      setIsListLoading(true);
+      setRetry((count) => count + 1);
+    } catch (requestError) {
+      setActionError(
+        requestError.message || t(type === "user" ? "admin.userDeleteFailed" : "admin.courseDeleteFailed"),
+      );
     } finally {
       setUpdatingRecordId("");
     }
@@ -665,7 +745,10 @@ export default function AdminWorkspace() {
                   <select value={auditAction} onChange={(event) => updateFilter(setAuditAction, event.target.value)} aria-label={t("admin.colAction")}>
                     <option value="all">{t("admin.allActions")}</option>
                     <option value="admin.user_role_updated">{t("admin.actionRoleUpdated")}</option>
+                    <option value="admin.user_updated">{t("admin.actionUserUpdated")}</option>
+                    <option value="admin.user_deleted">{t("admin.actionUserDeleted")}</option>
                     <option value="admin.course_status_updated">{t("admin.actionCourseStatus")}</option>
+                    <option value="admin.course_deleted">{t("admin.actionCourseDeleted")}</option>
                     <option value="admin.teacher_application_approved">{t("admin.actionAppApproved")}</option>
                     <option value="admin.teacher_application_rejected">{t("admin.actionAppRejected")}</option>
                   </select>
@@ -777,13 +860,16 @@ export default function AdminWorkspace() {
                             <th>{t("admin.filterRole")}</th>
                             <th>{t("auth.email")}</th>
                             <th>{t("admin.registered")}</th>
+                            <th>{t("admin.actions")}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {records.map((user) => {
                             const normalizedRole = user.role === "instructor" ? "teacher" : user.role;
-                            const disabled = user.role === "admin"
-                              || String(user._id) === String(currentUser?.id)
+                            const isSelf = String(user._id) === String(currentUser?.id);
+                            const isAdminUser = user.role === "admin";
+                            const disabled = isAdminUser
+                              || isSelf
                               || updatingRecordId === `user:${user._id}`;
                             return (
                               <tr key={user._id}>
@@ -816,6 +902,27 @@ export default function AdminWorkspace() {
                                   </small>
                                 </td>
                                 <td>{formatCourseDate(user.createdAt, language, { year: "numeric", month: "short", day: "numeric" }) || t("shared.notProvided")}</td>
+                                <td>
+                                  <div className="admin-course-actions">
+                                    <button
+                                      type="button"
+                                      disabled={(isAdminUser && !isSelf) || updatingRecordId === `user:${user._id}`}
+                                      onClick={() => openEditUser(user)}
+                                    >
+                                      {t("admin.edit")}
+                                    </button>
+                                    {!isAdminUser && !isSelf && (
+                                      <button
+                                        type="button"
+                                        className="admin-danger-btn"
+                                        disabled={updatingRecordId === `user:${user._id}`}
+                                        onClick={() => setDeletingTarget({ type: "user", record: user })}
+                                      >
+                                        {t("admin.delete")}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
                               </tr>
                             );
                           })}
@@ -891,7 +998,15 @@ export default function AdminWorkspace() {
                                       : course.status === "published" ? t("admin.unpublish") : t("admin.publish")}
                                   </button>
                                   <Link to={`/courses/${encodeURIComponent(course._id)}`}>{t("admin.viewCourse")}</Link>
-                                  <Link to="/manage/courses">{t("admin.edit")}</Link>
+                                  <Link to={`/manage/courses?edit=${encodeURIComponent(course._id)}`}>{t("admin.edit")}</Link>
+                                  <button
+                                    type="button"
+                                    className="admin-danger-btn"
+                                    disabled={updatingRecordId === `course:${course._id}`}
+                                    onClick={() => setDeletingTarget({ type: "course", record: course })}
+                                  >
+                                    {t("admin.delete")}
+                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -997,6 +1112,98 @@ export default function AdminWorkspace() {
           )}
         </div>
       </main>
+
+      {editingUser && (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setEditingUser(null)}>
+          <div
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-edit-user-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="admin-edit-user-title">{t("admin.editUser")}</h2>
+            <form className="admin-modal-form" onSubmit={saveEditedUser}>
+              <label>
+                <span>{t("admin.fieldName")}</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={editUserForm.name}
+                  onChange={(event) => setEditUserForm((prev) => ({ ...prev, name: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span>{t("admin.fieldEmail")}</span>
+                <input
+                  type="email"
+                  required
+                  value={editUserForm.email}
+                  onChange={(event) => setEditUserForm((prev) => ({ ...prev, email: event.target.value }))}
+                />
+              </label>
+              {editingUser.role !== "admin" && String(editingUser._id) !== String(currentUser?.id) && (
+                <label>
+                  <span>{t("admin.filterRole")}</span>
+                  <select
+                    value={editUserForm.role}
+                    onChange={(event) => setEditUserForm((prev) => ({ ...prev, role: event.target.value }))}
+                  >
+                    <option value="student">{t("teacher.student")}</option>
+                    <option value="teacher">{t("admin.teachers")}</option>
+                  </select>
+                </label>
+              )}
+              <label className="admin-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={editUserForm.emailVerified}
+                  onChange={(event) => setEditUserForm((prev) => ({ ...prev, emailVerified: event.target.checked }))}
+                />
+                <span>{t("admin.fieldVerified")}</span>
+              </label>
+              <div className="admin-modal-actions">
+                <button type="button" className="admin-secondary-btn" onClick={() => setEditingUser(null)}>
+                  {t("admin.cancel")}
+                </button>
+                <button type="submit" className="admin-primary-btn" disabled={updatingRecordId === `user:${editingUser._id}`}>
+                  {updatingRecordId === `user:${editingUser._id}` ? t("admin.saveInProgress") : t("admin.saveChanges")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deletingTarget && (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setDeletingTarget(null)}>
+          <div
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-delete-confirm-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="admin-delete-confirm-title">
+              {t(deletingTarget.type === "user" ? "admin.confirmDeleteUserTitle" : "admin.confirmDeleteCourseTitle")}
+            </h2>
+            <p>
+              {deletingTarget.type === "user"
+                ? t("admin.confirmDeleteUserDesc", { name: deletingTarget.record.name })
+                : t("admin.confirmDeleteCourseDesc", { title: getLocalizedCourseText(deletingTarget.record, "title", language) })}
+            </p>
+            <div className="admin-modal-actions">
+              <button type="button" className="admin-secondary-btn" onClick={() => setDeletingTarget(null)}>
+                {t("admin.cancel")}
+              </button>
+              <button type="button" className="admin-danger-solid-btn" onClick={confirmDelete}>
+                {t("admin.delete")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pendingRoleChange && (
         <div className="admin-modal-backdrop" role="presentation" onClick={() => setPendingRoleChange(null)}>

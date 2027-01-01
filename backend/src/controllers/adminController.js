@@ -6,6 +6,16 @@ import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
 import TeacherApplication from "../models/TeacherApplication.js";
 import { publicTeacherApplication } from "./teacherApplicationController.js";
+import {
+  Announcement,
+  CourseReview,
+  Discussion,
+  LessonBookmark,
+  LessonNote,
+  Quiz,
+  QuizAttempt,
+} from "../models/Learning.js";
+import { isStoredCourseCover, removeCourseCover } from "../services/courseCoverStorage.js";
 import { revokeAllUserSessions } from "../services/tokenService.js";
 import mongoose from "mongoose";
 
@@ -280,6 +290,191 @@ export async function updateAdminCourseStatus(req, res, next) {
       ipAddress: req.ip,
     });
     return res.status(200).json({ course });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// PATCH /api/admin/users/:userId
+export async function updateAdminUser(req, res, next) {
+  const { userId } = req.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    return res.status(400).json({ message: "Foydalanuvchi ID raqami noto‘g‘ri." });
+  }
+  const { name, email, role, emailVerified } = req.body || {};
+
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    }
+    const isSelf = String(req.user.id).toLowerCase() === userId.toLowerCase();
+    if (user.role === "admin" && !isSelf) {
+      return res.status(403).json({ message: "Boshqa administrator hisobini tahrirlab bo‘lmaydi." });
+    }
+
+    const updates = {};
+    if (typeof name === "string") {
+      const trimmed = name.trim();
+      if (!trimmed || trimmed.length > 80) {
+        return res.status(400).json({ message: "Ism 1–80 belgi bo‘lishi kerak." });
+      }
+      user.name = trimmed;
+      updates.name = trimmed;
+    }
+
+    if (typeof email === "string") {
+      const normalized = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+        return res.status(400).json({ message: "Elektron pochta manzili noto‘g‘ri." });
+      }
+      if (normalized !== user.email) {
+        const existing = await User.findOne({ email: normalized, _id: { $ne: user._id } }).select("_id").lean();
+        if (existing) {
+          return res.status(409).json({ message: "Bu elektron pochta allaqachon ro‘yxatdan o‘tgan." });
+        }
+        user.email = normalized;
+        updates.email = normalized;
+      }
+    }
+
+    if (typeof emailVerified === "boolean") {
+      user.emailVerified = emailVerified;
+      updates.emailVerified = emailVerified;
+    }
+
+    let roleChanged = false;
+    if (role !== undefined && role !== user.role) {
+      if (isSelf) {
+        return res.status(403).json({ message: "O‘z hisobingiz rolini o‘zgartira olmaysiz." });
+      }
+      if (user.role === "admin") {
+        return res.status(403).json({ message: "Administrator rolini o‘zgartirib bo‘lmaydi." });
+      }
+      if (!["student", "teacher"].includes(role)) {
+        return res.status(400).json({ message: "Foydalanuvchi roli noto‘g‘ri." });
+      }
+      user.role = role;
+      updates.newRole = role;
+      roleChanged = true;
+    }
+
+    await user.save();
+    if (roleChanged) {
+      await revokeAllUserSessions(user._id);
+    }
+
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "admin.user_updated",
+      targetType: "user",
+      targetId: user._id,
+      metadata: updates,
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({
+      user: {
+        _id: user._id,
+        id: user.id || String(user._id),
+        name: user.name,
+        email: user.email,
+        role: user.role === "instructor" ? "teacher" : user.role,
+        emailVerified: Boolean(user.emailVerified),
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// DELETE /api/admin/users/:userId
+export async function deleteAdminUser(req, res, next) {
+  const { userId } = req.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    return res.status(400).json({ message: "Foydalanuvchi ID raqami noto‘g‘ri." });
+  }
+  if (String(req.user.id).toLowerCase() === userId.toLowerCase()) {
+    return res.status(403).json({ message: "O‘z hisobingizni o‘chira olmaysiz." });
+  }
+
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ message: "Foydalanuvchi topilmadi." });
+    }
+    if (user.role === "admin") {
+      return res.status(403).json({ message: "Administrator hisobini o‘chirib bo‘lmaydi." });
+    }
+
+    await Promise.all([
+      revokeAllUserSessions(user._id),
+      Enrollment.deleteMany({ student: user._id }).catch(() => {}),
+      LessonBookmark.deleteMany({ student: user._id }).catch(() => {}),
+      LessonNote.deleteMany({ student: user._id }).catch(() => {}),
+      TeacherApplication.deleteMany({ user: user._id }).catch(() => {}),
+      User.deleteOne({ _id: user._id }),
+    ]);
+
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "admin.user_deleted",
+      targetType: "user",
+      targetId: user._id,
+      metadata: { email: user.email, role: user.role },
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({ message: "Foydalanuvchi o‘chirildi." });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// DELETE /api/admin/courses/:courseId
+export async function deleteAdminCourse(req, res, next) {
+  const { courseId } = req.params;
+  if (!mongoose.isObjectIdOrHexString(courseId)) {
+    return res.status(400).json({ message: "Kurs ID raqami noto‘g‘ri." });
+  }
+
+  try {
+    const course = await Course.findById(courseId);
+    if (!course) {
+      return res.status(404).json({ message: "Kurs topilmadi." });
+    }
+
+    const coverImage = course.coverImage;
+    await Promise.all([
+      Enrollment.deleteMany({ course: courseId }).catch(() => {}),
+      CourseReview.deleteMany({ course: courseId }).catch(() => {}),
+      Quiz.deleteMany({ course: courseId }).catch(() => {}),
+      QuizAttempt.deleteMany({ course: courseId }).catch(() => {}),
+      Announcement.deleteMany({ course: courseId }).catch(() => {}),
+      Discussion.deleteMany({ course: courseId }).catch(() => {}),
+      LessonNote.deleteMany({ course: courseId }).catch(() => {}),
+      LessonBookmark.deleteMany({ course: courseId }).catch(() => {}),
+      Course.deleteOne({ _id: courseId }),
+    ]);
+
+    if (isStoredCourseCover(coverImage)) {
+      await removeCourseCover(coverImage).catch(() => {});
+    }
+
+    await recordAuditLog({
+      actor: req.user.id,
+      actorRole: req.user.role,
+      action: "admin.course_deleted",
+      targetType: "course",
+      targetId: courseId,
+      metadata: { title: course.title },
+      ipAddress: req.ip,
+    });
+
+    return res.status(200).json({ message: "Kurs o‘chirildi." });
   } catch (error) {
     return next(error);
   }

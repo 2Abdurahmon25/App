@@ -54,3 +54,22 @@ export async function getAdminAuditLogs(request, params = {}) {
 export async function getAdminActivityLogs(request, params = {}) {
   return request(`/admin/activity?${buildQuery(params)}`);
 }
+
+export async function updateAdminUser(request, userId, payload) {
+  return request(`/admin/users/${encodeURIComponent(userId)}`, {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export async function deleteAdminUser(request, userId) {
+  return request(`/admin/users/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function deleteAdminCourse(request, courseId) {
+  return request(`/admin/courses/${encodeURIComponent(courseId)}`, {
+    method: "DELETE",
+  });
+}

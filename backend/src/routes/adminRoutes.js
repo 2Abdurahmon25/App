@@ -1,5 +1,7 @@
 import { Router } from "express";
 import {
+  deleteAdminCourse,
+  deleteAdminUser,
   getAdminActivityLogs,
   getAdminAuditLogs,
   getAdminCourses,
@@ -9,6 +11,7 @@ import {
   getAdminUsers,
   reviewAdminTeacherApplication,
   updateAdminCourseStatus,
+  updateAdminUser,
   updateAdminUserRole,
 } from "../controllers/adminController.js";
 import authenticate from "../middleware/authenticate.js";
@@ -31,7 +34,10 @@ router.patch(
 router.get("/courses", asyncHandler(getAdminCourses));
 router.get("/audit-logs", asyncHandler(getAdminAuditLogs));
 router.get("/activity", asyncHandler(getAdminActivityLogs));
+router.patch("/users/:userId", validateObjectIdParams("userId"), asyncHandler(updateAdminUser));
+router.delete("/users/:userId", validateObjectIdParams("userId"), asyncHandler(deleteAdminUser));
 router.patch("/users/:userId/role", validateObjectIdParams("userId"), asyncHandler(updateAdminUserRole));
 router.patch("/courses/:courseId/status", validateObjectIdParams("courseId"), asyncHandler(updateAdminCourseStatus));
+router.delete("/courses/:courseId", validateObjectIdParams("courseId"), asyncHandler(deleteAdminCourse));
 
 export default router;

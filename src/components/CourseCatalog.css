@@ -300,7 +300,18 @@
 .course-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.course-catalog-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 36px;
+}
+
+.course-catalog-load-more .btn {
+  min-width: 220px;
 }
 
 .course-enrollment-notice {
