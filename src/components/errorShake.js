@@ -26,7 +26,7 @@ export function initGlobalErrorShake() {
   if (typeof window === "undefined" || window.__academiaErrorShakeInit) return;
   window.__academiaErrorShakeInit = true;
 
-  // Remember the most recently clicked submit button for async API error responses.
+  // Remember the most recently clicked button for async API error responses.
   document.addEventListener(
     "click",
     (event) => {
@@ -52,7 +52,9 @@ export function initGlobalErrorShake() {
     true,
   );
 
-  // Shake the recently clicked button when an error alert/message appears in the DOM.
+  // Restrict observation to the React application root. The observer still
+  // detects dynamically rendered error alerts without watching unrelated DOM.
+  const appRoot = document.getElementById("root") || document.body;
   const observer = new MutationObserver((mutations) => {
     if (!lastSubmitBtn || Date.now() - lastSubmitTime > 4000) return;
 
@@ -77,7 +79,7 @@ export function initGlobalErrorShake() {
     }
   });
 
-  observer.observe(document.body, {
+  observer.observe(appRoot, {
     childList: true,
     subtree: true,
     attributes: true,
