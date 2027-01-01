@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  getAdminActivityLogs,
   getAdminAuditLogs,
   getAdminCourses,
   getAdminDashboard,
@@ -29,6 +30,7 @@ router.patch(
 );
 router.get("/courses", asyncHandler(getAdminCourses));
 router.get("/audit-logs", asyncHandler(getAdminAuditLogs));
+router.get("/activity", asyncHandler(getAdminActivityLogs));
 router.patch("/users/:userId/role", validateObjectIdParams("userId"), asyncHandler(updateAdminUserRole));
 router.patch("/courses/:courseId/status", validateObjectIdParams("courseId"), asyncHandler(updateAdminCourseStatus));
 

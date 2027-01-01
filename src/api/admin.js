@@ -46,3 +46,11 @@ export async function reviewAdminTeacherApplication(request, applicationId, deci
     body: { decision, reviewNote },
   });
 }
+
+export async function getAdminAuditLogs(request, params = {}) {
+  return request(`/admin/audit-logs?${buildQuery(params)}`);
+}
+
+export async function getAdminActivityLogs(request, params = {}) {
+  return request(`/admin/activity?${buildQuery(params)}`);
+}

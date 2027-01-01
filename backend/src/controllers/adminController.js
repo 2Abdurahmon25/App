@@ -1,5 +1,6 @@
 import Course from "../models/Course.js";
 import AuditLog from "../models/AuditLog.js";
+import UserActivity from "../models/UserActivity.js";
 import { recordAuditLog } from "../services/auditService.js";
 import Enrollment from "../models/Enrollment.js";
 import User from "../models/User.js";
@@ -29,6 +30,7 @@ function getPageInfo(page, limit, total) {
 
 export async function getAdminDashboard(req, res, next) {
   try {
+    const dbReady = mongoose.connection.readyState === 1;
     const [
       totalUsers,
       totalStudents,
@@ -37,6 +39,9 @@ export async function getAdminDashboard(req, res, next) {
       publishedCourses,
       draftCourses,
       totalEnrollments,
+      pendingApplications,
+      verifiedUsers,
+      recentAuditLogs,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ role: "student" }),
@@ -45,6 +50,16 @@ export async function getAdminDashboard(req, res, next) {
       Course.countDocuments({ status: "published" }),
       Course.countDocuments({ status: "draft" }),
       Enrollment.countDocuments(),
+      dbReady ? TeacherApplication.countDocuments({ status: "pending" }).catch(() => 0) : Promise.resolve(0),
+      dbReady ? User.countDocuments({ emailVerified: true }).catch(() => 0) : Promise.resolve(0),
+      dbReady
+        ? AuditLog.find()
+            .sort({ createdAt: -1 })
+            .limit(6)
+            .populate("actor", "name email role")
+            .lean()
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     return res.json({
@@ -56,7 +71,10 @@ export async function getAdminDashboard(req, res, next) {
         publishedCourses,
         draftCourses,
         totalEnrollments,
+        pendingApplications,
+        verifiedUsers,
       },
+      recentAuditLogs,
     });
   } catch (error) {
     return next(error);
@@ -143,11 +161,19 @@ export async function getAdminCourses(req, res, next) {
     const filter = {};
     if (status && status !== "all") filter.status = status;
     const search = getSearchRegex(req.query.search);
-    if (search) filter.$or = [{ title: search }, { category: search }];
+    if (search) {
+      filter.$or = [
+        { title: search },
+        { category: search },
+        { "translations.uz.title": search },
+        { "translations.ru.title": search },
+        { "translations.en.title": search },
+      ];
+    }
 
     const [courses, total] = await Promise.all([
       Course.find(filter)
-        .select("title category status teacher updatedAt")
+        .select("title category status teacher updatedAt translations")
         .populate("teacher", "name email")
         .sort({ updatedAt: -1 })
         .skip((page - 1) * limit)
@@ -155,7 +181,27 @@ export async function getAdminCourses(req, res, next) {
       Course.countDocuments(filter),
     ]);
 
-    return res.json({ courses, pagination: getPageInfo(page, limit, total) });
+    let enrollmentMap = new Map();
+    if (courses.length > 0 && mongoose.connection.readyState === 1) {
+      try {
+        const courseIds = courses.map((course) => course._id);
+        const rows = await Enrollment.aggregate([
+          { $match: { course: { $in: courseIds } } },
+          { $group: { _id: "$course", count: { $sum: 1 } } },
+        ]);
+        enrollmentMap = new Map(rows.map((row) => [String(row._id), row.count]));
+      } catch {
+        enrollmentMap = new Map();
+      }
+    }
+
+    const enrichedCourses = courses.map((course) => {
+      const plain = typeof course.toObject === "function" ? course.toObject() : { ...course };
+      plain.enrollmentCount = enrollmentMap.get(String(plain._id)) ?? 0;
+      return plain;
+    });
+
+    return res.json({ courses: enrichedCourses, pagination: getPageInfo(page, limit, total) });
   } catch (error) {
     return next(error);
   }
@@ -245,15 +291,17 @@ export async function getAdminAuditLogs(req, res, next) {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
     const skip = (page - 1) * limit;
+    const action = typeof req.query.action === "string" ? req.query.action.trim() : "";
+    const filter = action && action !== "all" ? { action } : {};
 
     const [logs, total] = await Promise.all([
-      AuditLog.find()
+      AuditLog.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .populate("actor", "name email role")
         .lean(),
-      AuditLog.countDocuments(),
+      AuditLog.countDocuments(filter),
     ]);
 
     return res.status(200).json({
@@ -264,6 +312,33 @@ export async function getAdminAuditLogs(req, res, next) {
         total,
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/admin/activity
+export async function getAdminActivityLogs(req, res, next) {
+  try {
+    const { page, limit } = getPagination(req.query);
+    const skip = (page - 1) * limit;
+    const eventType = typeof req.query.eventType === "string" ? req.query.eventType.trim() : "";
+    const filter = eventType && eventType !== "all" ? { eventType } : {};
+
+    const [activities, total] = await Promise.all([
+      UserActivity.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate("user", "name email role")
+        .lean(),
+      UserActivity.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      activities,
+      pagination: getPageInfo(page, limit, total),
     });
   } catch (error) {
     return next(error);
