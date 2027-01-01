@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import AvatarBadge from "../components/AvatarBadge.jsx";
+import ProfilePreviewCard from "../components/ProfilePreviewCard.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import {
@@ -120,6 +121,17 @@ export default function AccountSettings() {
           <h1>{t("settings.title")}</h1>
           <p>{t("settings.description")}</p>
         </header>
+
+        <ProfilePreviewCard
+          user={user}
+          name={name}
+          bio={bio}
+          avatarColor={avatarColor}
+          avatarIcon={avatarIcon}
+          theme={formTheme ?? theme}
+          language={formLanguage ?? language}
+          t={t}
+        />
 
         <section className="account-settings-panel">
           <h2>{t("settings.customize")}</h2>

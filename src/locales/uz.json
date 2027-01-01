@@ -1431,5 +1431,9 @@
   "errorPage.500.hint": "Sahifani yangilang yoki birozdan keyin qayta urinib ko‘ring.",
   "errorPage.503.title": "Xizmat vaqtincha mavjud emas",
   "errorPage.503.message": "Academia vaqtincha band yoki texnik xizmat ko‘rsatilmoqda.",
-  "errorPage.503.hint": "Biroz kuting va sahifani yangilang."
+  "errorPage.503.hint": "Biroz kuting va sahifani yangilang.",
+  "settings.livePreview": "Jonli profil ko‘rinishi",
+  "settings.livePreviewSubtitle": "Profilni tahrirlaganingizda real vaqtda yangilanadi.",
+  "settings.verifiedBadge": "Tasdiqlangan",
+  "settings.noBioPreview": "Bio qo‘shganingizdan so‘ng bu yerda ko‘rinadi."
 }
