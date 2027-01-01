@@ -10,7 +10,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) return 'vendor'
+          if (!id.includes('node_modules')) return undefined
+          // Isolate React core for better long-term browser cache hit rates
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router')) {
+            return 'react-vendor'
+          }
+          return 'vendor'
         },
       },
     },

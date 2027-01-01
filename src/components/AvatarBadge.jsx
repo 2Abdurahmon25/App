@@ -43,7 +43,7 @@ export default function AvatarBadge({
         style={getAvatarStyle(color)}
       >
         {customImage ? (
-          <img className="avatar-badge-img" src={customImage} alt="" />
+          <img className="avatar-badge-img" src={customImage} alt="" decoding="async" />
         ) : (
           icon || getInitials(displayName)
         )}
