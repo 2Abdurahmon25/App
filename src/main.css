@@ -624,13 +624,16 @@ button:not(:disabled) {
   color: var(--ink-heading);
 }
 
-:root[data-theme="dark"] :is(
-  .course-management-status.is-draft,
-  .course-management-status.is-published
-) {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
-  color: var(--ink-secondary);
+:root[data-theme="dark"] .course-management-status.is-draft {
+  border-color: var(--status-warn-border);
+  background: var(--status-warn-bg);
+  color: var(--status-warn-ink);
+}
+
+:root[data-theme="dark"] .course-management-status.is-published {
+  border-color: var(--status-success-border);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
 }
 
 :root[data-theme="dark"] :is(

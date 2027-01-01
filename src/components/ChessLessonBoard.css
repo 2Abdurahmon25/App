@@ -356,7 +356,7 @@
 
 .chess-feedback.success .chess-feedback-icon {
   background: var(--status-success-ink, #166534);
-  color: #ffffff;
+  color: var(--bg-canvas);
 }
 
 .chess-feedback.error {
@@ -367,7 +367,7 @@
 
 .chess-feedback.error .chess-feedback-icon {
   background: var(--status-error-ink, #991b1b);
-  color: #ffffff;
+  color: var(--bg-canvas);
 }
 
 .chess-hint {

@@ -350,7 +350,7 @@
 }
 
 .quiz-lives .is-filled {
-  color: #c93a4b;
+  color: var(--status-error-ink);
 }
 
 .quiz-diamonds-hint {
@@ -359,14 +359,14 @@
 }
 
 .quiz-hint-balance {
-  color: var(--accent-ink, var(--accent));
+  color: var(--accent-primary);
   font-weight: 700;
 }
 
 .quiz-hint-row {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px dashed var(--border-subtle, var(--border));
+  border-top: 1px dashed var(--border-subtle);
 }
 
 .quiz-hint-btn {
@@ -375,8 +375,8 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: 8px;
-  border: 1px solid var(--border-strong, var(--border));
-  background: var(--surface-subtle, var(--surface));
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
   color: var(--ink-primary);
   font-size: 12.5px;
   font-weight: 600;
@@ -385,8 +385,8 @@
 }
 
 .quiz-hint-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent-soft, rgba(36, 92, 69, 0.08));
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
 }
 
 .quiz-hint-btn:disabled {
@@ -398,7 +398,7 @@
   margin: 0;
   padding: 8px 11px;
   border-radius: 8px;
-  background: var(--accent-soft, rgba(36, 92, 69, 0.08));
+  background: var(--accent-tint);
   color: var(--ink-primary);
   font-size: 13px;
   line-height: 1.45;
@@ -410,7 +410,7 @@
 }
 
 .quiz-hint-empty a {
-  color: var(--accent-ink, var(--accent));
+  color: var(--accent-primary);
   font-weight: 600;
   text-decoration: underline;
 }

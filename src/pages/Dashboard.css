@@ -13,7 +13,7 @@
   flex-direction: column;
   padding: 27px 17px 16px;
   border-right: 1px solid var(--border-subtle);
-  background: #fbfcfb;
+  background: var(--bg-surface);
 }
 
 .dashboard-brand {
@@ -62,12 +62,12 @@
 }
 
 .dashboard-nav-link:hover {
-  background: #f5f6f2;
+  background: var(--bg-sunken);
   color: var(--ink-primary);
 }
 
 .dashboard-nav-link.is-active {
-  background: #edf3ee;
+  background: var(--accent-tint);
   color: var(--accent-primary);
   font-weight: 650;
 }
@@ -105,9 +105,9 @@
   height: 35px;
   flex: 0 0 35px;
   place-items: center;
-  border: 1px solid #d6e0d7;
+  border: 1px solid var(--border-subtle);
   border-radius: 50%;
-  background: #eff4ef;
+  background: var(--accent-tint);
   color: var(--accent-primary);
   font-size: 11px;
   font-weight: 700;
@@ -160,8 +160,8 @@
 }
 
 .dashboard-logout:hover:not(:disabled) {
-  border-color: #e6e9e4;
-  background: #f7faf8;
+  border-color: var(--border-subtle);
+  background: var(--bg-canvas);
   color: var(--ink-primary);
 }
 
@@ -198,7 +198,7 @@
 
 .dashboard-eyebrow,
 .dashboard-section-kicker {
-  color: #78827a;
+  color: var(--ink-muted);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -206,7 +206,7 @@
 
 .dashboard-welcome h1 {
   margin: 9px 0 5px;
-  color: #222b24;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: clamp(29px, 3.2vw, 39px);
   font-weight: 500;
@@ -263,7 +263,7 @@
   padding: 16px 17px 13px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fbfcfb;
+  background: var(--bg-surface);
 }
 
 .dashboard-stat-card>span {
@@ -273,7 +273,7 @@
 }
 
 .dashboard-stat-card strong {
-  color: #202820;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: 27px;
   font-weight: 500;
@@ -491,7 +491,7 @@
   padding: 19px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: #fbfcfb;
+  background: var(--bg-surface);
   scroll-margin-top: 20px;
 }
 
@@ -505,7 +505,7 @@
 
 .dashboard-section-heading h2 {
   margin: 5px 0 0;
-  color: #29322b;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 500;
@@ -533,7 +533,7 @@
 .dashboard-empty-state {
   margin: 0;
   padding: 19px 13px;
-  border: 1px dashed #dfe4de;
+  border: 1px dashed var(--border-subtle);
   border-radius: 4px;
   color: var(--ink-muted);
   font-size: 11px;
@@ -562,7 +562,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px solid #eff1ed;
+  border-top: 1px solid var(--border-table);
 }
 
 .dashboard-enrolled-course:first-child {
@@ -663,7 +663,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 3px;
-  background: #ecefea;
+  background: var(--bg-sunken);
 }
 
 .dashboard-enrolled-progress>div span {
@@ -714,7 +714,7 @@
   align-items: end;
   gap: 8px;
   padding: 12px 2px 0;
-  border-bottom: 1px solid #e8ebe6;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .dashboard-chart-column {
@@ -742,7 +742,7 @@
 .dashboard-chart-track>span {
   width: min(22px, 65%);
   border-radius: 2px 2px 0 0;
-  background: #edf0ec;
+  background: var(--bg-sunken);
 }
 
 .dashboard-chart-track>span.has-activity {
@@ -769,7 +769,7 @@
   grid-template-columns: 1fr auto;
   gap: 3px 8px;
   padding: 7px 0;
-  border-top: 1px solid #eff1ed;
+  border-top: 1px solid var(--border-table);
   font-size: 9px;
 }
 
@@ -906,7 +906,7 @@
   display: grid;
   gap: 5px;
   padding: 10px;
-  border: 1px solid #edf0ea;
+  border: 1px solid var(--border-table);
   border-radius: 5px;
 }
 
@@ -922,7 +922,7 @@
 }
 
 .dashboard-result-row>span {
-  color: #78827a;
+  color: var(--ink-muted);
 }
 
 .dashboard-recommendations {
@@ -1134,7 +1134,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #edf0ec;
+  border: 1px solid var(--bg-sunken);
   border-radius: 4px;
   scroll-margin-top: 22px;
 }
@@ -1238,7 +1238,8 @@
     justify-content: space-between;
     padding: 0 18px;
     border-bottom: 1px solid var(--border-subtle);
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--navbar-glass);
+    backdrop-filter: blur(10px);
   }
 
   .dashboard-mobile-header .dashboard-brand {
@@ -1253,7 +1254,7 @@
     place-items: center;
     border: 1px solid var(--border-subtle);
     border-radius: 4px;
-    background: #fbfcfb;
+    background: var(--bg-surface);
     color: var(--ink-primary);
     font-size: 15px;
     cursor: pointer;

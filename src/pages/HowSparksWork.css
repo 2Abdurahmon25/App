@@ -99,7 +99,7 @@
   display: flex;
   gap: 6px;
   margin-bottom: 12px !important;
-  color: #c93a4b;
+  color: var(--status-error-ink);
   font-size: 26px;
   line-height: 1;
 }

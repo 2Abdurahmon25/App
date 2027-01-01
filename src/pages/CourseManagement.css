@@ -43,7 +43,7 @@
 .course-management-form-heading h2,
 .course-management-list-heading h2 {
   margin: 0;
-  color: #29322b;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: -0.035em;
@@ -151,7 +151,7 @@
   display: grid;
   align-content: start;
   gap: 7px;
-  color: #344039;
+  color: var(--ink-primary);
   font-size: 12px;
   font-weight: 650;
 }
@@ -328,7 +328,7 @@
 
 .course-management-section-heading h3 {
   margin: 0;
-  color: #29322b;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 500;
@@ -367,8 +367,8 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-left: 2px solid #d6e2d9;
-  background: #f8faf8;
+  border-left: 2px solid var(--border-subtle);
+  background: var(--bg-canvas);
 }
 
 .course-management-lesson-heading {
@@ -452,7 +452,7 @@
 
 .course-management-empty h3 {
   margin: 0;
-  color: #29322b;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 500;
@@ -494,7 +494,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 9px 9px 0 0;
-  background: #e8ece8;
+  background: var(--bg-sunken);
 }
 
 .course-management-card-image img {
@@ -509,17 +509,17 @@
   top: 10px;
   left: 10px;
   padding: 5px 8px;
-  border: 1px solid rgba(255, 255, 255, .65);
+  border: 1px solid var(--border-subtle);
   border-radius: 999px;
   background: var(--status-warn-bg);
-  color: #825b17;
+  color: var(--status-warn-ink);
   font-size: 10px;
   font-weight: 700;
 }
 
 .course-management-status.is-published {
-  background: #e8f7ee;
-  color: #17613f;
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
 }
 
 .course-management-card-content {
@@ -542,8 +542,8 @@
   overflow: hidden;
   padding: 4px 8px;
   border-radius: 999px;
-  background: #edf4ef;
-  color: #245c45;
+  background: var(--accent-tint);
+  color: var(--accent-primary);
   font-size: 9px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -551,14 +551,14 @@
 }
 
 .course-management-card-meta span:nth-child(2) {
-  background: #e6f8ef;
-  color: #17613f;
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
 }
 
 .course-management-card h3 {
   overflow: hidden;
   margin: 0;
-  color: #29322b;
+  color: var(--ink-heading);
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 550;
@@ -591,7 +591,7 @@
   place-items: center;
   border: 1px solid var(--border-subtle);
   border-radius: 50%;
-  background: #e8ece8;
+  background: var(--bg-sunken);
   color: var(--accent-primary);
   font-size: 9px;
   font-weight: 700;
@@ -619,7 +619,7 @@
 .course-management-card-course {
   min-width: 0;
   gap: 6px;
-  color: #414b45;
+  color: var(--ink-secondary);
   font-size: 10px;
   font-weight: 550;
 }
