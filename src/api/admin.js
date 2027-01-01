@@ -81,3 +81,19 @@ export async function getAdminAnalytics(request, range = "30d") {
 export async function getAdminEnrollments(request, params = {}) {
   return request(`/admin/enrollments?${buildQuery(params)}`);
 }
+
+export async function getMyNotifications(request, params = {}) {
+  return request(`/notifications?${buildQuery(params)}`);
+}
+
+export async function markNotificationRead(request, notificationId) {
+  return request(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: "PATCH",
+  });
+}
+
+export async function markAllNotificationsRead(request) {
+  return request("/notifications/read-all", {
+    method: "PATCH",
+  });
+}

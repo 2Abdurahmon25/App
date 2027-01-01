@@ -1397,5 +1397,14 @@
   "admin.sortNewest": "Сначала новые",
   "admin.sortProgressDesc": "По убыванию прогресса",
   "admin.sortProgressAsc": "По возрастанию прогресса",
-  "admin.sortLastAccessed": "Недавно открытые"
+  "admin.sortLastAccessed": "Недавно открытые",
+  "admin.notificationsTitle": "Уведомления",
+  "admin.notificationsSubtitle": "Системные оповещения, заявки и обновления модерации.",
+  "admin.allNotifications": "Все",
+  "admin.unreadOnly": "Непрочитанные",
+  "admin.markAllRead": "Отметить все прочитанными",
+  "admin.markRead": "Прочитано",
+  "admin.noNotifications": "Уведомлений нет.",
+  "admin.notificationDefaultTitle": "Уведомление платформы",
+  "admin.openTarget": "Открыть"
 }

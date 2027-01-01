@@ -1397,5 +1397,14 @@
   "admin.sortNewest": "Eng yangilari",
   "admin.sortProgressDesc": "Yuqori natija",
   "admin.sortProgressAsc": "Past natija",
-  "admin.sortLastAccessed": "Yaqinda ochilgan"
+  "admin.sortLastAccessed": "Yaqinda ochilgan",
+  "admin.notificationsTitle": "Bildirishnomalar",
+  "admin.notificationsSubtitle": "Tizim ogohlantirishlari, arizalar va moderatsiya yangilanishlari.",
+  "admin.allNotifications": "Barchasi",
+  "admin.unreadOnly": "O‘qilmagan",
+  "admin.markAllRead": "Barchasini o‘qilgan deb belgilash",
+  "admin.markRead": "O‘qilgan",
+  "admin.noNotifications": "Bildirishnomalar yo‘q.",
+  "admin.notificationDefaultTitle": "Platforma bildirishnomasi",
+  "admin.openTarget": "Ochish"
 }

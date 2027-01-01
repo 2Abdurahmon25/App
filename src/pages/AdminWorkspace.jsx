@@ -15,6 +15,9 @@ import {
   getAdminTeacherApplications,
   getAdminTeachers,
   getAdminUsers,
+  getMyNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
   reviewAdminTeacherApplication,
   updateAdminCourseStatus,
   updateAdminUser,
@@ -22,6 +25,7 @@ import {
 } from "../api/admin.js";
 import AdminAnalyticsPanel from "../components/admin/AdminAnalyticsPanel.jsx";
 import AdminEnrollmentsPanel from "../components/admin/AdminEnrollmentsPanel.jsx";
+import AdminNotificationsPanel from "../components/admin/AdminNotificationsPanel.jsx";
 import { formatCourseDate, getLocalizedCourseText } from "../utils/course.js";
 import "./AdminWorkspace.css";
 
@@ -36,6 +40,7 @@ const tabs = [
   { id: "enrollments", label: "sidebar.adminEnrollments" },
   { id: "audit", label: "admin.auditLog" },
   { id: "activity", label: "admin.activityLog" },
+  { id: "notifications", label: "sidebar.adminNotifications" },
 ];
 
 const emptyPagination = { page: 1, limit: pageSize, total: 0, totalPages: 1 };
@@ -147,6 +152,8 @@ export default function AdminWorkspace() {
   const [analyticsData, setAnalyticsData] = useState(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState("all");
   const [enrollmentSort, setEnrollmentSort] = useState("newest");
+  const [notificationsUnreadOnly, setNotificationsUnreadOnly] = useState(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   // UI state
   const [isLoading, setIsLoading] = useState(true);
@@ -217,15 +224,19 @@ export default function AdminWorkspace() {
         ...params,
         ...(applicationStatus !== "all" ? { status: applicationStatus } : {}),
       });
-    } else if (activeTab === "analytics") {
-      loader = getAdminAnalytics(request, analyticsRange);
     } else if (activeTab === "enrollments") {
-      loader = getAdminEnrollments(request, {
-        ...params,
-        search: debouncedSearch,
-        status: enrollmentStatus,
-        sort: enrollmentSort,
-      });
+      downloadCsv(
+        "academia-enrollments.csv",
+        ["Student", "Email", "Course", "Status", "Progress", "Enrolled"],
+        records.map((e) => [
+          e.student?.name || "",
+          e.student?.email || "",
+          getLocalizedCourseText(e.course, language, "title", e.course?.title || ""),
+          e.status || "active",
+          `${e.progressPercent ?? 0}%`,
+          e.enrolledAt || "",
+        ]),
+      );
     } else if (activeTab === "courses") {
       loader = getAdminCourses(request, { ...params, search: debouncedSearch, status });
     } else if (activeTab === "audit") {
@@ -248,12 +259,16 @@ export default function AdminWorkspace() {
           setListError("");
           return;
         }
+        if (typeof result.unreadCount === "number") {
+          setUnreadNotificationsCount(result.unreadCount);
+        }
         const entries =
           result.users
           || result.teachers
           || result.applications
           || result.courses
           || result.enrollments
+          || result.notifications
           || result.logs
           || result.activities
           || [];
@@ -486,15 +501,19 @@ export default function AdminWorkspace() {
         ["Name", "Email", "Courses", "Verified", "Registered"],
         records.map((u) => [u.name, u.email, u.courseCount ?? 0, u.emailVerified ? "yes" : "no", u.createdAt || ""]),
       );
-    } else if (activeTab === "analytics") {
-      loader = getAdminAnalytics(request, analyticsRange);
     } else if (activeTab === "enrollments") {
-      loader = getAdminEnrollments(request, {
-        ...params,
-        search: debouncedSearch,
-        status: enrollmentStatus,
-        sort: enrollmentSort,
-      });
+      downloadCsv(
+        "academia-enrollments.csv",
+        ["Student", "Email", "Course", "Status", "Progress", "Enrolled"],
+        records.map((e) => [
+          e.student?.name || "",
+          e.student?.email || "",
+          getLocalizedCourseText(e.course, language, "title", e.course?.title || ""),
+          e.status || "active",
+          `${e.progressPercent ?? 0}%`,
+          e.enrolledAt || "",
+        ]),
+      );
     } else if (activeTab === "courses") {
       downloadCsv(
         "academia-courses.csv",
@@ -648,7 +667,32 @@ export default function AdminWorkspace() {
             })}
           </nav>
 
-          {activeTab === "analytics" ? (
+          {activeTab === "notifications" ? (
+            <AdminNotificationsPanel
+              notifications={records}
+              unreadCount={unreadNotificationsCount}
+              unreadOnly={notificationsUnreadOnly}
+              onToggleUnreadOnly={(val) => {
+                setNotificationsUnreadOnly(val);
+                setPagination((p) => ({ ...p, page: 1 }));
+              }}
+              onMarkRead={async (id) => {
+                await markNotificationRead(request, id);
+                setRecords((prev) => prev.map((n) => ((n._id || n.id) === id ? { ...n, read: true } : n)));
+                setUnreadNotificationsCount((c) => Math.max(0, c - 1));
+              }}
+              onMarkAllRead={async () => {
+                await markAllNotificationsRead(request);
+                setRecords((prev) => prev.map((n) => ({ ...n, read: true })));
+                setUnreadNotificationsCount(0);
+              }}
+              isLoading={isListLoading}
+              error={listError}
+              onRetry={() => setRetry((c) => c + 1)}
+              formatDate={(value) => formatCourseDate(value, language)}
+              t={t}
+            />
+          ) : activeTab === "analytics" ? (
             <AdminAnalyticsPanel
               analytics={analyticsData}
               range={analyticsRange}
@@ -858,7 +902,7 @@ export default function AdminWorkspace() {
                   isLoading={isListLoading}
                   error={listError}
                   onRetry={() => setRetry((c) => c + 1)}
-                  formatDate={formatDate}
+                  formatDate={(value) => formatCourseDate(value, language)}
                   getCourseTitle={(course) => getLocalizedCourseText(course, language, "title", course?.title || "—")}
                   t={t}
                 />

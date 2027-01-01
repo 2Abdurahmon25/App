@@ -1397,5 +1397,14 @@
   "admin.sortNewest": "Newest first",
   "admin.sortProgressDesc": "Highest progress",
   "admin.sortProgressAsc": "Lowest progress",
-  "admin.sortLastAccessed": "Recently accessed"
+  "admin.sortLastAccessed": "Recently accessed",
+  "admin.notificationsTitle": "Notifications",
+  "admin.notificationsSubtitle": "System alerts, applications, and moderation updates.",
+  "admin.allNotifications": "All",
+  "admin.unreadOnly": "Unread",
+  "admin.markAllRead": "Mark all as read",
+  "admin.markRead": "Mark as read",
+  "admin.noNotifications": "No notifications to display.",
+  "admin.notificationDefaultTitle": "Platform Notification",
+  "admin.openTarget": "Open"
 }
