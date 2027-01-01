@@ -104,7 +104,7 @@ export async function sendApiRequest(
         lastError = new ApiError(apiUnavailableMessage(), 0, "API_UNAVAILABLE");
       }
 
-      if (isIdempotent && attempt < maxAttempts) {
+      if (attempt < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 300));
         continue;
       }
