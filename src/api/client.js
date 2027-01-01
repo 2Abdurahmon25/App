@@ -43,7 +43,7 @@ async function readJson(response) {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
 
 function combineSignals(userSignal, timeoutSignal) {
   if (!userSignal) return timeoutSignal;
@@ -65,8 +65,7 @@ export async function sendApiRequest(
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
-  const isIdempotent = method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
-  const maxAttempts = isIdempotent ? 2 : 1;
+  const maxAttempts = 2;
   const targetUrl = getApiUrl(path);
 
   let lastError;
@@ -86,8 +85,8 @@ export async function sendApiRequest(
           : {}),
       });
 
-      if (isIdempotent && attempt < maxAttempts && RETRYABLE_STATUSES.has(response.status)) {
-        await new Promise((resolve) => setTimeout(resolve, 300));
+      if (attempt < maxAttempts && RETRYABLE_STATUSES.has(response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
         continue;
       }
 

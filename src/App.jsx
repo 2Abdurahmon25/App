@@ -35,6 +35,7 @@ const VerifyCertificate = lazy(() => import("./pages/VerifyCertificate.jsx"));
 const QuickJumpPalette = lazy(() => import("./components/QuickJumpPalette.jsx"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
+const ErrorPage = lazy(() => import("./pages/ErrorPage.jsx"));
 
 function PageLoading() {
   const preferences = React.useContext(PreferencesContext);
@@ -185,6 +186,9 @@ export default function App() {
                   path="/manage/courses"
                   element={<RequireAuth roles={["teacher", "admin"]}><CourseManagement /></RequireAuth>}
                 />
+                <Route path="/403" element={<ErrorPage status={403} />} />
+                <Route path="/500" element={<ErrorPage status={500} />} />
+                <Route path="/503" element={<ErrorPage status={503} />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <QuickJumpPalette />
