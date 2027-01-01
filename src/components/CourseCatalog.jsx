@@ -130,7 +130,7 @@ export default function CourseCatalog({ showNavbar = false }) {
   const instructorOptions = useMemo(() => {
     const names = new Set();
     for (const course of courses) {
-      const name = course.instructor?.name || course.instructorName;
+      const name = course.teacher?.name || course.instructor?.name || course.instructorName;
       if (name) names.add(name);
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b));
@@ -139,20 +139,13 @@ export default function CourseCatalog({ showNavbar = false }) {
   const filteredCourses = useMemo(() => {
     if (!selectedInstructor) return courses;
     return courses.filter(
-      (course) => (course.instructor?.name || course.instructorName) === selectedInstructor,
+      (course) => (course.teacher?.name || course.instructor?.name || course.instructorName) === selectedInstructor,
     );
   }, [courses, selectedInstructor]);
 
   const hasFilters = Boolean(
     search.trim() || selectedCategory || selectedDifficulty || selectedInstructor,
   );
-
-  const featuredCourses = useMemo(() => {
-    if (hasFilters || courses.length === 0) return [];
-    return [...courses]
-      .sort((a, b) => (b.enrolledCount || 0) - (a.enrolledCount || 0))
-      .slice(0, 3);
-  }, [courses, hasFilters]);
 
   const recommendedCourses = useMemo(() => {
     if (hasFilters || !isStudent || enrolledIds.size === 0) return [];
@@ -172,14 +165,12 @@ export default function CourseCatalog({ showNavbar = false }) {
       .slice(0, 3);
   }, [courses, enrolledIds, hasFilters, isStudent]);
 
-  function selectCategory(value) {
-    setSelectedCategory(value);
+  function clearAllFilters() {
+    setSearch("");
+    setSelectedCategory("");
+    setSelectedDifficulty("");
+    setSelectedInstructor("");
     setPage(1);
-    const results = document.getElementById("course-catalog-results");
-    if (results) {
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      results.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-    }
   }
 
   function retryCourses() {
@@ -212,128 +203,117 @@ export default function CourseCatalog({ showNavbar = false }) {
         )}
       </div>
 
-      {categoryOptions.length > 0 && (
-        <div className="course-category-overview" aria-labelledby="course-category-overview-title">
-          <div className="course-category-overview-heading">
-            <h2 id="course-category-overview-title">{t("catalog.overviewTitle")}</h2>
-            <p>{t("catalog.overviewHint")}</p>
-          </div>
-          <div className="course-category-strip" role="group" aria-label={t("catalog.overviewTitle")}>
-            <button
-              type="button"
-              className={`course-overview-card ${selectedCategory === "" ? "is-active" : ""}`}
-              aria-pressed={selectedCategory === ""}
-              onClick={() => selectCategory("")}
-            >
-              <span>{t("catalog.all")}</span>
-              <span aria-hidden="true">→</span>
-            </button>
-            {categoryOptions.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                className={`course-overview-card ${selectedCategory === value ? "is-active" : ""}`}
-                aria-pressed={selectedCategory === value}
-                onClick={() => selectCategory(value)}
-              >
-                <span>{label}</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="course-catalog-controls">
-        <label className="course-search">
-          <span className="sr-only">{t("catalog.search")}</span>
-          <span className="course-search-icon" aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder={t("catalog.searchPlaceholder")}
-          />
-        </label>
-
-        <label className="course-sort">
-          <span>{t("catalog.sort")}</span>
-          <select value={sortBy} onChange={(event) => {
-            setSortBy(event.target.value);
-            setPage(1);
-          }}>
-            <option value="newest">{t("catalog.newest")}</option>
-            <option value="oldest">{t("catalog.oldest")}</option>
-            <option value="popular">{t("catalog.popular")}</option>
-            <option value="title">{t("catalog.titleSort")}</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="course-filter-row">
-        <div className="course-category-pills" role="group" aria-label={t("catalog.all")}>
-          <button
-            type="button"
-            className={`course-pill ${selectedCategory === "" ? "is-active" : ""}`}
-            onClick={() => {
-              setSelectedCategory("");
-              setPage(1);
-            }}
-            aria-pressed={selectedCategory === ""}
-          >
-            {t("catalog.all")}
-          </button>
-          {categoryOptions.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              className={`course-pill ${selectedCategory === value ? "is-active" : ""}`}
-              onClick={() => {
-                setSelectedCategory(value);
+      <div className="course-catalog-toolbar">
+        <div className="course-catalog-controls">
+          <label className="course-search">
+            <span className="sr-only">{t("catalog.search")}</span>
+            <span className="course-search-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
                 setPage(1);
               }}
-              aria-pressed={selectedCategory === value}
-            >
-              {label}
-            </button>
-          ))}
+              placeholder={t("catalog.searchPlaceholder")}
+            />
+          </label>
+
+          <div className="course-select-group">
+            <label className="course-difficulty-filter">
+              <span className="sr-only">{t("catalog.level")}</span>
+              <select
+                value={selectedDifficulty}
+                onChange={(event) => {
+                  setSelectedDifficulty(event.target.value);
+                  setPage(1);
+                }}
+                disabled={difficultyOptions.length === 0}
+                aria-label={t("catalog.level")}
+              >
+                <option value="">
+                  {difficultyOptions.length ? t("catalog.allLevels") : t("catalog.noLevel")}
+                </option>
+                {difficultyOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+
+            {instructorOptions.length > 1 && (
+              <label className="course-difficulty-filter">
+                <span className="sr-only">{t("courseDetail.instructor")}</span>
+                <select
+                  value={selectedInstructor}
+                  onChange={(event) => setSelectedInstructor(event.target.value)}
+                  aria-label={t("courseDetail.instructor")}
+                >
+                  <option value="">{t("admin.teachers")}</option>
+                  {instructorOptions.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className="course-sort">
+              <span className="sr-only">{t("catalog.sort")}</span>
+              <select
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(event.target.value);
+                  setPage(1);
+                }}
+                aria-label={t("catalog.sort")}
+              >
+                <option value="newest">{t("catalog.newest")}</option>
+                <option value="oldest">{t("catalog.oldest")}</option>
+                <option value="popular">{t("catalog.popular")}</option>
+                <option value="title">{t("catalog.titleSort")}</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        <label className="course-difficulty-filter">
-          <span>{t("catalog.level")}</span>
-          <select
-            value={selectedDifficulty}
-            onChange={(event) => {
-              setSelectedDifficulty(event.target.value);
-              setPage(1);
-            }}
-            disabled={difficultyOptions.length === 0}
-          >
-            <option value="">
-              {difficultyOptions.length ? t("catalog.allLevels") : t("catalog.noLevel")}
-            </option>
-            {difficultyOptions.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-
-        {instructorOptions.length > 0 && (
-          <label className="course-difficulty-filter">
-            <span>O‘qituvchi</span>
-            <select
-              value={selectedInstructor}
-              onChange={(event) => setSelectedInstructor(event.target.value)}
-            >
-              <option value="">Barcha o‘qituvchilar</option>
-              {instructorOptions.map((name) => (
-                <option key={name} value={name}>{name}</option>
+        {categoryOptions.length > 0 && (
+          <div className="course-filter-row">
+            <div className="course-category-pills" role="group" aria-label={t("catalog.all")}>
+              <button
+                type="button"
+                className={`course-pill ${selectedCategory === "" ? "is-active" : ""}`}
+                onClick={() => {
+                  setSelectedCategory("");
+                  setPage(1);
+                }}
+                aria-pressed={selectedCategory === ""}
+              >
+                {t("catalog.all")}
+              </button>
+              {categoryOptions.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`course-pill ${selectedCategory === value ? "is-active" : ""}`}
+                  onClick={() => {
+                    setSelectedCategory(value);
+                    setPage(1);
+                  }}
+                  aria-pressed={selectedCategory === value}
+                >
+                  {label}
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+            {hasFilters && (
+              <button
+                type="button"
+                className="course-clear-filters"
+                onClick={clearAllFilters}
+              >
+                {t("catalog.clearFilters")}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -365,38 +345,9 @@ export default function CourseCatalog({ showNavbar = false }) {
       {!isLoading && !error && pagination?.total === 0 && hasFilters && (
         <div className="course-feedback">
           <p>{t("catalog.noResults")}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setSelectedCategory("");
-              setSelectedDifficulty("");
-              setSelectedInstructor("");
-              setPage(1);
-            }}
-          >
+          <button type="button" onClick={clearAllFilters}>
             {t("catalog.clearFilters")}
           </button>
-        </div>
-      )}
-
-      {!isLoading && !error && featuredCourses.length > 0 && (
-        <div className="course-discovery-band" aria-label="Mashhur kurslar">
-          <div className="course-discovery-band-head">
-            <h2>Mashhur kurslar</h2>
-          </div>
-          <div className="course-grid">
-            {featuredCourses.map((course) => (
-              <CourseCard
-                key={`featured-${course._id || course.id}`}
-                course={course}
-                enrolled={
-                  enrollmentOwner === currentUserId
-                  && enrolledIds.has(String(course._id || course.id))
-                }
-              />
-            ))}
-          </div>
         </div>
       )}
 
