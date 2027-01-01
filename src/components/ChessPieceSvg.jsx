@@ -1,67 +1,192 @@
-export default function ChessPieceSvg({ piece }) {
+import { useId } from "react";
+
+/**
+ * Custom Staunton-inspired scalable vector chess pieces.
+ * Uses crisp vector geometry with subtle studio shading and high contrast
+ * against both light and dark tournament squares.
+ */
+export default function ChessPieceSvg({ piece, className = "" }) {
+  const uid = useId().replace(/:/g, "");
   if (!piece || !piece.type) return null;
+
   const isWhite = piece.color === "w";
-  const fill = isWhite ? "#ffffff" : "#1f2937";
-  const stroke = isWhite ? "#1f2937" : "#111827";
-  const detailStroke = isWhite ? "#1f2937" : "#f9fafb";
+  const gradId = `cp-${uid}-${isWhite ? "w" : "b"}`;
+  const stroke = isWhite ? "#1c231e" : "#0b0f0c";
+  const detailStroke = isWhite ? "#2d3830" : "#cdd6cf";
+  const accentFill = isWhite ? "#dcd7c9" : "#3a453d";
 
   return (
     <svg
       viewBox="0 0 45 45"
-      width="36"
-      height="36"
-      className={`chess-piece-svg is-${isWhite ? "white" : "black"}`}
+      className={`chess-piece-svg is-${isWhite ? "white" : "black"}${className ? ` ${className}` : ""}`}
       aria-hidden="true"
+      focusable="false"
     >
+      <defs>
+        {isWhite ? (
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fffdf7" />
+            <stop offset="55%" stopColor="#f2ede0" />
+            <stop offset="100%" stopColor="#d8d1be" />
+          </linearGradient>
+        ) : (
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#465249" />
+            <stop offset="48%" stopColor="#262e29" />
+            <stop offset="100%" stopColor="#121714" />
+          </linearGradient>
+        )}
+      </defs>
+
       {piece.type === "p" && (
-        <path
-          d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"
-          fill={fill}
-          stroke={stroke}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d="M22.5 8.5c-2.6 0-4.7 2.1-4.7 4.7 0 1.4.6 2.7 1.6 3.5-2.6 1.1-4.3 3.4-4.3 6 0 2.1 1.1 4 2.8 5.2-3.3 1.4-6.4 4.8-7.4 10.6h24c-1-5.8-4.1-9.2-7.4-10.6 1.7-1.2 2.8-3.1 2.8-5.2 0-2.6-1.7-4.9-4.3-6 1-.8 1.6-2.1 1.6-3.5 0-2.6-2.1-4.7-4.7-4.7z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <rect x="9.5" y="36.5" width="26" height="3.2" rx="1.5" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <path d="M16.5 23.2c1.9.8 4.1 1.1 6 1.1s4.1-.3 6-1.1" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.65" />
+          <path d="M14.2 33.4c2.4-.9 5.3-1.3 8.3-1.3s5.9.4 8.3 1.3" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.55" />
+        </g>
       )}
+
       {piece.type === "r" && (
-        <g fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" />
-          <path d="M34 14l-3 3H14l-3-3" />
-          <path d="M31 17v12.5H14V17" />
-          <path d="M31 29.5l1.5 2.5h-20l1.5-2.5" />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d="M11 8.5h4.2v3.6h4.9V8.5h4.8v3.6h4.9V8.5H34v6.8l-3.2 2.9H14.2L11 15.3V8.5z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M14.2 18.2h16.6v11.6l2.4 3.2H11.8l2.4-3.2V18.2z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M9.5 33h26v3.3H9.5zM8 36.3h29v3.4H8z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path d="M12.2 15.1h20.6M14.2 29.8h16.6" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.6" />
+          <rect x="19.5" y="21.5" width="6" height="4.5" rx="1" fill={accentFill} stroke={detailStroke} strokeWidth="1" opacity="0.55" />
         </g>
       )}
+
       {piece.type === "n" && (
-        <g fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" />
-          <path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" />
-          <circle cx="15" cy="15.5" r="1" fill={detailStroke} stroke="none" />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d="M20.5 9.2c-1.8-.4-2.8-1.9-2.8-1.9l-.6 2.8c-2.6 1-4.8 3.2-6 5.9l-2.6 5.3c-.7 1.4-.1 3.1 1.2 3.8 1 .5 2.2.4 3.1-.3l3.2-2.4c.5 1.3-.2 2.9-1.4 3.8l-2.7 2.2c-1.8 1.5-2.9 3.6-2.9 5.9h24.5c.3-4.6-.2-9.5-1.6-13.5-1.5-4.3-4.4-8.3-9.2-10.3-.7-.3-1.4-.9-2.2-1.3z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <rect x="8.5" y="34.3" width="28" height="2.9" rx="1.2" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <rect x="7.5" y="37.2" width="30" height="2.8" rx="1.3" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <path
+            d="M22.5 10.6c4.2 1.8 7.5 6.3 8.8 12.1.7 3.2.8 6.4.6 9.3"
+            fill="none"
+            stroke={detailStroke}
+            strokeWidth="1.4"
+            opacity="0.55"
+          />
+          <path d="M13.5 22.8c1.1-.6 2.3-.9 3.5-.8" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.6" />
+          <circle cx="15.8" cy="15.2" r="1.35" fill={detailStroke} stroke="none" />
+          <circle cx="10.4" cy="22.1" r="0.85" fill={detailStroke} stroke="none" opacity="0.7" />
         </g>
       )}
+
       {piece.type === "b" && (
-        <g fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z" />
-          <path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z" />
-          <circle cx="22.5" cy="8" r="2.5" />
-          <path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke={detailStroke} strokeWidth="1.4" />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <circle cx="22.5" cy="7.6" r="2.4" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <path
+            d="M22.5 10.2c-5.4 3.4-8.6 8.6-8.6 13.7 0 3.7 1.8 6.4 4.3 7.6H26.8c2.5-1.2 4.3-3.9 4.3-7.6 0-5.1-3.2-10.3-8.6-13.7z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path d="M15.8 31.5h13.4l2.2 3.1H13.6l2.2-3.1z" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.6" />
+          <path
+            d="M8.5 38.4c2.4-1.5 5.4-2.1 8.5-1.5 2 .4 3.8 1.2 5.5 2.1 1.7-.9 3.5-1.7 5.5-2.1 3.1-.6 6.1 0 8.5 1.5l1.3-2.1c-2.8-1.6-6.2-2.2-9.6-1.5-2.1.4-4 1.1-5.7 2.1-1.7-1-3.6-1.7-5.7-2.1-3.4-.7-6.8-.1-9.6 1.5l1.3 2.1z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.5"
+          />
+          <path d="M22.5 16.5v6.2M19.4 19.6h6.2" fill="none" stroke={detailStroke} strokeWidth="1.6" />
+          <path d="M17.2 27.6c1.6.7 3.4 1 5.3 1s3.7-.3 5.3-1" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.6" />
         </g>
       )}
+
       {piece.type === "q" && (
-        <g fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="6" cy="12" r="2.5" />
-          <circle cx="14" cy="9" r="2.5" />
-          <circle cx="22.5" cy="8" r="2.5" />
-          <circle cx="31" cy="9" r="2.5" />
-          <circle cx="39" cy="12" r="2.5" />
-          <path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z" />
-          <path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path
+            d="M9.5 26.8L6.2 14.2l7.6 7.4 3.6-10.2 5.1 9.4 5.1-9.4 3.6 10.2 7.6-7.4-3.3 12.6z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <circle cx="5.8" cy="12.2" r="2.2" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <circle cx="17.2" cy="9.4" r="2.2" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <circle cx="22.5" cy="7.6" r="2.4" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <circle cx="27.8" cy="9.4" r="2.2" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <circle cx="39.2" cy="12.2" r="2.2" fill={`url(#${gradId})`} stroke={stroke} strokeWidth="1.5" />
+          <path
+            d="M9.5 26.8c4.2-1.4 8.6-2 13-2s8.8.6 13 2l-1.5 5.4c-3.8-1.2-7.6-1.7-11.5-1.7s-7.7.5-11.5 1.7l-1.5-5.4z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M11 32.2h23l1.8 4.4H9.2l1.8-4.4zM8.5 36.6h28v3.1h-28z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path d="M12.2 29.2c3.3-.9 6.8-1.3 10.3-1.3s7 .4 10.3 1.3" fill="none" stroke={detailStroke} strokeWidth="1.2" opacity="0.6" />
+          <circle cx="22.5" cy="24.2" r="1.4" fill={detailStroke} stroke="none" opacity="0.65" />
         </g>
       )}
+
       {piece.type === "k" && (
-        <g fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M22.5 11.63V6M20 8h5" />
-          <path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" />
-          <path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" />
-          <path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke={detailStroke} strokeWidth="1.3" />
+        <g strokeLinejoin="round" strokeLinecap="round">
+          <path d="M22.5 12.2V5.4M19.2 8.2h6.6" fill="none" stroke={stroke} strokeWidth="2.4" />
+          <path d="M22.5 12.2V5.4M19.2 8.2h6.6" fill="none" stroke={isWhite ? "#f4efe2" : "#3a453d"} strokeWidth="1.1" />
+          <path
+            d="M22.5 12.6c-2.3 0-4.1 1.6-4.1 3.7 0 1.9 1.2 4.3 2.5 6.4 1.3 2.1 1.6 4.4 1.6 6.2 0-1.8.3-4.1 1.6-6.2 1.3-2.1 2.5-4.5 2.5-6.4 0-2.1-1.8-3.7-4.1-3.7z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.5"
+          />
+          <path
+            d="M11.6 32.8c-2.2-1.8-4.5-4.7-4.5-8.4 0-4.5 3.6-7.6 8.2-7.6 3.5 0 6.1 1.9 7.2 4.9 1.1-3 3.7-4.9 7.2-4.9 4.6 0 8.2 3.1 8.2 7.6 0 3.7-2.3 6.6-4.5 8.4z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M11 32.4h23v4.2H11zM9.2 36.6h26.6v3.1H9.2z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth="1.6"
+          />
+          <path
+            d="M11.6 30.2c3.5-1.3 7.2-1.9 10.9-1.9s7.4.6 10.9 1.9M11.6 34.4h21.8"
+            fill="none"
+            stroke={detailStroke}
+            strokeWidth="1.2"
+            opacity="0.6"
+          />
+          <path
+            d="M22.5 21.7v7.5"
+            fill="none"
+            stroke={detailStroke}
+            strokeWidth="1.2"
+            opacity="0.55"
+          />
         </g>
       )}
     </svg>
