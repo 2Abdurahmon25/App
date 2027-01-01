@@ -1342,5 +1342,18 @@
   "admin.actions": "Amallar",
   "admin.actionUserUpdated": "Foydalanuvchi tahrirlandi",
   "admin.actionUserDeleted": "Foydalanuvchi o‘chirildi",
-  "admin.actionCourseDeleted": "Kurs o‘chirildi"
+  "admin.actionCourseDeleted": "Kurs o‘chirildi",
+  "sidebar.groupWorkspace": "ISH MAYDONI",
+  "sidebar.groupPlatform": "PLATFORMA BOSHQARUVI",
+  "sidebar.groupMonitoring": "MONITORING",
+  "sidebar.groupSystem": "TIZIM",
+  "sidebar.adminAnalytics": "Tahlil",
+  "sidebar.adminUsers": "Foydalanuvchilar",
+  "sidebar.adminTeachers": "O‘qituvchilar",
+  "sidebar.adminApplications": "O‘qituvchi arizalari",
+  "sidebar.adminCourses": "Kurslar",
+  "sidebar.adminEnrollments": "Yozilishlar",
+  "sidebar.adminActivity": "Faoliyat jurnali",
+  "sidebar.adminAudit": "Audit jurnali",
+  "sidebar.adminNotifications": "Bildirishnomalar"
 }

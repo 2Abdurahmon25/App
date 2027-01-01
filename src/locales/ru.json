@@ -1342,5 +1342,18 @@
   "admin.actions": "Действия",
   "admin.actionUserUpdated": "Пользователь обновлён",
   "admin.actionUserDeleted": "Пользователь удалён",
-  "admin.actionCourseDeleted": "Курс удалён"
+  "admin.actionCourseDeleted": "Курс удалён",
+  "sidebar.groupWorkspace": "РАБОЧАЯ ОБЛАСТЬ",
+  "sidebar.groupPlatform": "УПРАВЛЕНИЕ ПЛАТФОРМОЙ",
+  "sidebar.groupMonitoring": "МОНИТОРИНГ",
+  "sidebar.groupSystem": "СИСТЕМА",
+  "sidebar.adminAnalytics": "Аналитика",
+  "sidebar.adminUsers": "Пользователи",
+  "sidebar.adminTeachers": "Преподаватели",
+  "sidebar.adminApplications": "Заявки преподавателей",
+  "sidebar.adminCourses": "Курсы",
+  "sidebar.adminEnrollments": "Записи на курсы",
+  "sidebar.adminActivity": "Журнал активности",
+  "sidebar.adminAudit": "Журнал аудита",
+  "sidebar.adminNotifications": "Уведомления"
 }

@@ -1342,5 +1342,18 @@
   "admin.actions": "Actions",
   "admin.actionUserUpdated": "User updated",
   "admin.actionUserDeleted": "User deleted",
-  "admin.actionCourseDeleted": "Course deleted"
+  "admin.actionCourseDeleted": "Course deleted",
+  "sidebar.groupWorkspace": "WORKSPACE",
+  "sidebar.groupPlatform": "PLATFORM MANAGEMENT",
+  "sidebar.groupMonitoring": "MONITORING",
+  "sidebar.groupSystem": "SYSTEM",
+  "sidebar.adminAnalytics": "Analytics",
+  "sidebar.adminUsers": "Users",
+  "sidebar.adminTeachers": "Teachers",
+  "sidebar.adminApplications": "Teacher Applications",
+  "sidebar.adminCourses": "Courses",
+  "sidebar.adminEnrollments": "Enrollments",
+  "sidebar.adminActivity": "Activity Log",
+  "sidebar.adminAudit": "Audit Log",
+  "sidebar.adminNotifications": "Notifications"
 }

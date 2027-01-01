@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
@@ -122,7 +122,8 @@ function KpiIcon({ name }) {
 export default function AdminWorkspace() {
   const { request, user: currentUser } = useAuth();
   const { language, t } = usePreferences();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "overview";
   const [stats, setStats] = useState(null);
   const [recentAuditLogs, setRecentAuditLogs] = useState([]);
   const [records, setRecords] = useState([]);
@@ -261,7 +262,11 @@ export default function AdminWorkspace() {
 
   function chooseTab(tab, options = {}) {
     setIsListLoading(tab !== "overview");
-    setActiveTab(tab);
+    if (tab === "overview") {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab }, { replace: true });
+    }
     setPagination(emptyPagination);
     setSearchInput("");
     setDebouncedSearch("");
@@ -504,7 +509,13 @@ export default function AdminWorkspace() {
 
   return (
     <div className="admin-workspace-page">
-      <DashboardSidebar activeItem="admin-overview" />
+      <DashboardSidebar
+        activeItem="admin-overview"
+        adminBadges={{
+          pendingApplications: stats?.pendingApplications ?? 0,
+          unreadNotifications: stats?.unreadNotifications ?? 0,
+        }}
+      />
       <main className="admin-workspace-main">
         <div className="admin-workspace-content">
           <header className="admin-workspace-heading">

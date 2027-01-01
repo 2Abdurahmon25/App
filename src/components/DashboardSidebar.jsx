@@ -15,10 +15,42 @@ const teacherNavigation = [
   { label: "sidebar.learningTools", to: "/teacher/learning-tools", active: "learning-tools", icon: "✎" },
   { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
 ];
-const adminNavigation = [
-  { label: "sidebar.overview", to: "/admin/dashboard", active: "admin-overview", icon: "◫" },
-  { label: "sidebar.manageCourses", to: "/manage/courses", active: "manage", icon: "▤" },
-  { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
+const adminGroups = [
+  {
+    id: "workspace",
+    label: "sidebar.groupWorkspace",
+    items: [
+      { label: "sidebar.overview", to: "/admin/dashboard", tab: "overview", icon: "◫" },
+      { label: "sidebar.adminAnalytics", to: "/admin/dashboard?tab=analytics", tab: "analytics", icon: "▥" },
+    ],
+  },
+  {
+    id: "platform",
+    label: "sidebar.groupPlatform",
+    items: [
+      { label: "sidebar.adminUsers", to: "/admin/dashboard?tab=users", tab: "users", icon: "☺" },
+      { label: "sidebar.adminTeachers", to: "/admin/dashboard?tab=teachers", tab: "teachers", icon: "♙" },
+      { label: "sidebar.adminApplications", to: "/admin/dashboard?tab=applications", tab: "applications", icon: "✉", badgeKey: "pendingApplications" },
+      { label: "sidebar.adminCourses", to: "/admin/dashboard?tab=courses", tab: "courses", icon: "▤" },
+      { label: "sidebar.adminEnrollments", to: "/admin/dashboard?tab=enrollments", tab: "enrollments", icon: "✓" },
+    ],
+  },
+  {
+    id: "monitoring",
+    label: "sidebar.groupMonitoring",
+    items: [
+      { label: "sidebar.adminActivity", to: "/admin/dashboard?tab=activity", tab: "activity", icon: "◔" },
+      { label: "sidebar.adminAudit", to: "/admin/dashboard?tab=audit", tab: "audit", icon: "◈" },
+      { label: "sidebar.adminNotifications", to: "/admin/dashboard?tab=notifications", tab: "notifications", icon: "◆", badgeKey: "unreadNotifications" },
+    ],
+  },
+  {
+    id: "system",
+    label: "sidebar.groupSystem",
+    items: [
+      { label: "sidebar.settings", to: "/settings", active: "settings", icon: "⚙" },
+    ],
+  },
 ];
 
 const navigation = [
@@ -35,12 +67,13 @@ const navigation = [
   { label: "sidebar.help", section: "help", icon: "?" },
 ];
 
-export default function DashboardSidebar({ activeItem = "" }) {
+export default function DashboardSidebar({ activeItem = "", adminBadges = {} }) {
   const { user, logout, updateProfile } = useAuth();
   const { theme, setTheme, language, setLanguage, t } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const displayName = user?.name || t("dashboard.accountOwner");
@@ -52,12 +85,14 @@ export default function DashboardSidebar({ activeItem = "" }) {
     avatarIcon: profile.avatarIcon,
   };
   const activeSection = location.hash.slice(1) || "overview";
+  const activeAdminTab = new URLSearchParams(location.search).get("tab") || "overview";
   const isManager = user?.role === "teacher" || user?.role === "admin";
-  const visibleNavigation = user?.role === "admin"
-    ? adminNavigation
-    : user?.role === "teacher"
-      ? teacherNavigation
-      : navigation;
+  const isAdmin = user?.role === "admin";
+  const visibleNavigation = user?.role === "teacher" ? teacherNavigation : navigation;
+
+  function toggleGroup(groupId) {
+    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  }
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -99,39 +134,86 @@ export default function DashboardSidebar({ activeItem = "" }) {
           Academia<span>.</span>
         </Link>
 
-        <p className="dashboard-nav-label">{t("sidebar.learningSpace")}</p>
-        <nav
-          className="dashboard-nav"
-          aria-label={t(isManager ? "sidebar.managementNavigation" : "sidebar.studentNavigation")}
-        >
-          {visibleNavigation.map((item) => item.to ? (
-            <Link
-              key={item.label}
-              className={`dashboard-nav-link ${
-                activeItem === item.active || location.pathname === item.to ? "is-active" : ""
-              }`}
-              to={item.to}
-              onClick={closeMenu}
+        {isAdmin ? (
+          <nav className="dashboard-nav dashboard-nav-grouped" aria-label={t("sidebar.managementNavigation")}>
+            {adminGroups.map((group) => {
+              const isCollapsed = Boolean(collapsedGroups[group.id]);
+              return (
+                <div key={group.id} className="dashboard-nav-group">
+                  <button
+                    type="button"
+                    className="dashboard-nav-group-toggle"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    <span>{t(group.label)}</span>
+                    <span className="dashboard-nav-chevron" aria-hidden="true">{isCollapsed ? "+" : "−"}</span>
+                  </button>
+                  {!isCollapsed && (
+                    <div className="dashboard-nav-group-items">
+                      {group.items.map((item) => {
+                        const isItemActive = item.tab
+                          ? location.pathname.startsWith("/admin/dashboard") && activeAdminTab === item.tab
+                          : activeItem === item.active || location.pathname === item.to;
+                        const badgeCount = item.badgeKey ? (adminBadges[item.badgeKey] || 0) : 0;
+                        return (
+                          <Link
+                            key={item.label}
+                            className={`dashboard-nav-link ${isItemActive ? "is-active" : ""}`}
+                            to={item.to}
+                            onClick={closeMenu}
+                          >
+                            <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
+                            <span className="dashboard-nav-text">{t(item.label)}</span>
+                            {badgeCount > 0 && (
+                              <span className="dashboard-nav-badge">{badgeCount}</span>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+        ) : (
+          <>
+            <p className="dashboard-nav-label">{t("sidebar.learningSpace")}</p>
+            <nav
+              className="dashboard-nav"
+              aria-label={t(isManager ? "sidebar.managementNavigation" : "sidebar.studentNavigation")}
             >
-              <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{t(item.label)}</span>
-            </Link>
-          ) : (
-            <Link
-              key={item.label}
-              className={`dashboard-nav-link ${
-                location.pathname.endsWith("/dashboard") && activeSection === item.section
-                  ? "is-active"
-                  : ""
-              }`}
-              to={`/student/dashboard#${item.section}`}
-              onClick={closeMenu}
-            >
-              <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
-              <span>{t(item.label)}</span>
-            </Link>
-          ))}
-        </nav>
+              {visibleNavigation.map((item) => item.to ? (
+                <Link
+                  key={item.label}
+                  className={`dashboard-nav-link ${
+                    activeItem === item.active || location.pathname === item.to ? "is-active" : ""
+                  }`}
+                  to={item.to}
+                  onClick={closeMenu}
+                >
+                  <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span>{t(item.label)}</span>
+                </Link>
+              ) : (
+                <Link
+                  key={item.label}
+                  className={`dashboard-nav-link ${
+                    location.pathname.endsWith("/dashboard") && activeSection === item.section
+                      ? "is-active"
+                      : ""
+                  }`}
+                  to={`/student/dashboard#${item.section}`}
+                  onClick={closeMenu}
+                >
+                  <span className="dashboard-nav-icon" aria-hidden="true">{item.icon}</span>
+                  <span>{t(item.label)}</span>
+                </Link>
+              ))}
+            </nav>
+          </>
+        )}
 
         <div className="dashboard-sidebar-footer">
           <div className="dashboard-profile" title={profile.bio || undefined}>
