@@ -19,6 +19,12 @@ import {
 } from "../utils/course.js";
 import "./CourseManagement.css";
 
+const emptyTranslations = {
+  uz: { title: "", description: "" },
+  ru: { title: "", description: "" },
+  en: { title: "", description: "" },
+};
+
 const emptyForm = {
   title: "",
   description: "",
@@ -27,6 +33,7 @@ const emptyForm = {
   status: "draft",
   curriculum: [],
   instructorId: "",
+  translations: emptyTranslations,
 };
 
 const courseThemes = [
@@ -71,6 +78,20 @@ function getFormValues(course) {
         }))
       : [],
     instructorId: teacherId || "",
+    translations: {
+      uz: {
+        title: course.translations?.uz?.title || "",
+        description: course.translations?.uz?.description || "",
+      },
+      ru: {
+        title: course.translations?.ru?.title || "",
+        description: course.translations?.ru?.description || "",
+      },
+      en: {
+        title: course.translations?.en?.title || "",
+        description: course.translations?.en?.description || "",
+      },
+    },
   };
 }
 
@@ -537,12 +558,25 @@ export default function CourseManagement() {
     event.preventDefault();
     if (isSaving) return;
 
+    const cleanTranslations = {};
+    for (const code of ["uz", "ru", "en"]) {
+      const trTitle = form.translations?.[code]?.title?.trim() || "";
+      const trDesc = form.translations?.[code]?.description?.trim() || "";
+      if (trTitle || trDesc) {
+        cleanTranslations[code] = {
+          ...(trTitle ? { title: trTitle } : {}),
+          ...(trDesc ? { description: trDesc } : {}),
+        };
+      }
+    }
+
     const courseData = {
       title: form.title.trim(),
       description: form.description.trim(),
       category: form.category.trim(),
       difficulty: form.difficulty,
       status: form.status,
+      translations: cleanTranslations,
       curriculum: form.curriculum
         .filter((module) => module.title.trim())
         .map((module) => ({
@@ -789,6 +823,53 @@ export default function CourseManagement() {
                   onChange={(event) => updateForm("description", event.target.value)}
                 />
               </label>
+
+              <fieldset className="course-management-field course-management-wide course-translations-fieldset">
+                <legend>{t("courseManagement.translationsTitle")}</legend>
+                <p className="course-translations-hint">{t("courseManagement.translationsHint")}</p>
+                <div className="course-translations-grid">
+                  {[["uz", "O‘zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([code, label]) => (
+                    <div key={code} className="course-translation-col">
+                      <strong>{label} ({code.toUpperCase()})</strong>
+                      <label>
+                        <span>{t("courseManagement.translationTitleLabel")}</span>
+                        <input
+                          maxLength={120}
+                          value={form.translations?.[code]?.title || ""}
+                          onChange={(event) => {
+                            const val = event.target.value;
+                            setForm((current) => ({
+                              ...current,
+                              translations: {
+                                ...current.translations,
+                                [code]: { ...current.translations?.[code], title: val },
+                              },
+                            }));
+                          }}
+                        />
+                      </label>
+                      <label>
+                        <span>{t("courseManagement.translationDescriptionLabel")}</span>
+                        <textarea
+                          rows={2}
+                          maxLength={5000}
+                          value={form.translations?.[code]?.description || ""}
+                          onChange={(event) => {
+                            const val = event.target.value;
+                            setForm((current) => ({
+                              ...current,
+                              translations: {
+                                ...current.translations,
+                                [code]: { ...current.translations?.[code], description: val },
+                              },
+                            }));
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
 
               <div className="course-management-field course-management-wide">
                 <span>{t("courseManagement.coverImage")}</span>

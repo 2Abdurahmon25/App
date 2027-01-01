@@ -891,3 +891,70 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.course-translations-fieldset {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.course-translations-fieldset legend {
+  padding: 0 8px;
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.course-translations-hint {
+  margin: 0 0 14px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.course-translations-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.course-translation-col {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+
+.course-translation-col > strong {
+  color: var(--accent-primary);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+.course-translation-col label {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.course-translation-col input,
+.course-translation-col textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+@media (max-width: 900px) {
+  .course-translations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

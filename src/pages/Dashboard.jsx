@@ -12,6 +12,7 @@ import {
   getCourseCoverImage,
   formatCourseDate,
   getLocalizedCourseCategory,
+  getLocalizedCourseText,
 } from "../utils/course.js";
 import "./Dashboard.css";
 
@@ -393,13 +394,13 @@ export default function Dashboard() {
                         <Link
                           className="dashboard-enrolled-image"
                           to={`/courses/${encodeURIComponent(courseId)}`}
-                          aria-label={`${course.title} — ${t("dashboard.open")}`}
+                          aria-label={`${getLocalizedCourseText(course, "title", language)} — ${t("dashboard.open")}`}
                         >
                           <img src={getCourseCoverImage(course)} alt="" loading="lazy" />
                         </Link>
                         <div className="dashboard-enrolled-copy">
                           <span>{getLocalizedCourseCategory(course, t)}</span>
-                          <h3>{course.title}</h3>
+                          <h3>{getLocalizedCourseText(course, "title", language)}</h3>
                           <p>{enrolledAt
                             ? `${t("dashboard.enrolledOn")} ${enrolledAt}`
                             : t("dashboard.activeEnrollment")}</p>
@@ -412,7 +413,7 @@ export default function Dashboard() {
                           </span>
                           <div
                             role="progressbar"
-                            aria-label={`${course.title} ${t("dashboard.progress")}`}
+                            aria-label={`${getLocalizedCourseText(course, "title", language)} ${t("dashboard.progress")}`}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={enrollment.progressPercent}

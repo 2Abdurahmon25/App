@@ -40,6 +40,7 @@ export async function getCoursesCatalog(params = {}, signal) {
   return {
     courses: data.courses,
     categories: Array.isArray(data.categories) ? data.categories : [],
+    categoryCounts: data.categoryCounts && typeof data.categoryCounts === "object" ? data.categoryCounts : {},
     difficulties: Array.isArray(data.difficulties) ? data.difficulties : [],
     pagination: data.pagination,
   };
@@ -83,7 +84,7 @@ function createCourseFormData(courseData) {
     if (value === undefined || value === null || field === "coverFile") continue;
     formData.set(
       field,
-      Array.isArray(value) ? JSON.stringify(value) : String(value),
+      typeof value === "object" ? JSON.stringify(value) : String(value),
     );
   }
   if (courseData.coverFile) {

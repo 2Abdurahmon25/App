@@ -24,6 +24,7 @@ import {
   getCourseDuration,
   getCourseLessonCount,
   getLocalizedCourseCategory,
+  getLocalizedCourseText,
 } from "../utils/course.js";
 import "./CourseDetail.css";
 
@@ -518,7 +519,7 @@ export default function CourseDetail() {
                     <span aria-hidden="true">◆</span> {t("courseDetail.sparksPerTest")}
                   </span>
                 </div>
-                <h1>{course.title}</h1>
+                <h1>{getLocalizedCourseText(course, "title", language)}</h1>
                 {courseFacts.length > 0 && (
                   <div className="course-detail-facts">
                     {courseFacts.map((fact) => <span key={fact}>{fact}</span>)}
@@ -537,7 +538,7 @@ export default function CourseDetail() {
                 <section className="course-detail-section">
                   <span className="course-detail-eyebrow">{t("courseDetail.about")}</span>
                   <h2>{t("courseDetail.learningStarts")}</h2>
-                  <p className="course-detail-description">{course.description}</p>
+                  <p className="course-detail-description">{getLocalizedCourseText(course, "description", language)}</p>
                 </section>
 
                 <section className="course-detail-section">
@@ -651,7 +652,7 @@ export default function CourseDetail() {
                     <ol className="course-detail-list">
                       {modules.map((module, index) => (
                         <li key={`${module.title}-${index}`}>
-                          <strong>{module.title}</strong>
+                          <strong>{getLocalizedCourseText(module, "title", language)}</strong>
                           {module.description && <p>{module.description}</p>}
                           {module.lessons.length > 0 && (
                             <ol>
@@ -681,7 +682,9 @@ export default function CourseDetail() {
                                     {lesson?.isFreePreview === true && lesson?.status === "published" && (
                                       <span className="course-preview-badge">{t("courseDetail.freePreview")}</span>
                                     )}
-                                    {lesson?.description && <p>{lesson.description}</p>}
+                                    {getLocalizedCourseText(lesson, "description", language) && (
+                                      <p>{getLocalizedCourseText(lesson, "description", language)}</p>
+                                    )}
                                     {lesson?.durationMinutes && (
                                       <small>{lesson.durationMinutes} {t("course.duration.minutes")}</small>
                                     )}

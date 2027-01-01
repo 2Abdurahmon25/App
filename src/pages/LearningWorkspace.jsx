@@ -7,6 +7,7 @@ import CodeSandbox from "../components/CodeSandbox.jsx";
 import FlashcardDeck from "../components/FlashcardDeck.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
+import { getLocalizedCourseText } from "../utils/course.js";
 import { getCourse } from "../api/courses.js";
 import {
   createDiscussion,
@@ -1154,10 +1155,10 @@ export default function LearningWorkspace() {
         <div className={`learning-layout${isEnrolledStudent ? " has-tools" : ""}${canDiscuss ? " has-discussion" : ""}`}>
           <aside className="lesson-sidebar">
             <Link to={`/courses/${courseId}`}>{t("learning.courseBack")}</Link>
-            <h2>{course.title}</h2>
+            <h2>{getLocalizedCourseText(course, "title", language)}</h2>
             {(course.curriculum || []).map((module, moduleIndex) => (
               <section key={module._id || moduleIndex}>
-                <h3>{module.title}</h3>
+                <h3>{getLocalizedCourseText(module, "title", language)}</h3>
                 {(module.lessons || [])
                   .filter((item) => item.status !== "draft")
                   .map((item) => {
@@ -1168,7 +1169,7 @@ export default function LearningWorkspace() {
                         className={String(item._id) === String(lessonId) ? "active" : ""}
                         to={`/courses/${courseId}/lessons/${item._id}`}
                       >
-                        <span>{item.title}</span>
+                        <span>{getLocalizedCourseText(item, "title", language)}</span>
                         {completed && <span aria-label={t("learning.completed")} className="lesson-complete-check">✓</span>}
                       </Link>
                     );
@@ -1192,8 +1193,10 @@ export default function LearningWorkspace() {
             ) : (
               <>
                 <p className="learning-eyebrow">{t("learning.lesson")}</p>
-                <h1>{lesson.title}</h1>
-                {lesson.description && <p className="lesson-description">{lesson.description}</p>}
+                <h1>{getLocalizedCourseText(lesson, "title", language)}</h1>
+                {getLocalizedCourseText(lesson, "description", language) && (
+                  <p className="lesson-description">{getLocalizedCourseText(lesson, "description", language)}</p>
+                )}
                 <LessonVideo videoUrl={lesson.videoUrl} t={t} />
                 {String(lesson._id || "").startsWith("64c2c100") && (
                   <ChessLessonBoard key={lesson._id} lessonId={lesson._id} />
@@ -1214,9 +1217,9 @@ export default function LearningWorkspace() {
                     <ul>{lesson.learningObjectives.map((item, index) => <li key={index}>{item}</li>)}</ul>
                   </section>
                 )}
-                {lesson.content && (
+                {getLocalizedCourseText(lesson, "content", language) && (
                   <section className="lesson-rich-content">
-                    <SafeMarkdown>{lesson.content}</SafeMarkdown>
+                    <SafeMarkdown>{getLocalizedCourseText(lesson, "content", language)}</SafeMarkdown>
                   </section>
                 )}
                 {lesson.practiceInstructions && (
@@ -1288,10 +1291,10 @@ export default function LearningWorkspace() {
 
                 <div className="lesson-navigation">
                   {previousLesson
-                    ? <Link to={`/courses/${courseId}/lessons/${previousLesson._id}`}>← {previousLesson.title}</Link>
+                    ? <Link to={`/courses/${courseId}/lessons/${previousLesson._id}`}>← {getLocalizedCourseText(previousLesson, "title", language)}</Link>
                     : <span />}
                   {nextLesson
-                    ? <Link to={`/courses/${courseId}/lessons/${nextLesson._id}`}>{nextLesson.title} →</Link>
+                    ? <Link to={`/courses/${courseId}/lessons/${nextLesson._id}`}>{getLocalizedCourseText(nextLesson, "title", language)} →</Link>
                     : <span />}
                 </div>
                 {!hasFullAccess && (
