@@ -13,6 +13,8 @@ import {
   rejectUnsafeMongoKeys,
   writeLimiter,
 } from "./middleware/security.js";
+import activityLogger from "./middleware/activityLogger.js";
+import activityRoutes from "./routes/activityRoutes.js";
 import { courseCoverDirectory } from "./services/courseCoverStorage.js";
 import authRoutes from "./routes/authRoutes.js";
 import courseRoutes from "./routes/courseRoutes.js";
@@ -72,7 +74,7 @@ app.use(
 
 app.use(express.json({ limit: "512kb" }));
 app.use(cookieParser());
-app.use("/api", apiLimiter, rejectUnsafeMongoKeys);
+app.use("/api", apiLimiter, rejectUnsafeMongoKeys, activityLogger);
 
 app.get("/api/docs.json", (req, res) => {
   res.json(openApiSpec);
@@ -97,6 +99,7 @@ app.use("/api/leaderboard", writeLimiter, leaderboardRoutes);
 app.use("/api/certificates", certificateRoutes);
 app.use("/api/notifications", writeLimiter, notificationRoutes);
 app.use("/api/telegram", writeLimiter, telegramRoutes);
+app.use("/api/activity", writeLimiter, activityRoutes);
 app.use(
   "/course-covers",
   express.static(courseCoverDirectory, {
