@@ -5,10 +5,10 @@ import "./QuickJumpPalette.css";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
-export default function QuickJumpPalette({ onToggleTheme }) {
+export default function QuickJumpPalette({ onToggleTheme, initialOpen = false }) {
   const { t, language, setLanguage, theme, setTheme, toggleTheme } = useContext(PreferencesContext);
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [query, setQuery] = useState("");
   const [courses, setCourses] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -36,9 +36,9 @@ export default function QuickJumpPalette({ onToggleTheme }) {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
+    if (!open) return undefined;
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
   useEffect(() => {
@@ -47,20 +47,22 @@ export default function QuickJumpPalette({ onToggleTheme }) {
     if (!trimmed) {
       return undefined;
     }
-    let active = true;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`${API_BASE}/api/courses?search=${encodeURIComponent(trimmed)}&limit=5`)
+      fetch(`${API_BASE}/api/courses?search=${encodeURIComponent(trimmed)}&limit=5`, {
+        signal: controller.signal,
+      })
         .then((res) => (res.ok ? res.json() : { courses: [] }))
         .then((data) => {
-          if (active) setCourses(Array.isArray(data.courses) ? data.courses : []);
+          setCourses(Array.isArray(data.courses) ? data.courses : []);
         })
-        .catch(() => {
-          if (active) setCourses([]);
+        .catch((error) => {
+          if (error.name !== "AbortError") setCourses([]);
         });
     }, 150);
     return () => {
-      active = false;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [open, query]);
 

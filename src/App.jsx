@@ -97,6 +97,28 @@ function SkipLink() {
   );
 }
 
+function QuickJumpLoader() {
+  const [loaded, setLoaded] = React.useState(false);
+
+  React.useEffect(() => {
+    const onKeyDown = (event) => {
+      if (
+        !loaded &&
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setLoaded(true);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [loaded]);
+
+  return loaded ? <QuickJumpPalette initialOpen /> : null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -191,7 +213,7 @@ export default function App() {
                 <Route path="/503" element={<ErrorPage status={503} />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
-              <QuickJumpPalette />
+              <QuickJumpLoader />
             </Suspense>
           </AppErrorBoundary>
         </PreferencesProvider>

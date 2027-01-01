@@ -60,6 +60,13 @@ function enhanceInput(input) {
 
 function scanInputs(root = document) {
   if (!root.querySelectorAll) return;
+  if (root instanceof HTMLInputElement) {
+    enhanceInput(root);
+    return;
+  }
+  if (root instanceof Element && root.matches("input")) {
+    enhanceInput(root);
+  }
   root.querySelectorAll("input").forEach(enhanceInput);
 }
 
@@ -67,24 +74,36 @@ export function initInputEnhancers() {
   if (typeof window === "undefined" || window.__academiaInputEnhancerInit) return;
   window.__academiaInputEnhancerInit = true;
 
-  scanInputs(document);
+  const appRoot = document.getElementById("root") || document.body;
+  scanInputs(appRoot);
+
+  // Batch React's DOM insertions into one scan per frame instead of repeatedly
+  // walking every inserted subtree during a burst of mutations.
+  const pendingRoots = new Set();
+  let scanFrame = 0;
+
+  const flushPendingScans = () => {
+    scanFrame = 0;
+    for (const node of pendingRoots) {
+      if (node.isConnected) scanInputs(node);
+    }
+    pendingRoots.clear();
+  };
 
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
-        if (!(node instanceof HTMLElement)) continue;
-        if (node.tagName === "INPUT") {
-          enhanceInput(node);
-        } else {
-          scanInputs(node);
-        }
+        if (node instanceof Element) pendingRoots.add(node);
       }
+    }
+    if (pendingRoots.size && !scanFrame) {
+      scanFrame = window.requestAnimationFrame(flushPendingScans);
     }
   });
 
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(appRoot, { childList: true, subtree: true });
 
-  // Ensure pressing Enter inside any form input submits the form.
+  // Preserve native Enter-to-submit behavior for supported form inputs.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.defaultPrevented) return;
     const target = event.target;
