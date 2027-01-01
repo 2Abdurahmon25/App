@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "../Button.jsx";
 
 export default function AdminEnrollmentsPanel({
   enrollments = [],
@@ -73,13 +74,13 @@ export default function AdminEnrollmentsPanel({
                 <td>{formatDate(item.enrolledAt)}</td>
                 <td>{formatDate(item.lastAccessedAt)}</td>
                 <td>
-                  <button
+                  <Button
                     type="button"
-                    className="admin-action-btn"
+                    variant="secondary"
                     onClick={() => setSelectedEnrollment(item)}
                   >
                     {t("admin.inspect")}
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}

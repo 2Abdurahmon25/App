@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import Button from "../Button.jsx";
 
 export default function AdminNotificationsPanel({
   notifications = [],
@@ -36,9 +37,9 @@ export default function AdminNotificationsPanel({
             {t("admin.unreadOnly")} ({unreadCount})
           </button>
           {unreadCount > 0 && (
-            <button type="button" className="admin-action-btn" onClick={onMarkAllRead}>
+            <Button type="button" variant="secondary" onClick={onMarkAllRead}>
               {t("admin.markAllRead")}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -77,13 +78,13 @@ export default function AdminNotificationsPanel({
                   )}
                 </div>
                 {!item.read && (
-                  <button
+                  <Button
                     type="button"
-                    className="admin-action-btn"
+                    variant="secondary"
                     onClick={() => onMarkRead(id)}
                   >
                     {t("admin.markRead")}
-                  </button>
+                  </Button>
                 )}
               </article>
             );

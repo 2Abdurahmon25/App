@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
+import Button from "../components/Button.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
 import {
@@ -747,18 +748,18 @@ export default function AdminWorkspace() {
                   </div>
                 </div>
                 <div className="admin-quick-actions-row">
-                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("applications", { applicationStatus: "pending" })}>
+                  <Button type="button" variant="secondary" onClick={() => chooseTab("applications", { applicationStatus: "pending" })}>
                     {t("admin.applications")} ({stats?.pendingApplications ?? 0})
-                  </button>
-                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("analytics")}>
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => chooseTab("analytics")}>
                     {t("sidebar.adminAnalytics")}
-                  </button>
-                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("enrollments")}>
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => chooseTab("enrollments")}>
                     {t("sidebar.adminEnrollments")}
-                  </button>
-                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("notifications")}>
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => chooseTab("notifications")}>
                     {t("sidebar.adminNotifications")}
-                  </button>
+                  </Button>
                 </div>
               </section>
 
