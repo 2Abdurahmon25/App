@@ -1406,5 +1406,9 @@
   "admin.markRead": "Прочитано",
   "admin.noNotifications": "Уведомлений нет.",
   "admin.notificationDefaultTitle": "Уведомление платформы",
-  "admin.openTarget": "Открыть"
+  "admin.openTarget": "Открыть",
+  "admin.distributionTitle": "Распределение платформы",
+  "admin.distributionSubtitle": "Актуальное соотношение пользователей и статусов курсов.",
+  "admin.studentsVsTeachers": "Студенты и преподаватели",
+  "admin.publishedVsDraft": "Опубликованные и черновики"
 }

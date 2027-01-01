@@ -1406,5 +1406,9 @@
   "admin.markRead": "O‘qilgan",
   "admin.noNotifications": "Bildirishnomalar yo‘q.",
   "admin.notificationDefaultTitle": "Platforma bildirishnomasi",
-  "admin.openTarget": "Ochish"
+  "admin.openTarget": "Ochish",
+  "admin.distributionTitle": "Platforma taqsimoti",
+  "admin.distributionSubtitle": "Foydalanuvchilar va kurs holatlarining jonli ko‘rsatkichi.",
+  "admin.studentsVsTeachers": "Talabalar va o‘qituvchilar",
+  "admin.publishedVsDraft": "Nashr qilingan va qoralama kurslar"
 }

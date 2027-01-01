@@ -708,6 +708,63 @@ export default function AdminWorkspace() {
               <section className="admin-workspace-panel">
                 <div className="admin-panel-heading">
                   <div>
+                    <h2>{t("admin.distributionTitle")}</h2>
+                    <p>{t("admin.distributionSubtitle")}</p>
+                  </div>
+                </div>
+                <div className="admin-distribution-bars">
+                  <div className="admin-dist-row">
+                    <div className="admin-dist-labels">
+                      <span>{t("admin.studentsVsTeachers")}</span>
+                      <strong>{stats?.students ?? 0} / {stats?.teachers ?? 0}</strong>
+                    </div>
+                    <div className="admin-progress-bar">
+                      <div
+                        className="admin-progress-fill"
+                        style={{
+                          width: `${(stats?.students || 0) + (stats?.teachers || 0) > 0
+                            ? Math.round(((stats?.students || 0) / ((stats?.students || 0) + (stats?.teachers || 0))) * 100)
+                            : 50}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="admin-dist-row">
+                    <div className="admin-dist-labels">
+                      <span>{t("admin.publishedVsDraft")}</span>
+                      <strong>{stats?.publishedCourses ?? 0} / {stats?.draftCourses ?? 0}</strong>
+                    </div>
+                    <div className="admin-progress-bar">
+                      <div
+                        className="admin-progress-fill"
+                        style={{
+                          width: `${(stats?.publishedCourses || 0) + (stats?.draftCourses || 0) > 0
+                            ? Math.round(((stats?.publishedCourses || 0) / ((stats?.publishedCourses || 0) + (stats?.draftCourses || 0))) * 100)
+                            : 50}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="admin-quick-actions-row">
+                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("applications", { applicationStatus: "pending" })}>
+                    {t("admin.applications")} ({stats?.pendingApplications ?? 0})
+                  </button>
+                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("analytics")}>
+                    {t("sidebar.adminAnalytics")}
+                  </button>
+                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("enrollments")}>
+                    {t("sidebar.adminEnrollments")}
+                  </button>
+                  <button type="button" className="admin-action-btn" onClick={() => chooseTab("notifications")}>
+                    {t("sidebar.adminNotifications")}
+                  </button>
+                </div>
+              </section>
+
+              <section className="admin-workspace-panel">
+                <div className="admin-panel-heading">
+                  <div>
                     <h2>{t("admin.healthTitle")}</h2>
                     <p>{t("admin.healthSubtitle")}</p>
                   </div>

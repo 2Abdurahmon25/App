@@ -1406,5 +1406,9 @@
   "admin.markRead": "Mark as read",
   "admin.noNotifications": "No notifications to display.",
   "admin.notificationDefaultTitle": "Platform Notification",
-  "admin.openTarget": "Open"
+  "admin.openTarget": "Open",
+  "admin.distributionTitle": "Platform Distribution",
+  "admin.distributionSubtitle": "Live breakdown of users and course publication status.",
+  "admin.studentsVsTeachers": "Students vs Teachers",
+  "admin.publishedVsDraft": "Published vs Draft Courses"
 }
