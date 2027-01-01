@@ -5,6 +5,7 @@ import {
   getCourseDuration,
   getCourseLessonCount,
   getLocalizedCourseCategory,
+  getLocalizedCourseText,
 } from "../utils/course.js";
 import usePreferences from "../context/usePreferences.js";
 import "./CourseCard.css";
@@ -16,8 +17,10 @@ function getInstructor(course) {
 }
 
 export default function CourseCard({ course, enrolled = false }) {
-  const { t } = usePreferences();
+  const { language, t } = usePreferences();
   const courseId = course._id || course.id;
+  const localizedTitle = getLocalizedCourseText(course, "title", language);
+  const localizedDescription = getLocalizedCourseText(course, "description", language);
   const category = getLocalizedCourseCategory(course, t);
   const difficulty = getCourseDifficulty(course, t);
   const instructor = getInstructor(course);
@@ -37,7 +40,7 @@ export default function CourseCard({ course, enrolled = false }) {
       <Link
         className="course-card-image-link"
         to={`/courses/${encodeURIComponent(courseId)}`}
-        aria-label={t("course.aboutThisCourse", { title: course.title })}
+        aria-label={t("course.aboutThisCourse", { title: localizedTitle })}
       >
         <img
           className="course-card-image"
@@ -53,7 +56,7 @@ export default function CourseCard({ course, enrolled = false }) {
 
       <div className="course-card-content">
         <div className="course-card-heading">
-          <h3>{course.title}</h3>
+          <h3>{localizedTitle}</h3>
           <span
             className="course-card-rating"
             aria-label={rating != null ? `${t("course.ratingLabel")}: ${rating}` : undefined}
@@ -61,7 +64,7 @@ export default function CourseCard({ course, enrolled = false }) {
             {rating != null ? `★ ${rating}${ratingCount ? ` (${ratingCount})` : ""}` : ""}
           </span>
         </div>
-        <p className="course-card-description">{course.description}</p>
+        <p className="course-card-description">{localizedDescription}</p>
 
         <div className="course-card-instructor">
           <span className="course-instructor-avatar" aria-hidden="true">

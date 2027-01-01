@@ -36,18 +36,23 @@
 .course-card-category,
 .course-card-level {
   position: absolute;
-  top: 14px;
+  top: 12px;
   display: inline-flex;
   align-items: center;
-  min-height: 27px;
-  padding: 4px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--ink-primary);
+  min-height: 26px;
+  max-width: calc(100% - 110px);
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(15, 25, 20, 0.82);
+  backdrop-filter: blur(6px);
+  color: #f4f7f5;
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .course-card-category {
