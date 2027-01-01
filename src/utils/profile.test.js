@@ -14,6 +14,7 @@ test("getProfile falls back to defaults for missing or unsafe values", () => {
     profile: {
       avatarColor: "expression(alert(1))",
       avatarIcon: "<svg>",
+      avatarUrl: "javascript:alert(1)",
       bio: 7,
       theme: "auto",
       language: "de",
@@ -22,10 +23,12 @@ test("getProfile falls back to defaults for missing or unsafe values", () => {
 });
 
 test("getProfile preserves valid customization values", () => {
+  const sampleDataUrl = "data:image/png;base64,iVBORw0KGgo=";
   assert.deepEqual(getProfile({
     profile: {
       avatarColor: "ocean",
       avatarIcon: "♟️",
+      avatarUrl: sampleDataUrl,
       bio: "Chess learner",
       theme: "dark",
       language: "ru",
@@ -33,6 +36,7 @@ test("getProfile preserves valid customization values", () => {
   }), {
     avatarColor: "ocean",
     avatarIcon: "♟️",
+    avatarUrl: sampleDataUrl,
     bio: "Chess learner",
     theme: "dark",
     language: "ru",

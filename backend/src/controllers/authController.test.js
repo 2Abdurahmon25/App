@@ -789,6 +789,7 @@ test("profile updates validate and return the trimmed public user", async () => 
   assert.deepEqual(data.user.profile, {
     avatarColor: "forest",
     avatarIcon: "",
+    avatarUrl: "",
     bio: "",
     theme: "light",
     language: "uz",
@@ -830,6 +831,7 @@ test("profile customization validates, persists, and returns public profile sett
       profile: {
         avatarColor: "violet",
         avatarIcon: "♟️",
+        avatarUrl: "",
         bio: "  Learning chess and algebra.  ",
         theme: "dark",
         language: "en",
@@ -843,6 +845,7 @@ test("profile customization validates, persists, and returns public profile sett
   assert.deepEqual(savedData.user.profile, {
     avatarColor: "violet",
     avatarIcon: "♟️",
+    avatarUrl: "",
     bio: "Learning chess and algebra.",
     theme: "dark",
     language: "en",

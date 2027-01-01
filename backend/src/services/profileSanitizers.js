@@ -7,9 +7,13 @@ export const MAX_REGION_LENGTH = 60;
 export const MIN_DAILY_GOAL_LESSONS = 1;
 export const MAX_DAILY_GOAL_LESSONS = 10;
 
+export const MAX_AVATAR_URL_LENGTH = 280_000;
+const SAFE_AVATAR_DATA_URL = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export const DEFAULT_PROFILE = Object.freeze({
   avatarColor: "forest",
   avatarIcon: "",
+  avatarUrl: "",
   bio: "",
   theme: "light",
   language: "uz",
@@ -18,6 +22,7 @@ export const DEFAULT_PROFILE = Object.freeze({
 const allowedFields = new Set([
   "avatarColor",
   "avatarIcon",
+  "avatarUrl",
   "bio",
   "theme",
   "language",
@@ -38,6 +43,12 @@ export function sanitizeProfile(profile) {
     avatarIcon: AVATAR_ICONS.includes(source.avatarIcon)
       ? source.avatarIcon
       : DEFAULT_PROFILE.avatarIcon,
+    avatarUrl:
+      typeof source.avatarUrl === "string"
+      && source.avatarUrl.length <= MAX_AVATAR_URL_LENGTH
+      && SAFE_AVATAR_DATA_URL.test(source.avatarUrl)
+        ? source.avatarUrl
+        : DEFAULT_PROFILE.avatarUrl,
     bio: Array.from(bio).slice(0, MAX_BIO_LENGTH).join(""),
     theme: PROFILE_THEMES.includes(source.theme)
       ? source.theme
@@ -110,6 +121,17 @@ export function parseProfileUpdate(input) {
       return { error: "Avatar belgisi ruxsat etilgan belgilardan biri bo‘lishi kerak." };
     }
     update.avatarIcon = input.avatarIcon;
+  }
+
+  if ("avatarUrl" in input) {
+    if (input.avatarUrl !== "" && (
+      typeof input.avatarUrl !== "string"
+      || input.avatarUrl.length > MAX_AVATAR_URL_LENGTH
+      || !SAFE_AVATAR_DATA_URL.test(input.avatarUrl)
+    )) {
+      return { error: "Avatar rasmi noto‘g‘ri yoki juda katta." };
+    }
+    update.avatarUrl = input.avatarUrl;
   }
 
   if ("bio" in input) {

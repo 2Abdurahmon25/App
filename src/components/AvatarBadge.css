@@ -40,6 +40,13 @@
   overflow: hidden;
 }
 
+.avatar-badge-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .avatar-badge--sm .avatar-badge-frame {
   font-size: 12px;
 }

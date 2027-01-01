@@ -1435,5 +1435,16 @@
   "settings.livePreview": "Jonli profil ko‘rinishi",
   "settings.livePreviewSubtitle": "Profilni tahrirlaganingizda real vaqtda yangilanadi.",
   "settings.verifiedBadge": "Tasdiqlangan",
-  "settings.noBioPreview": "Bio qo‘shganingizdan so‘ng bu yerda ko‘rinadi."
+  "settings.noBioPreview": "Bio qo‘shganingizdan so‘ng bu yerda ko‘rinadi.",
+  "settings": {
+    "avatarImage": "Maxsus profil rasmi",
+    "uploadAvatar": "Rasm tanlash",
+    "removeAvatar": "Rasmni olib tashlash",
+    "avatarImageHint": "PNG, JPG yoki WebP. Hajmi avtomatik moslashtiriladi.",
+    "avatarImageError": "Iltimos, to‘g‘ri PNG, JPG yoki WebP rasm tanlang."
+  },
+  "home": {
+    "quizMathTopicNote": "Foizlarni hisoblash",
+    "samplePreview": "Namuna"
+  }
 }

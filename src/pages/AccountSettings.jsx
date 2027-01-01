@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardSidebar from "../components/DashboardSidebar.jsx";
-import AvatarBadge from "../components/AvatarBadge.jsx";
 import ProfilePreviewCard from "../components/ProfilePreviewCard.jsx";
 import useAuth from "../context/useAuth.js";
 import usePreferences from "../context/usePreferences.js";
@@ -13,6 +12,7 @@ import {
   PROFILE_THEMES,
   getInitials,
   getProfile,
+  readAvatarFileAsDataUrl,
 } from "../utils/profile.js";
 import "./AccountSettings.css";
 
@@ -24,6 +24,8 @@ export default function AccountSettings() {
   const [name, setName] = useState(user?.name || "");
   const [avatarColor, setAvatarColor] = useState(savedProfile.avatarColor);
   const [avatarIcon, setAvatarIcon] = useState(savedProfile.avatarIcon);
+  const [avatarUrl, setAvatarUrl] = useState(savedProfile.avatarUrl);
+  const [avatarImageError, setAvatarImageError] = useState("");
   const [bio, setBio] = useState(savedProfile.bio);
   const [region, setRegion] = useState(user?.region || "");
   const [dailyGoalLessons, setDailyGoalLessons] = useState(user?.dailyGoalLessons || 1);
@@ -53,6 +55,7 @@ export default function AccountSettings() {
     const nextProfile = getProfile(user);
     setAvatarColor(nextProfile.avatarColor);
     setAvatarIcon(nextProfile.avatarIcon);
+    setAvatarUrl(nextProfile.avatarUrl);
     setBio(nextProfile.bio);
     setRegion(user.region || "");
     setDailyGoalLessons(user.dailyGoalLessons || 1);
@@ -71,6 +74,7 @@ export default function AccountSettings() {
         profile: {
           avatarColor,
           avatarIcon,
+          avatarUrl,
           bio,
           theme: selectedTheme,
           language: selectedLanguage,
@@ -80,6 +84,7 @@ export default function AccountSettings() {
       setName(updatedUser.name);
       setAvatarColor(nextProfile.avatarColor);
       setAvatarIcon(nextProfile.avatarIcon);
+      setAvatarUrl(nextProfile.avatarUrl);
       setBio(nextProfile.bio);
       setRegion(updatedUser.region || "");
       setDailyGoalLessons(updatedUser.dailyGoalLessons || 1);
@@ -92,6 +97,19 @@ export default function AccountSettings() {
       setProfileError(error.message || t("settings.profileError"));
     } finally {
       setIsSavingProfile(false);
+    }
+  }
+
+  async function handleAvatarFileChange(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarImageError("");
+    try {
+      const dataUrl = await readAvatarFileAsDataUrl(file);
+      setAvatarUrl(dataUrl);
+    } catch {
+      setAvatarImageError(t("settings.avatarImageError"));
     }
   }
 
@@ -129,6 +147,7 @@ export default function AccountSettings() {
             bio={bio}
             avatarColor={avatarColor}
             avatarIcon={avatarIcon}
+            avatarUrl={avatarUrl}
             theme={formTheme ?? theme}
             language={formLanguage ?? language}
             t={t}
@@ -225,6 +244,37 @@ export default function AccountSettings() {
             <Link className="btn btn-secondary profile-shop-link" to="/rewards">
               ◆ {t("settings.openShop")}
             </Link>
+
+            <fieldset className="profile-option-group">
+              <legend>{t("settings.avatarImage")}</legend>
+              <div className="profile-avatar-upload-row">
+                <label className="btn btn-secondary profile-upload-btn">
+                  {t("settings.uploadAvatar")}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAvatarFileChange}
+                    className="sr-only"
+                  />
+                </label>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setAvatarUrl("");
+                      setAvatarImageError("");
+                    }}
+                  >
+                    {t("settings.removeAvatar")}
+                  </button>
+                )}
+              </div>
+              <span className="profile-field-hint">{t("settings.avatarImageHint")}</span>
+              {avatarImageError && (
+                <p className="account-settings-error" role="alert">{avatarImageError}</p>
+              )}
+            </fieldset>
 
             <fieldset className="profile-option-group">
               <legend>{t("settings.avatarColor")}</legend>

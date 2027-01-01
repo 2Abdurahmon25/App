@@ -163,6 +163,10 @@ const userSchema = new mongoose.Schema(
         enum: ["", "🎓", "📚", "♟️", "💡", "🚀", "🌱", "🎨", "🏆"],
         default: "",
       },
+      avatarUrl: {
+        type: String,
+        default: "",
+      },
       bio: {
         type: String,
         trim: true,

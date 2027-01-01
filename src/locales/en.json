@@ -1435,5 +1435,16 @@
   "settings.livePreview": "Live Profile Preview",
   "settings.livePreviewSubtitle": "Updates in real time as you customize your profile.",
   "settings.verifiedBadge": "Verified",
-  "settings.noBioPreview": "Your bio will appear here once you add one."
+  "settings.noBioPreview": "Your bio will appear here once you add one.",
+  "settings": {
+    "avatarImage": "Custom profile image",
+    "uploadAvatar": "Choose image",
+    "removeAvatar": "Remove image",
+    "avatarImageHint": "PNG, JPG, or WebP. Resized automatically.",
+    "avatarImageError": "Please choose a valid PNG, JPG, or WebP image."
+  },
+  "home": {
+    "quizMathTopicNote": "Percentage calculation",
+    "samplePreview": "Sample preview"
+  }
 }

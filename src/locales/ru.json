@@ -1435,5 +1435,16 @@
   "settings.livePreview": "Предпросмотр профиля",
   "settings.livePreviewSubtitle": "Обновляется в реальном времени при изменении настроек.",
   "settings.verifiedBadge": "Подтвержден",
-  "settings.noBioPreview": "Ваша биография появится здесь после добавления."
+  "settings.noBioPreview": "Ваша биография появится здесь после добавления.",
+  "settings": {
+    "avatarImage": "Своё изображение профиля",
+    "uploadAvatar": "Выбрать изображение",
+    "removeAvatar": "Удалить изображение",
+    "avatarImageHint": "PNG, JPG или WebP. Размер уменьшается автоматически.",
+    "avatarImageError": "Выберите корректное изображение PNG, JPG или WebP."
+  },
+  "home": {
+    "quizMathTopicNote": "Вычисление процентов",
+    "samplePreview": "Пример"
+  }
 }

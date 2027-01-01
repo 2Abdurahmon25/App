@@ -1,4 +1,4 @@
-import { getAvatarStyle, getInitials } from "../utils/profile.js";
+import { getAvatarStyle, getInitials, sanitizeAvatarUrl } from "../utils/profile.js";
 import "./AvatarBadge.css";
 
 const FRAME_IDS = ["bronze", "silver", "gold", "emerald", "aurora", "obsidian"];
@@ -15,6 +15,7 @@ export default function AvatarBadge({
   name,
   avatarColor,
   avatarIcon,
+  avatarUrl,
   equippedFrame,
   equippedBackground,
   size = "md",
@@ -25,6 +26,7 @@ export default function AvatarBadge({
   const displayName = name || source.name || "";
   const color = avatarColor || profile.avatarColor || source.avatarColor || "forest";
   const icon = avatarIcon ?? profile.avatarIcon ?? source.avatarIcon ?? "";
+  const customImage = sanitizeAvatarUrl(avatarUrl ?? profile.avatarUrl ?? source.avatarUrl ?? "");
   const frameValue = equippedFrame || profile.equippedFrame || source.equippedFrame || "none";
   const backgroundValue =
     equippedBackground || profile.equippedBackground || source.equippedBackground || "default";
@@ -40,7 +42,11 @@ export default function AvatarBadge({
         className={`avatar-badge-frame avatar-badge-frame--${frame}`}
         style={getAvatarStyle(color)}
       >
-        {icon || getInitials(displayName)}
+        {customImage ? (
+          <img className="avatar-badge-img" src={customImage} alt="" />
+        ) : (
+          icon || getInitials(displayName)
+        )}
       </span>
     </span>
   );

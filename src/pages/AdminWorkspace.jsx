@@ -297,6 +297,10 @@ export default function AdminWorkspace() {
     applicationStatus,
     auditAction,
     activityEvent,
+    analyticsRange,
+    enrollmentStatus,
+    enrollmentSort,
+    notificationsUnreadOnly,
     pagination.page,
     retry,
     t,
@@ -503,20 +507,6 @@ export default function AdminWorkspace() {
         ["Name", "Email", "Courses", "Verified", "Registered"],
         records.map((u) => [u.name, u.email, u.courseCount ?? 0, u.emailVerified ? "yes" : "no", u.createdAt || ""]),
       );
-    } else if (activeTab === "analytics") {
-      loader = getAdminAnalytics(request, analyticsRange);
-    } else if (activeTab === "enrollments") {
-      loader = getAdminEnrollments(request, {
-        ...params,
-        search: debouncedSearch,
-        status: enrollmentStatus,
-        sort: enrollmentSort,
-      });
-    } else if (activeTab === "notifications") {
-      loader = getMyNotifications(request, {
-        ...params,
-        unreadOnly: notificationsUnreadOnly ? "true" : undefined,
-      });
     } else if (activeTab === "courses") {
       downloadCsv(
         "academia-courses.csv",

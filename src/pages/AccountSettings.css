@@ -337,3 +337,14 @@
   display: grid;
   gap: 16px;
 }
+
+.profile-avatar-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.profile-upload-btn {
+  cursor: pointer;
+}

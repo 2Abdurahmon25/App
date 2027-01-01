@@ -6,6 +6,7 @@ export default function ProfilePreviewCard({
   bio,
   avatarColor,
   avatarIcon,
+  avatarUrl,
   theme,
   language,
   t,
@@ -26,6 +27,7 @@ export default function ProfilePreviewCard({
             name={displayName}
             avatarColor={avatarColor}
             avatarIcon={avatarIcon}
+            avatarUrl={avatarUrl}
             size="lg"
           />
           <div>

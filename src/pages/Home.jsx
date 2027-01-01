@@ -13,7 +13,7 @@ const QUIZ_SUBJECTS = [
   { id: "languages", answer: 0, search: "language" },
   { id: "web", answer: 1, search: "web" },
   { id: "data", answer: 2, search: "python" },
-  { id: "math", answer: 1, search: "math", topicNote: "Foizlarni hisoblash · Percentage calculation" },
+  { id: "math", answer: 1, search: "math", topicNoteKey: "home.quizMathTopicNote" },
   { id: "design", answer: 1, search: "design" },
 ];
 
@@ -216,7 +216,7 @@ function LearningStudioCard({ t }) {
 
       <div className="home-studio-progress">
         <div className="home-studio-progress-row">
-          <span>{t("home.studioProgressLabel")}</span>
+          <span>{t("home.studioProgressLabel")} ({t("home.samplePreview")})</span>
           <strong>68%</strong>
         </div>
         <div
